@@ -462,10 +462,14 @@ class WeaponController extends Controller
             $custodyResponsibleMessage = __('El arma no tiene un responsable activo en el destino operativo.');
         }
 
-        $armeroPosts = collect();
+        $armeros = collect();
         if ($custodyResponsible && $activeClientId) {
-            $armeroPosts = app(\App\Services\ResponsibleCustodyPostService::class)
-                ->armeroPostsForResponsible($custodyResponsible, $activeClientId);
+            $armeros = \App\Models\Supplier::query()
+                ->where('type', \App\Models\Supplier::TYPE_ARMERO)
+                ->whereNull('archived_at')
+                ->whereHas('responsables', fn ($query) => $query->whereKey($custodyResponsible->id))
+                ->orderBy('name')
+                ->get();
         }
 
         $weaponPermitAuthTemplate = null;
@@ -484,7 +488,7 @@ class WeaponController extends Controller
             'clientOptions',
             'clientResponsibleMap',
             'pendingTransferForWeapon',
-            'armeroPosts',
+            'armeros',
             'custodyResponsible',
             'custodyCanOperate',
             'custodyResponsibleMessage',

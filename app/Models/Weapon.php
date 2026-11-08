@@ -136,6 +136,11 @@ class Weapon extends Model
         return $this->hasOne(WeaponPostAssignment::class)->where('is_active', true);
     }
 
+    public function ammunitionLines()
+    {
+        return $this->hasMany(WeaponAmmunitionLine::class);
+    }
+
     public function workerAssignments()
     {
         return $this->hasMany(WeaponWorkerAssignment::class);
@@ -240,7 +245,11 @@ class Weapon extends Model
             ? $this->activePostAssignment?->post
             : $this->activePostAssignment()->with('post')->first()?->post;
 
-        if ($post?->isNonOperationalCustody()) {
+        $assignment = $this->relationLoaded('activePostAssignment')
+            ? $this->activePostAssignment
+            : $this->activePostAssignment()->first();
+
+        if ($assignment?->for_maintenance || $post?->isNonOperationalCustody()) {
             return false;
         }
 
@@ -254,7 +263,11 @@ class Weapon extends Model
             ->where(function (Builder $outer) {
                 $outer
                     ->whereDoesntHave('activePostAssignment')
-                    ->orWhereHas('activePostAssignment.post', fn (Builder $postQuery) => $postQuery->operationalCustody());
+                    ->orWhereHas('activePostAssignment', function (Builder $assignmentQuery) {
+                        $assignmentQuery
+                            ->where('for_maintenance', false)
+                            ->whereHas('post', fn (Builder $postQuery) => $postQuery->operationalCustody());
+                    });
             });
     }
 
@@ -263,7 +276,11 @@ class Weapon extends Model
         return $query->where(function (Builder $outer) {
             $outer
                 ->whereHas('incidents', fn (Builder $incidentQuery) => $incidentQuery->operationalBlockers())
-                ->orWhereHas('activePostAssignment.post', fn (Builder $postQuery) => $postQuery->nonOperationalCustody());
+                ->orWhereHas('activePostAssignment', function (Builder $assignmentQuery) {
+                    $assignmentQuery
+                        ->where('for_maintenance', true)
+                        ->orWhereHas('post', fn (Builder $postQuery) => $postQuery->nonOperationalCustody());
+                });
         });
     }
 

@@ -6,9 +6,11 @@ use App\Events\AssignmentChanged;
 use App\Models\AuditLog;
 use App\Models\Post;
 use App\Models\User;
+use App\Models\Supplier;
 use App\Models\Weapon;
 use App\Models\WeaponPostAssignment;
 use App\Models\WeaponWorkerAssignment;
+use App\Support\Installations\InstallationAudit;
 use App\Support\MapCoordinates;
 use App\Support\PostCustodyRole;
 use Illuminate\Support\Facades\DB;
@@ -20,73 +22,105 @@ class WeaponCustodyService
         private readonly ResponsibleCustodyPostService $custodyPosts,
         private readonly WeaponHistoryService $weaponHistory,
         private readonly WeaponLegacyCustodyIncidentService $legacyIncidents,
+        private readonly AmmunitionStockService $ammunition,
+        private readonly SupplierService $suppliers,
     ) {}
 
-    public function moveToArmerillo(Weapon $weapon, User $actor, ?string $reason = null): void
+    public function moveToArmerillo(Weapon $weapon, User $actor, Post $post, ?string $reason = null): void
+    {
+        $this->sendToArmerillo($weapon, $actor, $post, false, $reason ?: __('Arma enviada al armerillo :name.', ['name' => $post->name]));
+    }
+
+    public function moveToParaMantenimiento(Weapon $weapon, User $actor, Post $post, ?string $reason = null): void
+    {
+        $this->sendToArmerillo($weapon, $actor, $post, true, $reason ?: __('Arma en el armerillo :name, pendiente de mantenimiento.', ['name' => $post->name]));
+    }
+
+    public function moveToArmero(Weapon $weapon, User $actor, Supplier $supplier, string $description): void
     {
         $responsible = $this->custodyPosts->resolveResponsibleForWeapon($weapon);
         $this->authorizeActor($actor, $responsible);
         $client = $this->custodyPosts->resolveClientForWeapon($weapon);
-        $post = $this->custodyPosts->armerilloPost($responsible, $client);
 
-        $this->assignWeaponToPostOnly(
+        if ($supplier->type !== Supplier::TYPE_ARMERO || $supplier->isArchived()) {
+            throw new RuntimeException(__('El proveedor seleccionado no es un armero activo.'));
+        }
+
+        if (! $actor->isAdmin() && ! $supplier->responsables()->whereKey($responsible->id)->exists()) {
+            throw new RuntimeException(__('El armero seleccionado no está asignado a este responsable.'));
+        }
+
+        $summary = $this->ammunition->summary($weapon);
+        $providerCount = $weapon->activePostAssignment?->provider_count ?? $weapon->activeWorkerAssignment?->provider_count;
+        $post = $this->suppliers->place($supplier, $client, $responsible);
+
+        $this->assignWeaponToPostOnly($weapon, $actor, $post, $description, false);
+
+        $this->suppliers->record($supplier, $actor, 'enviado', $description, $weapon, $providerCount);
+
+        if ($summary) {
+            $weapon->histories()->create([
+                'user_id' => $actor->id,
+                'kind' => \App\Models\WeaponHistory::KIND_NOTE,
+                'body' => __('Munición que viaja con el arma: :summary. Proveedores: :count.', [
+                    'summary' => $summary,
+                    'count' => $providerCount ?? 0,
+                ]),
+            ]);
+        }
+    }
+
+    public function receiveFromSupplier(Weapon $weapon, User $actor, Supplier $supplier, string $description): void
+    {
+        $post = $weapon->activePostAssignment?->post;
+
+        if (! $post || (int) $post->supplier_id !== (int) $supplier->id) {
+            throw new RuntimeException(__('El arma no está en este proveedor.'));
+        }
+
+        DB::transaction(function () use ($weapon) {
+            $this->closeActiveAssignments($weapon);
+        });
+
+        $this->suppliers->record($supplier, $actor, 'recibido', $description, $weapon);
+        $this->weaponHistory->recordInternalAssignment(
             $weapon,
             $actor,
             $post,
-            $reason ?: __('Arma enviada al armerillo del responsable.'),
+            null,
+            $description,
+            null,
+            null,
+            true,
         );
     }
 
-    public function moveToParaMantenimiento(Weapon $weapon, User $actor, ?string $reason = null): void
+    private function sendToArmerillo(Weapon $weapon, User $actor, Post $post, bool $forMaintenance, string $reason): void
     {
         $responsible = $this->custodyPosts->resolveResponsibleForWeapon($weapon);
         $this->authorizeActor($actor, $responsible);
-        $client = $this->custodyPosts->resolveClientForWeapon($weapon);
-        $post = $this->custodyPosts->armerilloParaMantenimientoPost($responsible, $client);
+        $this->custodyPosts->resolveClientForWeapon($weapon);
 
-        $this->assignWeaponToPostOnly(
-            $weapon,
-            $actor,
-            $post,
-            $reason ?: __('Arma en armerillo pendiente de mantenimiento.'),
-        );
+        if ($post->custody_role !== PostCustodyRole::ARMERILLO || $post->isArchived()) {
+            throw new RuntimeException(__('Seleccione un armerillo activo.'));
+        }
+
+        if (! $actor->isAdmin() && ! $actor->clients()->whereKey($post->client_id)->exists()) {
+            throw new RuntimeException(__('No tiene acceso a ese armerillo.'));
+        }
+
+        $this->ammunition->transferTo($weapon, $post, $actor);
+        $this->assignWeaponToPostOnly($weapon, $actor, $post, $reason, $forMaintenance);
+
+        $post->loadMissing('installation');
+        if ($post->installation) {
+            InstallationAudit::movement($actor->id, $post->installation, $reason.' '.__('Serie :serial.', [
+                'serial' => $weapon->serial_number,
+            ]));
+        }
     }
 
-    public function moveToArmero(Weapon $weapon, User $actor, Post $armeroPost, ?string $reason = null): void
-    {
-        $responsible = $this->custodyPosts->resolveResponsibleForWeapon($weapon);
-        $this->authorizeActor($actor, $responsible);
-        $client = $this->custodyPosts->resolveClientForWeapon($weapon);
-
-        if ((int) $armeroPost->owner_responsible_user_id !== (int) $responsible->id) {
-            throw new RuntimeException(__('El armero seleccionado no pertenece a este responsable.'));
-        }
-
-        if ($armeroPost->custody_role !== PostCustodyRole::ARMERO) {
-            throw new RuntimeException(__('El puesto seleccionado no es un armero válido.'));
-        }
-
-        if ((int) $armeroPost->client_id !== (int) $client->id) {
-            throw new RuntimeException(__('El armero debe pertenecer al mismo cliente operativo del arma.'));
-        }
-
-        if ($armeroPost->isArchived()) {
-            throw new RuntimeException(__('El puesto de armero está archivado.'));
-        }
-
-        if (! MapCoordinates::isFilled($armeroPost->latitude, $armeroPost->longitude)) {
-            throw new RuntimeException(__('El armero debe tener ubicación en el mapa antes de asignar el arma.'));
-        }
-
-        $this->assignWeaponToPostOnly(
-            $weapon,
-            $actor,
-            $armeroPost,
-            $reason ?: __('Arma enviada a mantenimiento en :post.', ['post' => $armeroPost->name]),
-        );
-    }
-
-    private function assignWeaponToPostOnly(Weapon $weapon, User $actor, Post $post, string $reason): void
+    private function assignWeaponToPostOnly(Weapon $weapon, User $actor, Post $post, string $reason, bool $forMaintenance = false): void
     {
         if ($msg = $weapon->pendingTransferBlockMessage($actor)) {
             throw new RuntimeException($msg);
@@ -108,7 +142,7 @@ class WeaponCustodyService
         $hadActiveInternal = $weapon->activePostAssignment()->exists() || $weapon->activeWorkerAssignment()->exists();
         $startAt = now()->toDateString();
 
-        DB::transaction(function () use ($weapon, $actor, $post, $reason, $startAt, $hadActiveInternal) {
+        DB::transaction(function () use ($weapon, $actor, $post, $reason, $startAt, $hadActiveInternal, $forMaintenance) {
             $before = $this->currentInternalState($weapon);
             $this->closeActiveAssignments($weapon);
 
@@ -118,6 +152,7 @@ class WeaponCustodyService
                 'assigned_by' => $actor->id,
                 'start_at' => $startAt,
                 'is_active' => true,
+                'for_maintenance' => $forMaintenance,
                 'reason' => $reason,
             ]);
 

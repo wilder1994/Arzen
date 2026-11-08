@@ -115,6 +115,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/installations/{installation}', [InstallationController::class, 'update'])->name('installations.update');
         Route::post('/installations/{installation}/puestos', [InstallationController::class, 'storePost'])->name('installations.posts.store');
         Route::post('/installations/{installation}/armerillos', [InstallationController::class, 'storeArmerillo'])->name('installations.armerillos.store');
+        Route::post('/installations/{installation}/armerillos/{post}/municion', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'store'])->name('installations.armerillos.ammunition.store');
+        Route::post('/installations/{installation}/armerillos/{post}/municion/{stock}/baja', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'writeOff'])->name('installations.armerillos.ammunition.writeoff');
         Route::patch('/installations/{installation}/puestos/{post}', [InstallationController::class, 'renamePost'])->name('installations.posts.update');
         Route::get('/installations/{installation}/trabajadores', [InstallationController::class, 'searchWorkers'])->name('installations.workers.search');
         Route::post('/installations/{installation}/puestos/{post}/trabajadores', [InstallationController::class, 'assignWorker'])->name('installations.posts.workers.store');
@@ -127,6 +129,15 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('module:posts')->group(function () {
+        Route::get('/proveedores', [\App\Http\Controllers\SupplierController::class, 'index'])->name('suppliers.index');
+        Route::get('/proveedores/crear', [\App\Http\Controllers\SupplierController::class, 'create'])->name('suppliers.create');
+        Route::post('/proveedores', [\App\Http\Controllers\SupplierController::class, 'store'])->name('suppliers.store');
+        Route::get('/proveedores/{supplier}', [\App\Http\Controllers\SupplierController::class, 'show'])->name('suppliers.show');
+        Route::get('/proveedores/{supplier}/editar', [\App\Http\Controllers\SupplierController::class, 'edit'])->name('suppliers.edit');
+        Route::put('/proveedores/{supplier}', [\App\Http\Controllers\SupplierController::class, 'update'])->name('suppliers.update');
+        Route::patch('/proveedores/{supplier}/archivo', [\App\Http\Controllers\SupplierController::class, 'archive'])->name('suppliers.archive');
+        Route::delete('/proveedores/{supplier}', [\App\Http\Controllers\SupplierController::class, 'destroy'])->name('suppliers.destroy');
+        Route::post('/proveedores/{supplier}/movimientos', [\App\Http\Controllers\SupplierController::class, 'movement'])->name('suppliers.movements.store');
         Route::get('/installations', [InstallationController::class, 'index'])->name('installations.index');
         Route::get('/installations/create', [InstallationController::class, 'begin'])->name('installations.create');
         Route::post('/installations', [InstallationController::class, 'save'])->name('installations.store');
@@ -234,8 +245,8 @@ Route::middleware('auth')->group(function () {
         ->name('weapons.custody.para_mantenimiento');
     Route::post('/weapons/{weapon}/custody/armero', [WeaponCustodyController::class, 'moveToArmero'])
         ->name('weapons.custody.armero');
-    Route::post('/weapons/{weapon}/custody/armero-posts', [WeaponCustodyController::class, 'storeArmeroPost'])
-        ->name('weapons.custody.armero_posts.store');
+    Route::get('/armerillos/buscar', [WeaponCustodyController::class, 'searchArmerillos'])->name('armerillos.search');
+    Route::get('/armerillos/{post}/municion', [WeaponCustodyController::class, 'ammunition'])->name('armerillos.ammunition');
     Route::patch('/weapons/{weapon}/imprints', [WeaponController::class, 'toggleImprint'])
         ->name('weapons.imprints.toggle');
     });

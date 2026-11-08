@@ -1,0 +1,253 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AmmunitionMovement;
+use App\Models\AmmunitionStock;
+use App\Models\Post;
+use App\Models\User;
+use App\Models\Weapon;
+use App\Models\WeaponAmmunitionLine;
+use App\Models\WeaponCaliber;
+use App\Support\Installations\InstallationAudit;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class AmmunitionStockService
+{
+    public function receive(Post $post, int $brandId, int $caliberId, ?string $lot, int $quantity, User $actor): void
+    {
+        $this->change($post, $brandId, $caliberId, $lot, $quantity, 'in', 'alta', $actor, null, null);
+    }
+
+    public function writeOff(Post $post, AmmunitionStock $stock, int $quantity, string $observation, User $actor): void
+    {
+        if ($quantity > $stock->quantity) {
+            throw ValidationException::withMessages([
+                'quantity' => __('No puede dar de baja más de la cantidad disponible.'),
+            ]);
+        }
+
+        $this->change(
+            $post,
+            $stock->brand_id,
+            $stock->caliber_id,
+            $stock->lot,
+            $quantity,
+            'out',
+            'baja',
+            $actor,
+            $observation,
+            null,
+        );
+    }
+
+    /**
+     * @param  list<array{stock_id: int, quantity: int}>  $lines
+     */
+    public function assignToWeapon(Weapon $weapon, array $lines, User $actor): int
+    {
+        $this->releaseToOrigin($weapon, $actor);
+
+        if ($lines === []) {
+            $this->syncAmmoCount($weapon, null);
+
+            return 0;
+        }
+
+        $total = 0;
+
+        DB::transaction(function () use ($weapon, $lines, $actor, &$total) {
+            foreach ($lines as $line) {
+                $stock = AmmunitionStock::query()->with(['brand', 'caliber', 'post'])->lockForUpdate()->findOrFail($line['stock_id']);
+                $quantity = (int) $line['quantity'];
+
+                if (! $this->caliberMatches($weapon, $stock->caliber?->name)) {
+                    throw ValidationException::withMessages([
+                        'ammo' => __('Esta arma no puede usar esta munición'),
+                    ]);
+                }
+
+                if ($quantity < 1 || $quantity > $stock->quantity) {
+                    throw ValidationException::withMessages([
+                        'ammo' => __('La cantidad supera la munición disponible.'),
+                    ]);
+                }
+
+                $stock->decrement('quantity', $quantity);
+                $total += $quantity;
+
+                WeaponAmmunitionLine::query()->create([
+                    'weapon_id' => $weapon->id,
+                    'post_id' => $stock->post_id,
+                    'brand_id' => $stock->brand_id,
+                    'caliber_id' => $stock->caliber_id,
+                    'lot' => $stock->lot,
+                    'quantity' => $quantity,
+                    'is_active' => true,
+                    'user_id' => $actor->id,
+                ]);
+
+                $this->movement($stock->post, $stock->brand_id, $stock->caliber_id, $stock->lot, $quantity, 'out', 'asignacion', $actor, null, $weapon);
+            }
+        });
+
+        $this->syncAmmoCount($weapon, $total);
+
+        return $total;
+    }
+
+    public function transferTo(Weapon $weapon, Post $destination, User $actor): void
+    {
+        $lines = $weapon->ammunitionLines()->where('is_active', true)->get();
+
+        DB::transaction(function () use ($lines, $destination, $weapon, $actor) {
+            foreach ($lines as $line) {
+                $this->change(
+                    $destination,
+                    $line->brand_id,
+                    $line->caliber_id,
+                    $line->lot,
+                    $line->quantity,
+                    'in',
+                    'regreso',
+                    $actor,
+                    null,
+                    $weapon,
+                );
+                $line->update(['is_active' => false]);
+            }
+        });
+
+        $this->syncAmmoCount($weapon, null);
+    }
+
+    public function releaseToOrigin(Weapon $weapon, User $actor): void
+    {
+        $lines = $weapon->ammunitionLines()->where('is_active', true)->with('post')->get();
+
+        DB::transaction(function () use ($lines, $weapon, $actor) {
+            foreach ($lines as $line) {
+                $this->change(
+                    $line->post,
+                    $line->brand_id,
+                    $line->caliber_id,
+                    $line->lot,
+                    $line->quantity,
+                    'in',
+                    'regreso',
+                    $actor,
+                    null,
+                    $weapon,
+                );
+                $line->update(['is_active' => false]);
+            }
+        });
+    }
+
+    public function summary(Weapon $weapon): ?string
+    {
+        $lines = $weapon->ammunitionLines()->where('is_active', true)->with(['brand', 'caliber'])->get();
+
+        if ($lines->isEmpty()) {
+            return null;
+        }
+
+        return $lines->map(function (WeaponAmmunitionLine $line): string {
+            $lot = $line->lot !== '' ? ' '.$line->lot : '';
+
+            return $line->quantity.' '.$line->brand?->name.' '.$line->caliber?->name.$lot;
+        })->implode(', ');
+    }
+
+    public function caliberMatches(Weapon $weapon, ?string $caliberName): bool
+    {
+        $weaponKey = WeaponCaliber::catalogKey((string) $weapon->caliber);
+        $stockKey = WeaponCaliber::catalogKey((string) $caliberName);
+
+        return $weaponKey !== '' && $weaponKey === $stockKey;
+    }
+
+    private function change(
+        Post $post,
+        int $brandId,
+        int $caliberId,
+        ?string $lot,
+        int $quantity,
+        string $direction,
+        string $reason,
+        User $actor,
+        ?string $observation,
+        ?Weapon $weapon,
+    ): void {
+        $lot = trim((string) $lot);
+
+        DB::transaction(function () use ($post, $brandId, $caliberId, $lot, $quantity, $direction, $reason, $actor, $observation, $weapon) {
+            $stock = AmmunitionStock::query()->firstOrCreate(
+                [
+                    'post_id' => $post->id,
+                    'brand_id' => $brandId,
+                    'caliber_id' => $caliberId,
+                    'lot' => $lot,
+                ],
+                ['quantity' => 0],
+            );
+
+            $stock = AmmunitionStock::query()->whereKey($stock->id)->lockForUpdate()->firstOrFail();
+
+            if ($direction === 'out' && $quantity > $stock->quantity) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('No puede dar de baja más de la cantidad disponible.'),
+                ]);
+            }
+
+            $stock->quantity = $direction === 'in'
+                ? $stock->quantity + $quantity
+                : $stock->quantity - $quantity;
+            $stock->save();
+
+            $this->movement($post, $brandId, $caliberId, $lot, $quantity, $direction, $reason, $actor, $observation, $weapon);
+        });
+    }
+
+    private function movement(
+        Post $post,
+        int $brandId,
+        int $caliberId,
+        string $lot,
+        int $quantity,
+        string $direction,
+        string $reason,
+        User $actor,
+        ?string $observation,
+        ?Weapon $weapon,
+    ): void {
+        AmmunitionMovement::query()->create([
+            'post_id' => $post->id,
+            'direction' => $direction,
+            'reason' => $reason,
+            'brand_id' => $brandId,
+            'caliber_id' => $caliberId,
+            'lot' => $lot,
+            'quantity' => $quantity,
+            'observation' => $observation,
+            'weapon_id' => $weapon?->id,
+            'user_id' => $actor->id,
+        ]);
+
+        $post->loadMissing('installation');
+        if ($post->installation) {
+            $verb = $direction === 'in' ? __('Entró munición') : __('Salió munición');
+            InstallationAudit::movement($actor->id, $post->installation, $verb.' '.__('en :safe: :qty.', [
+                'safe' => $post->name,
+                'qty' => $quantity,
+            ]));
+        }
+    }
+
+    private function syncAmmoCount(Weapon $weapon, ?int $count): void
+    {
+        $weapon->activePostAssignment()->update(['ammo_count' => $count]);
+        $weapon->activeWorkerAssignment()->update(['ammo_count' => $count]);
+    }
+}

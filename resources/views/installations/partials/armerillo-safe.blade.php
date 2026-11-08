@@ -1,46 +1,37 @@
 @php
-    $ready = $post->assignments->filter(fn ($assignment) => $assignment->weapon);
-    $maintenance = ($maintenanceAssignments ?? collect())->filter(fn ($assignment) => $assignment->weapon);
-    $ammoRows = $ready->concat($maintenance)
-        ->groupBy(fn ($assignment) => implode('|', [
-            $assignment->weapon->weapon_type ?: '—',
-            $assignment->weapon->brand ?: '—',
-            $assignment->weapon->caliber ?: '—',
-        ]))
-        ->map(function ($rows) {
-            $weapon = $rows->first()->weapon;
-
-            return [
-                'type' => $weapon->weapon_type ?: '—',
-                'brand' => $weapon->brand ?: '—',
-                'caliber' => $weapon->caliber ?: '—',
-                'quantity' => $rows->sum(fn ($assignment) => (int) ($assignment->ammo_count ?? 0)),
-            ];
-        })
-        ->sortBy(['type', 'brand'])
-        ->values();
+    $own = $post->assignments->filter(fn ($assignment) => $assignment->weapon);
+    $ready = $own->filter(fn ($assignment) => ! $assignment->for_maintenance);
+    $maintenance = $own->filter(fn ($assignment) => $assignment->for_maintenance)
+        ->concat(($maintenanceAssignments ?? collect())->filter(fn ($assignment) => $assignment->weapon));
+    $stocks = $post->ammunitionStocks;
+    $movements = $post->ammunitionMovements;
 @endphp
 
 <article id="armerillo-{{ $post->id }}" class="armerillo-safe" data-armerillo-safe data-safe-name="{{ $post->name }}">
+    <div class="armerillo-safe__tools">
+        @can('update', $post)
+            <button type="button" class="sj-ui-link" @click="openEdit(@js(route('installations.posts.update', [$installation, $post])), @js($post->id), @js($post->name))">{{ __('Editar') }}</button>
+        @endcan
+        @can('delete', $post)
+            <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm(@js(__('Si archiva este armerillo, las armas quedan sin puesto y siguen con el cliente.')))">
+                @csrf
+                @method('DELETE')
+                <input type="hidden" name="return" value="installation">
+                <button type="submit" class="sj-ui-link sj-ui-link--danger">{{ __('Archivar') }}</button>
+            </form>
+        @endcan
+    </div>
     <div class="armerillo-safe__row">
         <div class="armerillo-safe__stage">
             <svg class="armerillo-safe__sheet" viewBox="-200 0 608 488" data-safe-body aria-hidden="true"></svg>
             <div class="armerillo-safe__shelves" data-safe-shelves>
                 <button type="button" data-shelf="listas">{{ __('Listas para asignar') }} · {{ $ready->count() }}</button>
                 <button type="button" data-shelf="mantenimiento">{{ __('Para mantenimiento') }} · {{ $maintenance->count() }}</button>
-                <button type="button" data-shelf="municion">{{ __('Munición') }} · {{ $ammoRows->count() }}</button>
+                <button type="button" data-shelf="municion">{{ __('Munición') }} · {{ $stocks->count() }}</button>
             </div>
         </div>
 
         <div class="armerillo-safe__detail">
-            @can('delete', $post)
-                <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm(@js(__('Si archiva este armerillo, las armas quedan sin puesto y siguen con el cliente.')))">
-                    @csrf
-                    @method('DELETE')
-                    <input type="hidden" name="return" value="installation">
-                    <button type="submit" class="sj-ui-link sj-ui-link--danger">{{ __('Archivar') }}</button>
-                </form>
-            @endcan
             <div data-safe-detail hidden>
         <div data-panel="listas" hidden>
             <h4>{{ __('Listas para asignar') }}</h4>
@@ -94,39 +85,110 @@
         </div>
         <div data-panel="municion" hidden>
             <h4>{{ __('Munición') }}</h4>
-            <p>{{ __('Cantidad por tipo, marca y calibre. El lote todavía no se guarda en el inventario.') }}</p>
+            <div class="armerillo-safe__ammo-actions">
+                <button type="button" class="sj-ui-link" data-ammo-open="alta-{{ $post->id }}">{{ __('Crear') }}</button>
+                <button type="button" class="sj-ui-link" data-ammo-open="baja-{{ $post->id }}">{{ __('Dar de baja') }}</button>
+            </div>
             <table>
                 <thead>
                     <tr>
-                        <th>{{ __('Tipo') }}</th>
                         <th>{{ __('Marca') }}</th>
                         <th>{{ __('Calibre') }}</th>
+                        <th>{{ __('Lote') }}</th>
                         <th>{{ __('Cantidad') }}</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($ammoRows as $row)
+                    @forelse ($stocks as $stock)
                         <tr>
-                            <td>{{ $row['type'] }}</td>
-                            <td>{{ $row['brand'] }}</td>
-                            <td>{{ $row['caliber'] }}</td>
-                            <td>{{ $row['quantity'] > 0 ? $row['quantity'] : '—' }}</td>
+                            <td>{{ $stock->brand?->name ?: '—' }}</td>
+                            <td>{{ $stock->caliber?->name ?: '—' }}</td>
+                            <td>{{ $stock->lot !== '' ? $stock->lot : '—' }}</td>
+                            <td>{{ $stock->quantity }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="4">{{ __('Sin munición en esta caja.') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
+            @if ($movements->isNotEmpty())
+                <h4>{{ __('Historial') }}</h4>
+                <table>
+                    <tbody>
+                        @foreach ($movements as $movement)
+                            <tr>
+                                <td>{{ $movement->direction === 'in' ? __('Entró') : __('Salió') }} {{ $movement->quantity }}</td>
+                                <td>{{ $movement->brand?->name }} {{ $movement->caliber?->name }} {{ $movement->lot }}</td>
+                                <td>{{ $movement->observation }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
         </div>
             </div>
         </div>
     </div>
 </article>
 
+@php
+    $ammoBrands = \App\Models\WeaponBrand::query()->where('kind', 'ammunition')->active()->ordered()->get();
+    $ammoCalibers = \App\Models\WeaponCaliber::query()->where('kind', 'ammunition')->active()->ordered()->get();
+@endphp
+
+<div class="armerillo-ammo-modal" id="alta-{{ $post->id }}" hidden>
+    <form method="POST" action="{{ route('installations.armerillos.ammunition.store', [$installation, $post]) }}">
+        @csrf
+        <strong>{{ __('Crear munición') }}</strong>
+        <select name="brand_id" class="sj-ui-field__control" required>
+            <option value="">{{ __('Marca') }}</option>
+            @foreach ($ammoBrands as $brand)
+                <option value="{{ $brand->id }}">{{ $brand->name }}</option>
+            @endforeach
+        </select>
+        <select name="caliber_id" class="sj-ui-field__control" required>
+            <option value="">{{ __('Calibre') }}</option>
+            @foreach ($ammoCalibers as $caliber)
+                <option value="{{ $caliber->id }}">{{ $caliber->name }}</option>
+            @endforeach
+        </select>
+        <input type="text" name="lot" class="sj-ui-field__control" maxlength="120" placeholder="{{ __('Lote, si tiene') }}">
+        <input type="number" name="quantity" class="sj-ui-field__control" min="1" required placeholder="{{ __('Cantidad') }}">
+        <div class="armerillo-safe__ammo-actions">
+            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">{{ __('Guardar') }}</button>
+            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+        </div>
+    </form>
+</div>
+
+<div class="armerillo-ammo-modal" id="baja-{{ $post->id }}" hidden>
+    <form method="POST" action="{{ $stocks->isNotEmpty() ? route('installations.armerillos.ammunition.writeoff', [$installation, $post, $stocks->first()]) : '#' }}" data-writeoff-form>
+        @csrf
+        <strong>{{ __('Dar de baja') }}</strong>
+        <select class="sj-ui-field__control" required data-writeoff-stock>
+            @foreach ($stocks as $stock)
+                <option value="{{ $stock->id }}" data-action="{{ route('installations.armerillos.ammunition.writeoff', [$installation, $post, $stock]) }}">{{ $stock->brand?->name }} · {{ $stock->caliber?->name }} · {{ $stock->lot !== '' ? $stock->lot : __('Sin lote') }} · {{ $stock->quantity }}</option>
+            @endforeach
+        </select>
+        <input type="number" name="quantity" class="sj-ui-field__control" min="1" required placeholder="{{ __('Cantidad') }}">
+        <textarea name="observation" class="sj-ui-field__control" required maxlength="1000" placeholder="{{ __('Observación') }}"></textarea>
+        <div class="armerillo-safe__ammo-actions">
+            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" @disabled($stocks->isEmpty())>{{ __('Guardar') }}</button>
+            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+        </div>
+    </form>
+</div>
+
 @once
     @push('styles')
         <style>
             .armerillo-safe { margin: 0; padding: 0.35rem 0.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 0.9rem; }
+            .armerillo-safe__tools { display: flex; justify-content: flex-end; align-items: center; gap: 0.85rem; min-height: 1.4rem; }
+            .armerillo-safe__tools form { margin: 0; }
+            .armerillo-safe__ammo-actions { display: flex; gap: 0.85rem; margin: 0.2rem 0 0.45rem; }
+            .armerillo-ammo-modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(15, 23, 42, 0.45); }
+            .armerillo-ammo-modal[hidden] { display: none; }
+            .armerillo-ammo-modal form { width: min(32rem, calc(100% - 2rem)); background: #fff; border-radius: 0.9rem; padding: 1rem; display: grid; gap: 0.65rem; }
             .armerillo-safe__row { display: flex; align-items: stretch; gap: 0.75rem; }
             .armerillo-safe__stage { position: relative; width: min(100%, 403px); flex: 0 0 min(100%, 403px); }
             .armerillo-safe__sheet { display: block; width: 100%; height: auto; }
@@ -312,6 +374,24 @@
                     render();
                 });
             })();
+            document.addEventListener('click', (event) => {
+                const openButton = event.target.closest('[data-ammo-open]');
+                if (openButton) {
+                    document.getElementById(openButton.dataset.ammoOpen)?.removeAttribute('hidden');
+                }
+                if (event.target.closest('[data-ammo-close]') || event.target.classList.contains('armerillo-ammo-modal')) {
+                    event.target.closest('.armerillo-ammo-modal')?.setAttribute('hidden', '');
+                }
+                const stock = event.target.closest('[data-writeoff-stock]');
+                if (stock && stock.selectedOptions[0]) {
+                    stock.closest('form').action = stock.selectedOptions[0].dataset.action;
+                }
+            });
+            document.querySelectorAll('[data-writeoff-stock]').forEach((stock) => {
+                if (stock.selectedOptions[0]) {
+                    stock.closest('form').action = stock.selectedOptions[0].dataset.action;
+                }
+            });
         </script>
     @endpush
 @endonce

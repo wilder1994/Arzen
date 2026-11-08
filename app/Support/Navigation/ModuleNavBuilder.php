@@ -132,6 +132,13 @@ class ModuleNavBuilder
                 request()->routeIs('installations.*') || request()->routeIs('posts.*'),
             ),
             $this->link(
+                'proveedores',
+                __('Proveedores'),
+                route('suppliers.index'),
+                Gate::forUser($user)->allows('viewAny', Post::class) && $user->canViewModule('posts'),
+                request()->routeIs('suppliers.*'),
+            ),
+            $this->link(
                 'trabajadores',
                 __('Trabajadores'),
                 route('workers.index'),

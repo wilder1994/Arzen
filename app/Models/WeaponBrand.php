@@ -12,6 +12,7 @@ class WeaponBrand extends Model
 
     protected $fillable = [
         'name',
+        'kind',
         'is_active',
         'sort_order',
     ];

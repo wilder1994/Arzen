@@ -26,11 +26,12 @@ Sistema web para **gestión de armamento**, **dotación (chalecos)**, **asignaci
 - ✅ **Cuenta en el sidebar**: en el pie, **Idioma** (icono y lista de idiomas, se abre hacia arriba), **Historial de notificaciones**, el **nombre** del usuario (abre el perfil) y **Cerrar sesión**.
 - ✅ **Reportes — Novedades operativas** (`/reports/weapon-incidents`): solo tipos reportables (**hurtada**, **perdida**, **incautada**, **dar de baja**); mantenimiento/armerillo históricos quedan en notas de la ficha pero no suman en gráficos ni KPIs.
 - ✅ **Reportes — Custodia y taller** (`/reports/weapon-custody`): armas en puestos de armerillo, armerillo para mantenimiento o armero por responsable.
-- ✅ **Custodia en ficha del arma**: acciones **Enviar a mi armerillo** (operativa), **Para mantenimiento** y **Enviar a armero** (no operativas, sin novedad); un armerillo y armeros por responsable, ubicación inicial del cliente. Al mover custodia se cierran novedades legadas abiertas (`en_mantenimiento`, `para_mantenimiento`, `en_armerillo`) y el listado muestra **Estado** alineado con el puesto de custodia (`WeaponListStatusResolver`).
+- ✅ **Custodia en ficha del arma**: **Enviar a mi armerillo** y **Para mantenimiento** eligen un armerillo ya creado en una sede (el segundo marca `for_maintenance` y sale de operación). **Enviar a armero** elige un proveedor tipo Armero y exige descripción. Al mover custodia se cierran novedades legadas abiertas (`en_mantenimiento`, `para_mantenimiento`, `en_armerillo`) y el listado muestra **Estado** alineado con la custodia (`WeaponListStatusResolver`).
 - ✅ **Formatos** (`/formatos`): descargas (revista mensual, armas, clientes, trabajadores y chalecos). **Cargas masivas** solo sube. La plantilla de clientes no trae accesos ni supervisión; el tipo de estructura es opcional y, si el nombre no existe, se crea. Pestaña **Formatos** en **Plataforma**.
 - ✅ **Mi empresa**: datos legales, **ubicación con mapa** (sede principal), ciudad para la carta, logo, membrete en Word y prefijo de códigos internos. La propia empresa existe también como **cliente** (`clients.is_own_company`, `OwnCompanyClientService`) con instalaciones, puestos, armerillo y trabajadores. Ver **§14.1**.
 - ✅ **Estructura operativa**: **Cliente → Instalación → Puesto**. En **Clientes**, la columna **Instalaciones** dice **1 misma ubicación** si solo existe la sede principal, o **N instalaciones** si hay más. El puesto se crea en la ficha de la instalación. Archivar un puesto suelta personas y armas de ese puesto y deja la tarjeta visible. Archivar un cliente no lo borra: la fila queda en el listado. La empresa propia y la instalación principal no se archivan.
-- ✅ **Ajustes**: Usuarios, Cargos, Tipos de vinculación, Tipos de contrato, Tipos de estructura y Tipos de novedad. Ver «Matriz de permisos por módulo».
+- ✅ **Ajustes**: Usuarios, Cargos, Tipos de vinculación, Tipos de contrato, Tipos de estructura, Marcas, Calibres y Tipos de novedad. Marcas y calibres tienen dos tarjetas (**Armas** y **Munición**) que abren la lista en un modal. Ver «Matriz de permisos por módulo».
+- ✅ **Proveedores** (`/proveedores`, Plataforma): alta, edición, archivo y eliminación solo si no tiene movimientos. Tipo armero u otro, datos de contacto, mapa y responsables. El historial registra lo enviado y lo recibido.
 - ✅ **Compatibilidad con Zentra**: el Excel de clientes y el de empleados que exporta Zentra se suben en Cargas masivas sin modificarlos.
 - ✅ **Ayuda en pantalla**: ícono «?» en el header de cada vista renovada (panel lateral con el manual de la vista) e íconos (i) en los campos.
 - ✅ **Shell de navegación**: sidebar con **Armamento**, **Dotación**, **Plataforma** y **Mi empresa**; pestañas del módulo activo en la barra superior; el sidebar se oculta con el botón lateral (`localStorage`). **Mapa** vive en Armamento. **Cargas masivas** abre `/subir-armas` (ADMIN) o `/subir-chalecos` (quien solo importa chalecos). Árbol filtrado por rol en `App\Support\Navigation\ModuleNavBuilder`.
@@ -674,30 +675,31 @@ Textos: `resources/lang/es/weapons.php` (notas de cierre automático de novedade
 |----------|------------|----------------------|-------------------|
 | Hurto, pérdida, incautación, baja | `weapon_incidents` (`is_reportable = 1`) | No (bloqueante) | Sí |
 | En mantenimiento / para mantenimiento / en armerillo (legado) | Historial de incidentes antiguos | — | No (solo notas en ficha) |
-| Armerillo del responsable | Puesto `custody_role = armerillo` | **Sí** (custodia sana) | No |
-| Armerillo — Para mantenimiento | Puesto `armerillo_para_mantenimiento` | No | No |
-| Armero / taller del responsable | Puesto `custody_role = armero` | No | No |
+| Armerillo de la sede | Puesto `custody_role = armerillo` sin `for_maintenance` | **Sí** (custodia sana) | No |
+| Para mantenimiento en el mismo armerillo | `weapon_post_assignments.for_maintenance` | No | No |
+| Armerillo — Para mantenimiento (legado) | Puesto `armerillo_para_mantenimiento` | No | No |
+| Armero | Proveedor `type = armero` y puesto oculto `custody_role = armero` por cliente | No | No |
 
 **Acciones en ficha** (requieren destino operativo activo; respetan transferencia pendiente):
 
 | Acción | Ruta | Efecto |
 |--------|------|--------|
-| Enviar a mi armerillo | `POST weapons/{weapon}/custody/armerillo` | Cierra trabajador activo; asigna puesto armerillo del responsable (coords iniciales del **cliente activo**). Cierra novedades legadas abiertas. **Estado** en listado: *Armerillo*. |
-| Para mantenimiento | `POST weapons/{weapon}/custody/para-mantenimiento` | Puesto armerillo para mantenimiento; fuera de operación. Cierra novedades legadas abiertas. **Estado**: *Armerillo — Para mantenimiento*. |
-| Enviar a armero | `POST weapons/{weapon}/custody/armero` | Puesto armero elegido (ubicación en mapa obligatoria). Cierra novedades legadas abiertas. **Estado**: *Armero / taller*. |
-| Registrar armero | `POST weapons/{weapon}/custody/armero-posts` | Alta de puesto `armero` del responsable en el cliente del arma. |
+| Enviar a mi armerillo | `POST weapons/{weapon}/custody/armerillo` | Exige `post_id` de un armerillo existente. Cierra la asignación interna, devuelve la munición del arma a esa caja y deja el arma operativa. Cierra novedades legadas abiertas. **Estado**: *Armerillo*. |
+| Para mantenimiento | `POST weapons/{weapon}/custody/para-mantenimiento` | El mismo armerillo, con `for_maintenance = true`. Fuera de operación. |
+| Enviar a armero | `POST weapons/{weapon}/custody/armero` | Exige `supplier_id` y `description`. Usa un puesto oculto del proveedor para el cliente del arma. La munición sigue en el arma. |
 
 **Reglas técnicas**
 
 - **Responsable de custodia válido:** usuario asignado en el destino operativo del arma que sea **RESPONSABLE nivel 1** con ese cliente en cartera (`user_clients`), **o** **ADMIN** con ese cliente en cartera. Un ADMIN sin cartera para el cliente no puede operar armerillo/armero aunque figure como responsable en la ficha.
 - Quien ejecuta la acción: cualquier **ADMIN**, o el mismo responsable válido (incluido ADMIN con cartera en su propia ficha). Permiso `manageCustody` en `WeaponPolicy`: un RESPONSABLE nivel 2, o un nivel 1 que no es el responsable del destino, no ve los botones y recibe 403.
-- Un **armerillo** y un puesto **armerillo para mantenimiento** por responsable y cliente (se crean o reutilizan al primer uso).
-- Cada responsable registra sus **armeros** (no compartidos entre responsables).
+- El armerillo se crea en la ficha de la instalación (`POST installations/{installation}/armerillos`). No se genera uno automático al enviar el arma.
+- **Para mantenimiento** no crea otro puesto: marca la asignación. Los puestos legados `armerillo_para_mantenimiento` siguen contando como no operativos.
+- El armero es un **proveedor** (`suppliers`, tipo `armero`) asignado a responsables (`supplier_user`). Al enviar, `SupplierService` crea o reutiliza un puesto `armero` por proveedor y cliente, con las coordenadas del proveedor (`posts.supplier_id`). Un puesto de armero con `supplier_id` no hereda la latitud de la instalación.
 - Al cerrar asignación interna previa se usa `is_active = null` (igual que `WeaponInternalAssignmentController`), no `0`, para no violar el índice único `(weapon_id, is_active)` en `weapon_post_assignments`.
 - El desplegable de puestos en asignación interna **excluye** armerillo y armerillo para mantenimiento (`Post::scopeSelectableForInternalAssignment`); los armeros sí pueden elegirse manualmente si aplica.
 - UI del botón **Para mantenimiento**: texto homónimo, fondo dorado en `.sj-custody-maint-btn`; recuadro con `border border-amber-200 bg-amber-50` (estilos embebidos en la vista, no requieren recompilar CSS para el color del botón).
 
-**Inventario y mapa:** `Weapon::scopeOperationalInventory()` excluye novedades bloqueantes y puestos `armerillo_para_mantenimiento` / `armero`; **armerillo** normal cuenta como operativo.
+**Inventario y mapa:** `Weapon::scopeOperationalInventory()` excluye novedades bloqueantes, `for_maintenance`, puestos `armerillo_para_mantenimiento` y `armero`. Un armerillo sin esa marca cuenta como operativo.
 
 **Sincronización Estado ↔ custodia (listado y exportación)**
 
@@ -1035,9 +1037,15 @@ El campo usa una cuenta `users.account_kind = field`. El staff solo revisa.
 
 ### 5.14.1 Armerillo en la instalación
 
-En la ficha de la sede, **Agregar armerillo** crea un puesto `custody_role = armerillo` de esa instalación. Se dibuja como caja fuerte: la puerta abre con la chapa o la manija y los compartimentos son listas para asignar, para mantenimiento y munición. No cuenta como puesto de campo.
+En la ficha de la sede, **Agregar armerillo** crea un puesto `custody_role = armerillo` de esa instalación. Se dibuja como caja fuerte: la puerta abre con la chapa o la manija y los compartimentos son listas para asignar, para mantenimiento y munición. **Editar** y **Archivar** quedan a la derecha. No cuenta como puesto de campo.
 
-**Enviar a mi armerillo**, **Para mantenimiento** y **Enviar a armero** en la ficha del arma siguen creando o reutilizando el puesto de custodia del responsable. Esa acción todavía no elige la caja de la sede.
+La munición es inventario de la caja (`ammunition_stocks`: marca, calibre, lote opcional y cantidad). **Crear** y **Dar de baja** escriben `ammunition_movements` y el historial de la instalación. Al asignar un arma, el modal descuenta líneas (`weapon_ammunition_lines`) y la cantidad no puede superar la disponible ni usar otro calibre. Al enviar el arma a un armerillo, esas líneas vuelven al stock de esa caja. El número suelto antiguo `ammo_count` no se convierte. **Cnt. proveedor** (`provider_count`) sigue siendo la cantidad de proveedores del arma.
+
+Marcas y calibres tienen `kind` `weapon` o `ammunition`. En Ajustes, cada pestaña muestra dos tarjetas y la lista se abre en un modal. `ResolvesCatalogName` resuelve por defecto el catálogo de armas.
+
+**Proveedores** vive en Plataforma (`SupplierController`). Solo el tipo armero, y solo si está asignado al responsable del arma, sale en **Enviar a armero**. La descripción es obligatoria. El historial (`supplier_movements`) guarda arma, munición y `provider_count`. Eliminar está bloqueado si ya hay movimientos o armas asignadas.
+
+Migración: `2026_11_07_090000_ammunition_stock_and_suppliers.php`. Tests: `tests/Feature/AmmunitionAndSupplierTest.php` y `tests/Feature/WeaponCustodyTest.php`.
 
 ### 5.15 Dashboard operativo
 
@@ -1517,7 +1525,7 @@ Caracteristicas:
 - Árbol y visibilidad por rol/policy: `app/Support/Navigation/ModuleNavBuilder.php` (composer en `layouts.app`).
   - **Armamento**: Inicio, Armas, Revista, Mapa, Transferencias, Asignaciones, Reportes, Alertas.
   - **Dotación**: Chalecos.
-  - **Plataforma**: Clientes, Puestos, Trabajadores, Usuarios, Cargas masivas, Formatos.
+  - **Plataforma**: Clientes, Instalaciones, Proveedores, Trabajadores, Cargas masivas, Formatos.
   - **Mi empresa** (solo ADMIN): Datos de la empresa, Catálogos.
 - El logo del sidebar y del login es el que la empresa carga en Mi empresa (`CompanySetting::logoUrl()`, ruta pública `company.logo`); si no hay, se usa `public/images/Logo.png`.
 - Sidebar ocultable (hamburguesa; estado en `localStorage` `sj-sidebar-hidden`). En móvil abre overlay.

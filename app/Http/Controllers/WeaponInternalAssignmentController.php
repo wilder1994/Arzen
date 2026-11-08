@@ -10,6 +10,7 @@ use App\Models\Weapon;
 use App\Models\WeaponPostAssignment;
 use App\Models\WeaponWorkerAssignment;
 use App\Models\Worker;
+use App\Services\AmmunitionStockService;
 use App\Services\WeaponHistoryService;
 use App\Support\MapCoordinates;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class WeaponInternalAssignmentController extends Controller
 {
     public function __construct(
         private readonly WeaponHistoryService $weaponHistory,
+        private readonly AmmunitionStockService $ammunition,
     ) {}
 
     public function store(Request $request, Weapon $weapon)
@@ -40,7 +42,9 @@ class WeaponInternalAssignmentController extends Controller
             ],
             'start_at' => ['nullable', 'date'],
             'reason' => ['nullable', 'string'],
-            'ammo_count' => ['nullable', 'integer', 'min:0'],
+            'lines' => ['nullable', 'array'],
+            'lines.*.stock_id' => ['required', 'integer', 'exists:ammunition_stocks,id'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1'],
             'provider_count' => ['nullable', 'integer', 'min:0'],
         ]);
 
@@ -92,7 +96,8 @@ class WeaponInternalAssignmentController extends Controller
 
         $startAt = $data['start_at'] ?? now()->toDateString();
         $reason = $data['reason'] ?? null;
-        $ammoCount = $data['ammo_count'] ?? null;
+        $ammoCount = null;
+        $lines = $data['lines'] ?? [];
         $providerCount = $data['provider_count'] ?? null;
 
         if ($postId) {
@@ -140,7 +145,7 @@ class WeaponInternalAssignmentController extends Controller
         $historyPost = null;
         $historyWorker = null;
 
-        DB::transaction(function () use ($weapon, $user, $postId, $workerId, $startAt, $reason, $ammoCount, $providerCount, $activeClientAssignment, &$historyPost, &$historyWorker) {
+        DB::transaction(function () use ($weapon, $user, $postId, $workerId, $startAt, $reason, $providerCount, $lines, $activeClientAssignment, &$historyPost, &$historyWorker, &$ammoCount) {
             $before = $this->currentInternalState($weapon);
             $this->closeActiveAssignments($weapon);
 
@@ -161,7 +166,7 @@ class WeaponInternalAssignmentController extends Controller
                     'start_at' => $startAt,
                     'is_active' => true,
                     'reason' => $reason,
-                    'ammo_count' => $ammoCount,
+                    'ammo_count' => null,
                     'provider_count' => $providerCount,
                 ]);
             }
@@ -187,10 +192,12 @@ class WeaponInternalAssignmentController extends Controller
                     'start_at' => $startAt,
                     'is_active' => true,
                     'reason' => $reason,
-                    'ammo_count' => $ammoCount,
+                    'ammo_count' => null,
                     'provider_count' => $providerCount,
                 ]);
             }
+
+            $ammoCount = $this->ammunition->assignToWeapon($weapon, $lines, $user);
 
             if ($postId && $workerId) {
                 $this->logInternalAssignment($user, $weapon, 'internal_assigned_worker_and_post', $before, [

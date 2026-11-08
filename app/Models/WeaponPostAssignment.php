@@ -16,6 +16,7 @@ class WeaponPostAssignment extends Model
         'start_at',
         'end_at',
         'is_active',
+        'for_maintenance',
         'reason',
         'ammo_count',
         'provider_count',
@@ -25,6 +26,7 @@ class WeaponPostAssignment extends Model
         'start_at' => 'date',
         'end_at' => 'date',
         'is_active' => 'boolean',
+        'for_maintenance' => 'boolean',
     ];
 
     public function weapon()

@@ -216,7 +216,7 @@ La tarjeta **Notas** del detalle del arma (`/weapons/{id}`) es un **historial cr
 | Creación | Alta del arma |
 | Actualización | Edición de datos (resumen de cambios + notas del formulario si aplica) |
 | Destino operativo | Asignación o retiro de cliente/responsable (observaciones del formulario) |
-| Asignación interna | Puesto/trabajador, munición/proveedor |
+| Asignación interna | Puesto/trabajador; munición por lote desde un armerillo; cantidad de proveedores |
 | Novedad | Expedientes de novedades operativas |
 | Transferencia | Solicitud, aceptación o cancelación |
 | Documento | Carga manual de documentos |

@@ -16,6 +16,7 @@ class Post extends Model
         'installation_id',
         'custody_role',
         'owner_responsible_user_id',
+        'supplier_id',
         'name',
         'address',
         'city',
@@ -43,16 +44,18 @@ class Post extends Model
                 if ($installation) {
                     $post->client_id = $installation->client_id;
 
-                    $keepOwnAddress = $post->custody_role === PostCustodyRole::ARMERO && filled($post->address);
+                    $ownsPlace = $post->custody_role === PostCustodyRole::ARMERO && filled($post->supplier_id);
 
-                    if (! $keepOwnAddress) {
-                        $post->address = $installation->address;
+                    if (! $ownsPlace) {
+                        if (! ($post->custody_role === PostCustodyRole::ARMERO && filled($post->address))) {
+                            $post->address = $installation->address;
+                        }
+
+                        $post->city = $installation->city;
+                        $post->department = $installation->department;
+                        $post->latitude = $installation->latitude;
+                        $post->longitude = $installation->longitude;
                     }
-
-                    $post->city = $installation->city;
-                    $post->department = $installation->department;
-                    $post->latitude = $installation->latitude;
-                    $post->longitude = $installation->longitude;
                 }
             }
         });
@@ -122,6 +125,21 @@ class Post extends Model
     public function histories()
     {
         return $this->hasMany(PostHistory::class);
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function ammunitionStocks()
+    {
+        return $this->hasMany(AmmunitionStock::class);
+    }
+
+    public function ammunitionMovements()
+    {
+        return $this->hasMany(AmmunitionMovement::class);
     }
 
     public function isArchived(): bool

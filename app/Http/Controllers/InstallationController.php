@@ -136,6 +136,9 @@ class InstallationController extends Controller
                     'weapon:id,serial_number,weapon_type,brand,caliber,permit_number',
                     'weapon.activeWorkerAssignment.worker:id,name',
                 ]),
+                'ammunitionStocks.brand:id,name',
+                'ammunitionStocks.caliber:id,name',
+                'ammunitionMovements' => fn ($movements) => $movements->latest('id')->limit(30)->with(['brand:id,name', 'caliber:id,name', 'user:id,name']),
             ]),
         ]);
 
@@ -293,7 +296,11 @@ class InstallationController extends Controller
         event(new PostChanged('updated', $post->id, ['client_id' => $post->client_id]));
         $this->noteMovement($request, $installation, __('Puesto renombrado: :from → :to.', ['from' => $before, 'to' => $post->name]));
 
-        return redirect()->to(route('installations.edit', $installation).'#puesto-'.$post->id)
+        $hash = $post->custody_role === \App\Support\PostCustodyRole::ARMERILLO
+            ? '#armerillo-'.$post->id
+            : '#puesto-'.$post->id;
+
+        return redirect()->to(route('installations.edit', $installation).$hash)
             ->with('status', __('Puesto actualizado.'));
     }
 

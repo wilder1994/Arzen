@@ -191,8 +191,10 @@
                 </div>
                 <div>
                     <label class="text-sm text-gray-600">{{ __('weapons.ammo_count') }}</label>
-                    <input type="number" name="ammo_count" min="0" value="{{ old('ammo_count') }}" class="sj-ui-field__control mt-1 block w-full">
-                    <x-input-error :messages="$errors->get('ammo_count')" class="mt-2" />
+                    <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm mt-1" data-ammo-modal-open>{{ __('Asignar munición') }}</button>
+                    <p class="mt-1 text-xs text-slate-500" data-ammo-summary>{{ __('Sin munición seleccionada') }}</p>
+                    <div data-ammo-fields></div>
+                    <x-input-error :messages="$errors->get('ammo')" class="mt-2" />
                 </div>
                 <div>
                     <label class="text-sm text-gray-600">{{ __('Cnt. proveedor') }}</label>
@@ -318,6 +320,137 @@
             }
 
             replaceInput.value = '1';
+        });
+    })();
+</script>
+
+<style>
+    #ammo-caliber-alert[hidden], #ammo-picker[hidden] { display: none !important; }
+    #ammo-caliber-alert { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; }
+    #ammo-picker { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(15, 23, 42, .45); }
+</style>
+<div id="ammo-caliber-alert" hidden>
+    <div style="background:#7f1d1d;color:#fff;padding:1rem 1.4rem;border-radius:0.8rem;font-weight:700;">{{ __('Esta arma no puede usar esta munición') }}</div>
+</div>
+<div id="ammo-picker" hidden>
+    <div style="width:min(42rem,calc(100% - 2rem));background:#fff;border-radius:0.9rem;padding:1rem;display:grid;gap:0.6rem;">
+        <strong>{{ __('Munición del armerillo') }}</strong>
+        <input type="search" id="ammo-safe-search" class="sj-ui-field__control" placeholder="{{ __('Buscar armerillo') }}" autocomplete="off">
+        <div id="ammo-safe-results"></div>
+        <div id="ammo-stock-wrap" hidden style="max-height:22rem;overflow:auto;">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr>
+                        <th>{{ __('Disponible') }}</th>
+                        <th>{{ __('Marca') }}</th>
+                        <th>{{ __('Calibre') }}</th>
+                        <th>{{ __('Lote') }}</th>
+                        <th>{{ __('Cantidad') }}</th>
+                    </tr>
+                </thead>
+                <tbody id="ammo-stock-rows"></tbody>
+            </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+            <button type="button" class="sj-ui-link" id="ammo-picker-cancel">{{ __('Cancelar') }}</button>
+            <button type="button" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" id="ammo-picker-apply">{{ __('Usar esta munición') }}</button>
+        </div>
+    </div>
+</div>
+<script>
+    (() => {
+        const weaponCaliber = @js(\App\Models\WeaponCaliber::catalogKey((string) $weapon->caliber));
+        const searchUrl = @js(route('armerillos.search'));
+        const fields = document.querySelector('[data-ammo-fields]');
+        const summary = document.querySelector('[data-ammo-summary]');
+        const modal = document.getElementById('ammo-picker');
+        const alertBox = document.getElementById('ammo-caliber-alert');
+        const chosen = new Map();
+        let alertTimer = null;
+        const reject = () => {
+            alertBox.hidden = false;
+            clearTimeout(alertTimer);
+            alertTimer = setTimeout(() => { alertBox.hidden = true; }, 3000);
+        };
+        document.querySelector('[data-ammo-modal-open]')?.addEventListener('click', () => { modal.hidden = false; });
+        document.getElementById('ammo-picker-cancel')?.addEventListener('click', () => { modal.hidden = true; });
+        const search = document.getElementById('ammo-safe-search');
+        const results = document.getElementById('ammo-safe-results');
+        let timer = null;
+        const renderChosen = () => {
+            fields.innerHTML = '';
+            const parts = [];
+            let index = 0;
+            chosen.forEach((row) => {
+                if (!row.quantity) return;
+                fields.insertAdjacentHTML('beforeend', `<input type="hidden" name="lines[${index}][stock_id]" value="${row.id}"><input type="hidden" name="lines[${index}][quantity]" value="${row.quantity}">`);
+                parts.push(`${row.quantity} ${row.brand} ${row.caliber}`);
+                index += 1;
+            });
+            summary.textContent = parts.length ? parts.join(', ') : @js(__('Sin munición seleccionada'));
+        };
+        search?.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                fetch(searchUrl + '?q=' + encodeURIComponent(search.value), { headers: { 'Accept': 'application/json' } })
+                    .then((response) => response.json())
+                    .then((rows) => {
+                        results.innerHTML = '';
+                        rows.forEach((row) => {
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.className = 'sj-ui-link';
+                            button.textContent = row.name + (row.installation ? ' · ' + row.installation : '');
+                            button.addEventListener('click', () => loadStock(row.id));
+                            results.appendChild(button);
+                        });
+                    });
+            }, 200);
+        });
+        const loadStock = (postId) => {
+            fetch(@js(url('/armerillos')) + '/' + postId + '/municion', { headers: { 'Accept': 'application/json' } })
+                .then((response) => response.json())
+                .then((rows) => {
+                    const body = document.getElementById('ammo-stock-rows');
+                    body.innerHTML = '';
+                    rows.forEach((row) => {
+                        const tr = document.createElement('tr');
+                        const input = document.createElement('input');
+                        input.type = 'number';
+                        input.min = '0';
+                        input.max = String(row.quantity);
+                        input.value = chosen.get(row.id)?.quantity || '';
+                        input.className = 'sj-ui-field__control';
+                        input.addEventListener('input', () => {
+                            const key = (row.caliber || '').toLocaleLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                            if (input.value && key !== weaponCaliber) {
+                                input.value = '';
+                                reject();
+                                return;
+                            }
+                            const quantity = Math.min(Number(input.value || 0), Number(row.quantity));
+                            if (quantity > 0) {
+                                chosen.set(row.id, { ...row, quantity });
+                            } else {
+                                chosen.delete(row.id);
+                            }
+                        });
+                        [row.quantity, row.brand, row.caliber, row.lot || '—'].forEach((value) => {
+                            const td = document.createElement('td');
+                            td.textContent = value;
+                            tr.appendChild(td);
+                        });
+                        const td = document.createElement('td');
+                        td.appendChild(input);
+                        tr.appendChild(td);
+                        body.appendChild(tr);
+                    });
+                    document.getElementById('ammo-stock-wrap').hidden = false;
+                });
+        };
+        document.getElementById('ammo-picker-apply')?.addEventListener('click', () => {
+            renderChosen();
+            modal.hidden = true;
         });
     })();
 </script>

@@ -25,13 +25,16 @@
                 {{ $custodyLabel }}
                 @if ($weapon->activePostAssignment?->post?->name)
                     <span class="text-slate-600">— {{ $weapon->activePostAssignment->post->name }}</span>
+                    @if ($weapon->activePostAssignment->for_maintenance)
+                        <span class="text-amber-800">— {{ __('para mantenimiento') }}</span>
+                    @endif
                 @endif
             @else
                 {{ __('Operación en campo o sin puesto de custodia especial') }}
             @endif
         </div>
         <p class="mt-2 text-xs text-slate-500">
-            {{ __('El armerillo es custodia sana del responsable. Para mantenimiento y armero sacan el arma de operación sin registrar novedad.') }}
+            {{ __('Elija un armerillo existente. Para mantenimiento queda en esa misma caja, fuera de operación.') }}
         </p>
     </div>
 
@@ -54,59 +57,72 @@
             <p class="text-sm text-amber-700">{{ __('No se puede usar custodia con la configuración actual del destino.') }}</p>
         @endif
     @else
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-custody-picker data-search-url="{{ route('armerillos.search') }}">
             <form method="POST" action="{{ route('weapons.custody.armerillo', $weapon) }}" class="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
                 @csrf
                 <div class="text-sm font-semibold text-emerald-900">{{ __('Enviar a mi armerillo') }}</div>
-                <p class="mt-1 text-xs text-emerald-800">{{ __('Queda operativa, lista para reasignar.') }}</p>
-                <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm mt-3 w-full">
-                    {{ __('Armerillo') }}
-                </button>
+                <input type="search" class="sj-ui-field__control mt-2 block w-full" data-armerillo-search placeholder="{{ __('Buscar armerillo') }}" autocomplete="off">
+                <select name="post_id" required class="sj-ui-field__control mt-2 block w-full" data-armerillo-select>
+                    <option value="">{{ __('Seleccione armerillo...') }}</option>
+                </select>
+                <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm mt-3 w-full">{{ __('Armerillo') }}</button>
             </form>
 
             <form method="POST" action="{{ route('weapons.custody.para_mantenimiento', $weapon) }}" class="rounded-lg border border-amber-200 bg-amber-50 p-3">
                 @csrf
                 <div class="text-sm font-semibold text-amber-950">{{ __('Para mantenimiento') }}</div>
-                <p class="mt-1 text-xs text-amber-900">{{ __('Armerillo del responsable; fuera de operación.') }}</p>
-                <button type="submit" class="sj-custody-maint-btn mt-3 w-full rounded-lg px-3 py-2 text-xs font-bold shadow-md">
-                    {{ __('Para mantenimiento') }}
-                </button>
+                <input type="search" class="sj-ui-field__control mt-2 block w-full" data-armerillo-search placeholder="{{ __('Buscar armerillo') }}" autocomplete="off">
+                <select name="post_id" required class="sj-ui-field__control mt-2 block w-full" data-armerillo-select>
+                    <option value="">{{ __('Seleccione armerillo...') }}</option>
+                </select>
+                <button type="submit" class="sj-custody-maint-btn mt-3 w-full rounded-lg px-3 py-2 text-xs font-bold shadow-md">{{ __('Para mantenimiento') }}</button>
             </form>
         </div>
 
         <div class="rounded-lg border border-violet-200 bg-violet-50/40 p-4 space-y-3">
-            <div class="text-sm font-semibold text-violet-900">{{ __('Enviar a mantenimiento (armero)') }}</div>
+            <div class="text-sm font-semibold text-violet-900">{{ __('Enviar a armero') }}</div>
             <form method="POST" action="{{ route('weapons.custody.armero', $weapon) }}" class="space-y-3">
                 @csrf
-                <div>
-                    <label class="text-xs text-violet-800">{{ __('Armero / taller del responsable') }}</label>
-                    <select name="post_id" required class="sj-ui-field__control mt-1 block w-full">
-                        <option value="">{{ __('Seleccione armero...') }}</option>
-                        @foreach ($armeroPosts as $post)
-                            <option value="{{ $post->id }}">{{ $post->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <button
-                    type="submit"
-                    class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm w-full disabled:cursor-not-allowed disabled:opacity-50"
-                    @disabled($armeroPosts->isEmpty())
-                >
-                    {{ __('Enviar a armero') }}
-                </button>
+                <select name="supplier_id" required class="sj-ui-field__control block w-full">
+                    <option value="">{{ __('Seleccione armero...') }}</option>
+                    @foreach ($armeros as $supplier)
+                        <option value="{{ $supplier->id }}">{{ $supplier->name }}</option>
+                    @endforeach
+                </select>
+                <textarea name="description" required maxlength="1000" class="sj-ui-field__control block w-full" placeholder="{{ __('Descripción de lo que se envía') }}"></textarea>
+                <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm w-full" @disabled($armeros->isEmpty())>{{ __('Enviar a armero') }}</button>
             </form>
-
-            <details class="text-sm">
-                <summary class="cursor-pointer font-semibold text-violet-900">{{ __('Registrar nuevo armero') }}</summary>
-                <form method="POST" action="{{ route('weapons.custody.armero_posts.store', $weapon) }}" class="mt-3 space-y-2">
-                    @csrf
-                    <input type="text" name="name" required placeholder="{{ __('Nombre del armero o taller') }}" class="sj-ui-field__control block w-full">
-                    <input type="text" name="address" placeholder="{{ __('Dirección (opcional)') }}" class="sj-ui-field__control block w-full">
-                    <button type="submit" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">
-                        {{ __('Crear armero') }}
-                    </button>
-                </form>
-            </details>
         </div>
     @endif
 </div>
+
+<script>
+    document.querySelectorAll('[data-custody-picker] form').forEach((form) => {
+        const input = form.querySelector('[data-armerillo-search]');
+        const select = form.querySelector('[data-armerillo-select]');
+        const url = form.parentElement.dataset.searchUrl;
+        let timer = null;
+        const load = () => {
+            fetch(url + '?q=' + encodeURIComponent(input.value), { headers: { 'Accept': 'application/json' } })
+                .then((response) => response.json())
+                .then((rows) => {
+                    const current = select.value;
+                    select.innerHTML = '<option value="">' + @js(__('Seleccione armerillo...')) + '</option>';
+                    rows.forEach((row) => {
+                        const option = document.createElement('option');
+                        option.value = row.id;
+                        option.textContent = row.name + (row.installation ? ' · ' + row.installation : '');
+                        select.appendChild(option);
+                    });
+                    if ([...select.options].some((option) => option.value === current)) {
+                        select.value = current;
+                    }
+                });
+        };
+        input.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(load, 200);
+        });
+        load();
+    });
+</script>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\IncidentType;
+use App\Models\Post;
 use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponClientAssignment;
@@ -36,9 +37,10 @@ class WeaponCustodyTest extends TestCase
             'ADMIN',
             true,
         );
+        $safe = $this->safe($adminResponsible, $client);
 
         $this->actingAs($adminResponsible)
-            ->post(route('weapons.custody.armerillo', $weapon))
+            ->post(route('weapons.custody.armerillo', $weapon), ['post_id' => $safe->id])
             ->assertRedirect(route('weapons.show', $weapon));
 
         $weapon->refresh()->load('activePostAssignment.post');
@@ -48,14 +50,15 @@ class WeaponCustodyTest extends TestCase
 
     public function test_admin_without_portfolio_for_client_cannot_use_custody(): void
     {
-        [$weapon, $adminResponsible] = $this->createWeaponContext(
+        [$weapon, $adminResponsible, $client] = $this->createWeaponContext(
             'SER-CUST-ADMIN-NO',
             'ADMIN',
             false,
         );
+        $safe = $this->safe($adminResponsible, $client);
 
         $this->actingAs(User::factory()->create(['role' => 'ADMIN']))
-            ->post(route('weapons.custody.armerillo', $weapon))
+            ->post(route('weapons.custody.armerillo', $weapon), ['post_id' => $safe->id])
             ->assertRedirect()
             ->assertSessionHasErrors('custody');
     }
@@ -63,9 +66,10 @@ class WeaponCustodyTest extends TestCase
     public function test_move_to_armerillo_assigns_custody_post_without_worker(): void
     {
         [$weapon, $responsible, $client] = $this->createWeaponContext();
+        $safe = $this->safe($responsible, $client);
 
         $this->actingAs($responsible)
-            ->post(route('weapons.custody.armerillo', $weapon))
+            ->post(route('weapons.custody.armerillo', $weapon), ['post_id' => $safe->id])
             ->assertRedirect(route('weapons.show', $weapon));
 
         $weapon->refresh()->load('activePostAssignment.post');
@@ -85,17 +89,16 @@ class WeaponCustodyTest extends TestCase
 
     public function test_move_to_para_mantenimiento_is_non_operational(): void
     {
-        [$weapon, $responsible] = $this->createWeaponContext();
+        [$weapon, $responsible, $client] = $this->createWeaponContext();
+        $safe = $this->safe($responsible, $client);
 
         $this->actingAs($responsible)
-            ->post(route('weapons.custody.para_mantenimiento', $weapon))
+            ->post(route('weapons.custody.para_mantenimiento', $weapon), ['post_id' => $safe->id])
             ->assertRedirect();
 
         $weapon->refresh()->load('activePostAssignment.post');
-        $this->assertSame(
-            PostCustodyRole::ARMERILLO_PARA_MANTENIMIENTO,
-            $weapon->activePostAssignment?->post?->custody_role,
-        );
+        $this->assertSame(PostCustodyRole::ARMERILLO, $weapon->activePostAssignment?->post?->custody_role);
+        $this->assertTrue($weapon->activePostAssignment?->for_maintenance);
         $this->assertFalse($weapon->isOperationalForInventory());
     }
 
@@ -113,20 +116,19 @@ class WeaponCustodyTest extends TestCase
             'is_active' => null,
         ]);
 
+        $safe = $this->safe($responsible, $client);
+
         $this->actingAs($responsible)
-            ->post(route('weapons.custody.armerillo', $weapon))
+            ->post(route('weapons.custody.armerillo', $weapon), ['post_id' => $safe->id])
             ->assertRedirect();
 
         $this->actingAs($responsible)
-            ->post(route('weapons.custody.para_mantenimiento', $weapon))
+            ->post(route('weapons.custody.para_mantenimiento', $weapon), ['post_id' => $safe->id])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        $weapon->refresh()->load('activePostAssignment.post');
-        $this->assertSame(
-            PostCustodyRole::ARMERILLO_PARA_MANTENIMIENTO,
-            $weapon->activePostAssignment?->post?->custody_role,
-        );
+        $weapon->refresh()->load('activePostAssignment');
+        $this->assertTrue($weapon->activePostAssignment?->for_maintenance);
     }
 
     public function test_maps_endpoint_excludes_non_operational_custody(): void
@@ -134,8 +136,10 @@ class WeaponCustodyTest extends TestCase
         [$weapon, $responsible, $client] = $this->createWeaponContext('SER-CUST-1');
         $client->update(['latitude' => 4.65, 'longitude' => -74.08]);
 
+        $safe = $this->safe($responsible, $client);
+
         $this->actingAs($responsible)
-            ->post(route('weapons.custody.para_mantenimiento', $weapon));
+            ->post(route('weapons.custody.para_mantenimiento', $weapon), ['post_id' => $safe->id]);
 
         $serials = collect($this->actingAs($responsible)
             ->getJson(route('maps.weapons'))
@@ -180,7 +184,8 @@ class WeaponCustodyTest extends TestCase
     public function test_move_to_armerillo_closes_legacy_maintenance_incident(): void
     {
         $admin = User::factory()->create(['role' => 'ADMIN']);
-        [$weapon, $responsible] = $this->createWeaponContext('SER-CUST-LEGACY');
+        [$weapon, $responsible, $client] = $this->createWeaponContext('SER-CUST-LEGACY');
+        $safe = $this->safe($responsible, $client);
 
         $maintenanceType = IncidentType::query()->where('code', 'en_mantenimiento')->firstOrFail();
         WeaponIncident::query()->create([
@@ -194,7 +199,7 @@ class WeaponCustodyTest extends TestCase
         ]);
 
         $this->actingAs($responsible)
-            ->post(route('weapons.custody.armerillo', $weapon))
+            ->post(route('weapons.custody.armerillo', $weapon), ['post_id' => $safe->id])
             ->assertRedirect(route('weapons.show', $weapon));
 
         $weapon->refresh()->load(['activePostAssignment.post', 'openIncidents.type']);
@@ -279,7 +284,6 @@ class WeaponCustodyTest extends TestCase
             'weapon_type' => 'Pistola',
             'caliber' => '9MM',
             'brand' => 'Test',
-            'ownership_type' => 'company_owned',
             'permit_type' => 'porte',
         ]);
 
@@ -293,5 +297,18 @@ class WeaponCustodyTest extends TestCase
         ]);
 
         return [$weapon, $responsible, $client];
+    }
+
+    private function safe(User $owner, Client $client): Post
+    {
+        return Post::query()->create([
+            'client_id' => $client->id,
+            'owner_responsible_user_id' => $owner->id,
+            'name' => 'Caja '.$client->id,
+            'custody_role' => PostCustodyRole::ARMERILLO,
+            'address' => 'Calle 1',
+            'latitude' => 4.65,
+            'longitude' => -74.08,
+        ]);
     }
 }

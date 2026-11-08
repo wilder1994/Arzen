@@ -379,31 +379,48 @@ class CatalogController extends Controller
     {
         $this->authorizeAdmin($request);
 
+        $kind = in_array($request->input('kind'), ['weapon', 'ammunition'], true) ? $request->input('kind') : null;
+        $table = $model::query()->getModel()->getTable();
+        $unique = Rule::unique($table, 'name');
+        if ($kind) {
+            $unique = $unique->where(fn ($query) => $query->where('kind', $kind));
+        }
+
         $name = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique($model::query()->getModel()->getTable(), 'name')],
+            'name' => ['required', 'string', 'max:255', $unique],
         ])['name'];
 
-        $model::query()->create([
+        $payload = [
             'name' => $name,
-            'sort_order' => ((int) $model::query()->max('sort_order')) + 10,
-        ]);
+            'sort_order' => ((int) $model::query()->when($kind, fn ($query) => $query->where('kind', $kind))->max('sort_order')) + 10,
+        ];
+        if ($kind) {
+            $payload['kind'] = $kind;
+        }
 
-        return $this->back($tab, $message);
+        $model::query()->create($payload);
+
+        return $this->back($tab, $message, null, $kind);
     }
 
     private function updateNamedCatalog(Request $request, EngagementType|ContractType|StructureType|WeaponBrand|WeaponCaliber $item, string $tab, string $message)
     {
         $this->authorizeAdmin($request);
 
+        $unique = Rule::unique($item->getTable(), 'name')->ignore($item->id);
+        if (isset($item->kind)) {
+            $unique = $unique->where(fn ($query) => $query->where('kind', $item->kind));
+        }
+
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique($item->getTable(), 'name')->ignore($item->id)],
+            'name' => ['required', 'string', 'max:255', $unique],
             'is_active' => ['nullable', 'boolean'],
         ]);
         $data['is_active'] = $request->boolean('is_active');
         $this->renameWeaponCatalogValues($item, $data['name']);
         $item->update($data);
 
-        return $this->back($tab, $message);
+        return $this->back($tab, $message, null, $item->kind ?? null);
     }
 
     private function destroyNamedCatalog(Request $request, EngagementType|ContractType|StructureType|WeaponBrand|WeaponCaliber $item, string $tab, string $deleted, string $inUse)
@@ -412,16 +429,18 @@ class CatalogController extends Controller
 
         $used = match (true) {
             $item instanceof StructureType => $item->clients()->exists(),
-            $item instanceof WeaponBrand, $item instanceof WeaponCaliber => $item->weapons()->exists(),
+            $item instanceof WeaponBrand => $item->weapons()->exists() || \App\Models\AmmunitionStock::query()->where('brand_id', $item->id)->exists(),
+            $item instanceof WeaponCaliber => $item->weapons()->exists() || \App\Models\AmmunitionStock::query()->where('caliber_id', $item->id)->exists(),
             default => $item->workers()->exists(),
         };
         if ($used) {
-            return $this->back($tab, null, $inUse);
+            return $this->back($tab, null, $inUse, $item->kind ?? null);
         }
 
+        $kind = $item->kind ?? null;
         $item->delete();
 
-        return $this->back($tab, $deleted);
+        return $this->back($tab, $deleted, null, $kind);
     }
 
     private function renameWeaponCatalogValues(EngagementType|ContractType|StructureType|WeaponBrand|WeaponCaliber $item, string $name): void
@@ -446,9 +465,15 @@ class CatalogController extends Controller
             'direction' => ['required', Rule::in(['up', 'down'])],
         ])['direction'];
 
-        $this->moveWithin($model::query()->ordered()->get(), $item->id, $direction);
+        $items = $model::query()->ordered();
+        $kind = $item->kind ?? null;
+        if ($kind) {
+            $items->where('kind', $kind);
+        }
 
-        return $this->back($tab, __('Orden actualizado.'));
+        $this->moveWithin($items->get(), $item->id, $direction);
+
+        return $this->back($tab, __('Orden actualizado.'), null, $kind);
     }
 
     private function createModality(IncidentType $incidentType, string $name): void
@@ -515,9 +540,9 @@ class CatalogController extends Controller
         return $code;
     }
 
-    private function back(string $tab, ?string $status, ?string $error = null)
+    private function back(string $tab, ?string $status, ?string $error = null, ?string $kind = null)
     {
-        $redirect = redirect()->route('catalogs.index', ['tab' => $tab]);
+        $redirect = redirect()->route('catalogs.index', array_filter(['tab' => $tab, 'kind' => $kind]));
 
         return $error ? $redirect->with('error', $error) : $redirect->with('status', $status);
     }

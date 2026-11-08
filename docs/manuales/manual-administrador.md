@@ -3,7 +3,7 @@
 **Empresa:** WCodex  
 **Sistema:** Arzen  
 **Perfil:** rol **ADMIN**  
-**Versión del manual:** 3.1  
+**Versión del manual:** 3.4  
 **Fecha:** [Completar]
 
 ---
@@ -700,15 +700,39 @@ El puesto queda en la sede y cada movimiento aparece en el historial de esa inst
 2. Escriba el nombre. La ubicación es la de la sede.
 3. En la tarjeta, la puerta inicia cerrada. Pulse la chapa o la manija para abrirla.
 4. Dentro hay tres compartimentos: **Listas para asignar**, **Para mantenimiento** y **Munición**. Al elegir uno, la tabla sale a la derecha, sin pasar la altura de la caja.
-5. Con la puerta abierta, **Cerrar** queda al lado de la manija. **Archivar** está en la misma tarjeta.
+5. Con la puerta abierta, **Cerrar** queda al lado de la manija. **Editar** y **Archivar** están a la derecha de la tarjeta.
+6. En **Munición**, **Crear** pide marca, calibre, lote (opcional) y cantidad. **Dar de baja** pide cantidad y una observación. Cada entrada y salida queda en el historial de la sede.
 
 #### Resultado esperado
 
-El armerillo no aparece como puesto de campo. El conteo de puestos de la sede no lo incluye.
+El armerillo no aparece como puesto de campo. El conteo de puestos de la sede no lo incluye. La munición es inventario de esa caja (marca, calibre, lote y cantidad), no un número suelto del arma.
 
 #### Notas
 
-- Enviar un arma desde su ficha con **Enviar a mi armerillo**, **Para mantenimiento** o **Enviar a armero** sigue usando la custodia del responsable. Esa custodia no elige todavía esta caja de la sede.
+- Desde la ficha del arma, **Enviar a mi armerillo** y **Para mantenimiento** eligen esta caja u otra que el usuario pueda ver. No se crea un armerillo automático.
+- Si el arma trae munición asignada, al enviarla a un armerillo esa munición entra al inventario de la caja donde queda el arma.
+
+---
+
+### 6.1.2 Proveedores
+
+| | |
+|---|---|
+| **Menú** | **Plataforma** → **Proveedores** |
+| **Ruta** | `/proveedores` |
+| **Objetivo** | Registrar armeros y otros proveedores, y ver lo que se les envía y lo que entregan |
+
+#### Qué hacer
+
+1. Abra **Proveedores** y pulse **Nuevo proveedor**.
+2. Elija el tipo **Armero** u **Otro**. Complete nombre, NIT, contacto, teléfono, correo y la ubicación en el mapa.
+3. Marque los responsables que pueden usar ese proveedor y pulse **Guardar**.
+4. En la ficha, **Registrar movimiento** anota un envío o una entrega (arma, munición, proveedores del arma u otra cosa escrita en la descripción).
+5. **Archivar** lo oculta. **Eliminar** solo está disponible si nunca recibió nada.
+
+#### Resultado esperado
+
+El tipo **Armero** aparece en **Enviar a armero** de la ficha del arma, y solo para los responsables que tenga asignados. El historial muestra lo enviado y lo recibido.
 
 ---
 
@@ -957,7 +981,9 @@ Destino operativo actualizado; nota en historial.
 
 1. Confirme que el arma tiene **cliente operativo** activo.
 2. Elija **puesto** y/o **trabajador** en los selectores.
-3. Pulse **Asignar** / **Guardar**.
+3. **Asignar munición** abre un buscador de armerillos. Al elegir uno, la tabla muestra disponible, marca, calibre, lote y la cantidad a descontar. Se pueden tomar varios lotes y varias marcas. Un calibre distinto al del arma muestra «Esta arma no puede usar esta munición» y no descuenta.
+4. **Cnt. proveedor** sigue siendo la cantidad de proveedores del arma, no el taller.
+5. Pulse **Asignar** / **Guardar**.
 
 #### Resultado esperado
 
@@ -984,10 +1010,10 @@ Asignación interna vigente; mapa prioriza puesto si existe.
 
 #### Qué hacer
 
-1. Revise estado actual en la ficha.
-2. Elija **Enviar a mi armerillo**, **Para mantenimiento** o **Enviar a armero** según procedimiento.
-3. Complete modal (puesto de custodia, notas si pide).
-4. Confirme.
+1. Revise el estado actual en la ficha.
+2. En **Enviar a mi armerillo** o **Para mantenimiento**, busque y seleccione un armerillo que ya exista. Para mantenimiento queda en esa misma caja, fuera de operación.
+3. En **Enviar a armero**, elija un proveedor tipo Armero asignado al responsable y escriba la descripción de lo que se envía. La munición y la cantidad de proveedores viajan con el arma.
+4. Confirme. El armero no se crea desde esta ficha: se administra en **Proveedores**.
 
 #### Resultado esperado
 
@@ -1669,6 +1695,27 @@ El reporte de novedades ofrece los mismos tipos y modalidades activos.
 
 ---
 
+### 17.3 Marcas y calibres
+
+| | |
+|---|---|
+| **Menú** | **Ajustes** → **Marcas** o **Calibres** |
+| **Ruta** | `/ajustes?tab=marcas` y `/ajustes?tab=calibres` |
+| **Objetivo** | Separar el catálogo de las armas y el de la munición |
+
+#### Qué hacer
+
+1. Abra **Marcas** o **Calibres**. Hay dos tarjetas: **Armas** y **Munición**.
+2. Pulse una tarjeta. La lista se abre en un modal, no en otra página. **Cerrar** vuelve a las tarjetas.
+3. Agregue, edite, active o elimine. Las flechas cambian el orden y el modal sigue abierto.
+4. Un valor en uso no se elimina; se desactiva.
+
+#### Resultado esperado
+
+El alta del arma ofrece marcas y calibres de **Armas**. Crear munición en el armerillo ofrece las de **Munición**.
+
+---
+
 ## Control del documento
 
 | Versión | Fecha | Elaboró | Aprobó | Cambios |
@@ -1677,6 +1724,7 @@ El reporte de novedades ofrece los mismos tipos y modalidades activos.
 | 3.1 | 2026-10-24 | [nombre] | [nombre] | Ajustes, matriz de módulos, instalaciones, puestos y Mi empresa con mapa |
 | 3.2 | 2026-11-05 | [nombre] | [nombre] | Ficha de instalación, archivo visible de cliente y puesto, columna Instalaciones e historial de movimientos |
 | 3.3 | 2026-11-06 | [nombre] | [nombre] | Usuario de campo en Revista, armerillo en la sede, marcas y calibres de catálogo |
+| 3.4 | 2026-11-08 | [nombre] | [nombre] | Inventario de munición en el armerillo, envío a una caja existente y módulo Proveedores |
 
 ---
 

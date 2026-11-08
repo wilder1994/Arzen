@@ -3,7 +3,7 @@
 **Empresa:** WCodex  
 **Sistema:** Arzen  
 **Perfil:** **RESPONSABLE** — permisos por matriz **Nada / Ver / Gestionar**  
-**Versión del manual:** 3.1  
+**Versión del manual:** 3.3  
 **Fecha:** [Completar]
 
 ---
@@ -320,7 +320,8 @@ Destino visible, sin cambio de cliente.
 #### Qué hacer
 
 1. Con cliente operativo activo, elija **puesto** y/o **trabajador**.
-2. Pulse **Asignar**.
+2. **Asignar munición** elige el armerillo y descuenta marca, calibre y lote. El calibre tiene que ser el del arma.
+3. Pulse **Asignar**.
 
 #### Resultado esperado
 
@@ -341,9 +342,9 @@ Interna vigente.
 
 #### Qué hacer
 
-1. Use **Enviar a mi armerillo**, **Para mantenimiento** o **Enviar a armero**.
-2. Complete modal.
-3. Confirme.
+1. En **Enviar a mi armerillo** o **Para mantenimiento**, busque y seleccione un armerillo existente. Para mantenimiento queda en esa caja, fuera de operación.
+2. En **Enviar a armero**, elija uno de los armeros que le asignaron y escriba qué se envía.
+3. Confirme. El armero se crea en **Proveedores**, no en la ficha.
 
 #### Resultado esperado
 
@@ -606,6 +607,7 @@ Listo.
 | 3.0 | [fecha] | [nombre] | [nombre] | Procedimientos paso a paso en todas las funciones |
 | 3.1 | 2026-10-24 | [nombre] | [nombre] | Ajustes, matriz de módulos, instalaciones, puestos y Mi empresa con mapa |
 | 3.2 | 2026-11-06 | [nombre] | [nombre] | Revista con usuario de campo, sin código de 12 horas |
+| 3.3 | 2026-11-08 | [nombre] | [nombre] | Custodia elige armerillo existente; munición por lote; armero desde Proveedores |
 
 ---
 

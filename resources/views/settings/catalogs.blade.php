@@ -95,46 +95,51 @@
                         @endforelse
                     </div>
                 </section>
-            @elseif (in_array($tab, ['vinculacion', 'contratos', 'estructuras', 'marcas', 'calibres'], true))
+            @elseif (in_array($tab, ['marcas', 'calibres'], true))
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <button type="button" class="sj-ui-card p-6 text-left" x-data x-on:click="$dispatch('open-modal', 'catalog-{{ $tab }}-weapon')">
+                        <strong>{{ __('Armas') }}</strong>
+                        <p class="sj-company__hint">{{ $tab === 'marcas' ? __('Marcas de las armas.') : __('Calibres de las armas.') }}</p>
+                    </button>
+                    <button type="button" class="sj-ui-card p-6 text-left" x-data x-on:click="$dispatch('open-modal', 'catalog-{{ $tab }}-ammunition')">
+                        <strong>{{ __('Munición') }}</strong>
+                        <p class="sj-company__hint">{{ $tab === 'marcas' ? __('Marcas de la munición.') : __('Calibres de la munición.') }}</p>
+                    </button>
+                </div>
+                @foreach (['weapon' => __('Armas'), 'ammunition' => __('Munición')] as $catalogKind => $catalogKindLabel)
+                    <x-modal name="catalog-{{ $tab }}-{{ $catalogKind }}" :show="request('kind') === $catalogKind || old('kind') === $catalogKind" maxWidth="5xl" focusable>
+                        <div class="p-6">
+                            <div class="mb-4 flex items-center justify-between gap-3">
+                                <h3 class="sj-form-section__title mb-0">{{ $catalogKindLabel }}</h3>
+                                <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" x-on:click="$dispatch('close-modal', 'catalog-{{ $tab }}-{{ $catalogKind }}')">{{ __('Cerrar') }}</button>
+                            </div>
+                            @include('settings.partials.named-catalog-list', [
+                                'catalogItems' => ($tab === 'marcas' ? $brands : $calibers)->where('kind', $catalogKind)->values(),
+                                'catalogKind' => $catalogKind,
+                                'catalogLabel' => $tab === 'marcas' ? __('Marca') : __('Calibre'),
+                                'catalogPlaceholder' => $tab === 'marcas' ? __('Nueva marca') : __('Nuevo calibre'),
+                                'catalogStore' => $tab === 'marcas' ? 'catalogs.weapon-brands.store' : 'catalogs.weapon-calibers.store',
+                                'catalogUpdate' => $tab === 'marcas' ? 'catalogs.weapon-brands.update' : 'catalogs.weapon-calibers.update',
+                                'catalogMove' => $tab === 'marcas' ? 'catalogs.weapon-brands.move' : 'catalogs.weapon-calibers.move',
+                                'catalogDestroy' => $tab === 'marcas' ? 'catalogs.weapon-brands.destroy' : 'catalogs.weapon-calibers.destroy',
+                                'catalogConfirm' => $tab === 'marcas' ? __('¿Eliminar esta marca?') : __('¿Eliminar este calibre?'),
+                                'catalogPrefix' => ($tab === 'marcas' ? 'brand' : 'caliber').'-'.$catalogKind,
+                                'catalogEmpty' => $tab === 'marcas' ? __('Aún no hay marcas.') : __('Aún no hay calibres.'),
+                            ])
+                        </div>
+                    </x-modal>
+                @endforeach
+            @elseif (in_array($tab, ['vinculacion', 'contratos', 'estructuras'], true))
                 @php
                     [$catalogItems, $catalogLabel, $catalogPlaceholder, $catalogStore, $catalogUpdate, $catalogMove, $catalogDestroy, $catalogConfirm, $catalogPrefix, $catalogEmpty] = match ($tab) {
                         'contratos' => [$contractTypes, __('Tipo de contrato'), __('Nuevo tipo, por ejemplo: Término fijo'), 'catalogs.contract-types.store', 'catalogs.contract-types.update', 'catalogs.contract-types.move', 'catalogs.contract-types.destroy', __('¿Eliminar este tipo de contrato?'), 'contract', __('Aún no hay tipos de contrato.')],
                         'estructuras' => [$structureTypes, __('Tipo de estructura'), __('Nuevo tipo, por ejemplo: PH'), 'catalogs.structure-types.store', 'catalogs.structure-types.update', 'catalogs.structure-types.move', 'catalogs.structure-types.destroy', __('¿Eliminar este tipo de estructura?'), 'structure', __('Aún no hay tipos de estructura.')],
-                        'marcas' => [$brands, __('Marca'), __('Nueva marca, por ejemplo: Glock'), 'catalogs.weapon-brands.store', 'catalogs.weapon-brands.update', 'catalogs.weapon-brands.move', 'catalogs.weapon-brands.destroy', __('¿Eliminar esta marca?'), 'brand', __('Aún no hay marcas.')],
-                        'calibres' => [$calibers, __('Calibre'), __('Nuevo calibre, por ejemplo: 9 mm'), 'catalogs.weapon-calibers.store', 'catalogs.weapon-calibers.update', 'catalogs.weapon-calibers.move', 'catalogs.weapon-calibers.destroy', __('¿Eliminar este calibre?'), 'caliber', __('Aún no hay calibres.')],
                         default => [$engagementTypes, __('Tipo de vinculación'), __('Nuevo tipo, por ejemplo: Dependiente'), 'catalogs.engagement-types.store', 'catalogs.engagement-types.update', 'catalogs.engagement-types.move', 'catalogs.engagement-types.destroy', __('¿Eliminar este tipo de vinculación?'), 'engagement', __('Aún no hay tipos de vinculación.')],
                     };
                 @endphp
                 <section class="sj-ui-card">
                     <div class="sj-ui-card__body p-6">
-                        <form method="POST" action="{{ route($catalogStore) }}" class="sj-position-add">
-                            @csrf
-                            <input name="name" type="text" required maxlength="255" placeholder="{{ $catalogPlaceholder }}" class="sj-ui-field__control" aria-label="{{ $catalogLabel }}">
-                            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">{{ __('Agregar') }}</button>
-                        </form>
-
-                        <hr class="sj-ui-divider">
-
-                        <div class="sj-position-row sj-position-row--head" aria-hidden="true">
-                            <span>{{ $catalogLabel }}</span>
-                            <span>{{ __('Orden') }}</span>
-                            <span>{{ __('Estado') }}</span>
-                            <span>{{ __('Acciones') }}</span>
-                        </div>
-
-                        @forelse ($catalogItems as $item)
-                            @include('settings.partials.name-catalog-row', [
-                                'item' => $item,
-                                'label' => $catalogLabel,
-                                'formPrefix' => $catalogPrefix,
-                                'updateRoute' => $catalogUpdate,
-                                'moveRoute' => $catalogMove,
-                                'destroyRoute' => $catalogDestroy,
-                                'deleteConfirm' => $catalogConfirm,
-                            ])
-                        @empty
-                            <p class="sj-company__hint">{{ $catalogEmpty }}</p>
-                        @endforelse
+                        @include('settings.partials.named-catalog-list')
                     </div>
                 </section>
             @elseif ($tab === 'novedades')
