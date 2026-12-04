@@ -74,10 +74,14 @@ class UserController extends Controller
             'after' => $user->only(['name', 'email', 'role', 'position_id', 'is_active']),
         ]);
 
-        return redirect()
-            ->route('users.index')
-            ->with('status', 'Usuario creado. Guarde la contraseña temporal; no se volverá a mostrar.')
-            ->with('generated_temporary_password', $plainPassword);
+        return $this->redirectAfterAccessMail(
+            $request,
+            $user,
+            $plainPassword,
+            welcome: true,
+            success: __('Usuario creado. Se envió el correo de bienvenida a :email.', ['email' => $user->email]),
+            failure: __('Usuario creado, pero el correo no pudo enviarse. Guarde la contraseña temporal.'),
+        );
     }
 
     public function edit(User $user)
@@ -157,51 +161,83 @@ class UserController extends Controller
             'must_change_password' => true,
         ]);
 
-        $loginUrl = in_array($request->getHost(), ['localhost', '127.0.0.1', '::1'], true)
-            ? rtrim((string) config('app.url'), '/')
-            : $request->getSchemeAndHttpHost();
-        $appName = (string) config('app.name');
+        return $this->redirectAfterAccessMail(
+            $request,
+            $user,
+            $plainPassword,
+            welcome: false,
+            success: __('Se enviaron las credenciales de acceso por correo a :email.', ['email' => $user->email]),
+            failure: __('El correo no pudo enviarse. La contraseña se actualizó; cópiela y compártala manualmente.'),
+        );
+    }
+
+    private function redirectAfterAccessMail(
+        Request $request,
+        User $user,
+        string $plainPassword,
+        bool $welcome,
+        string $success,
+        string $failure,
+    ) {
+        $sent = false;
 
         try {
             Mail::to($user->email)->send(new UserAccessCredentialsMail(
                 recipientName: $user->name,
-                loginUrl: $loginUrl,
+                loginUrl: $this->loginUrl($request),
                 loginEmail: $user->email,
                 temporaryPassword: $plainPassword,
-                appName: $appName,
+                appName: (string) config('app.name'),
+                welcome: $welcome,
+                mustChangePassword: (bool) $user->must_change_password,
             ));
+            $sent = true;
         } catch (\Throwable $e) {
-            Log::error('sendAccessCredentials mail failed', [
+            Log::error('access credentials mail failed', [
                 'user_id' => $user->id,
+                'welcome' => $welcome,
                 'exception' => $e,
             ]);
-
-            $errorMessage = __('El correo no pudo enviarse. La contraseña se actualizó; cópiela y compártala manualmente.');
-            if (config('app.debug')) {
-                $errorMessage .= ' ('.$e->getMessage().')';
-            }
-
-            return redirect()
-                ->route('users.index')
-                ->withErrors(['email' => $errorMessage])
-                ->with('generated_temporary_password', $plainPassword);
         }
 
-        AuditLog::create([
-            'user_id' => $request->user()?->id,
-            'action' => 'user_credentials_emailed',
-            'auditable_type' => User::class,
-            'auditable_id' => $user->id,
-            'before' => null,
-            'after' => [
-                'email' => $user->email,
-                'must_change_password' => true,
-            ],
-        ]);
+        if ($sent) {
+            AuditLog::create([
+                'user_id' => $request->user()?->id,
+                'action' => 'user_credentials_emailed',
+                'auditable_type' => User::class,
+                'auditable_id' => $user->id,
+                'before' => null,
+                'after' => [
+                    'email' => $user->email,
+                    'welcome' => $welcome,
+                    'must_change_password' => (bool) $user->must_change_password,
+                ],
+            ]);
+        }
 
-        return redirect()
+        $redirect = redirect()
             ->route('users.index')
-            ->with('status', __('Se enviaron las credenciales de acceso por correo a :email.', ['email' => $user->email]));
+            ->with('generated_temporary_password', $plainPassword);
+
+        if (! $sent) {
+            $message = $failure;
+            if (config('app.debug')) {
+                $message .= ' '.__('Revise el registro de correo.');
+            }
+
+            return $redirect->withErrors(['email' => $message]);
+        }
+
+        return $redirect->with('status', $success);
+    }
+
+    private function loginUrl(Request $request): string
+    {
+        if (in_array($request->getHost(), ['localhost', '127.0.0.1', '::1'], true)) {
+            return rtrim((string) config('app.url'), '/');
+        }
+
+        return $request->getSchemeAndHttpHost();
     }
 
     public function updateStatus(Request $request, User $user)
@@ -272,10 +308,14 @@ class UserController extends Controller
         $user = User::create($data);
         $user->fieldSharedResponsibles()->sync($sharedIds);
 
-        return redirect()
-            ->route('users.index')
-            ->with('status', 'Usuario de campo creado. Entregue el usuario y la contraseña una sola vez.')
-            ->with('generated_temporary_password', $plainPassword);
+        return $this->redirectAfterAccessMail(
+            $request,
+            $user,
+            $plainPassword,
+            welcome: true,
+            success: __('Usuario de campo creado. Se envió el correo de bienvenida a :email.', ['email' => $user->email]),
+            failure: __('Usuario de campo creado, pero el correo no pudo enviarse. Guarde la contraseña temporal.'),
+        );
     }
 
     private function updateFieldUser(Request $request, User $user)

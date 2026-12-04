@@ -18,12 +18,16 @@ class UserAccessCredentialsMail extends Mailable
         public string $loginEmail,
         public string $temporaryPassword,
         public string $appName,
+        public bool $welcome = false,
+        public bool $mustChangePassword = true,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: __('Acceso a :app', ['app' => $this->appName]),
+            subject: $this->welcome
+                ? __('Bienvenida a :app', ['app' => $this->appName])
+                : __('Acceso a :app', ['app' => $this->appName]),
         );
     }
 

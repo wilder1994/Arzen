@@ -13,6 +13,36 @@ class UserSendAccessCredentialsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_creating_a_user_sends_a_welcome_email_with_access(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create(['role' => 'ADMIN']);
+
+        $response = $this->actingAs($admin)->post(route('users.store'), [
+            'first_name' => 'Ana',
+            'last_name' => 'Ruiz',
+            'email' => 'ana@example.com',
+            'document_type' => 'CC',
+            'document' => '1098000099',
+            'role' => 'RESPONSABLE',
+            'is_active' => true,
+        ]);
+
+        $response->assertRedirect(route('users.index'));
+        $response->assertSessionHas('status');
+        $response->assertSessionHas('generated_temporary_password');
+
+        Mail::assertSent(UserAccessCredentialsMail::class, function (UserAccessCredentialsMail $mail) {
+            return $mail->welcome
+                && $mail->mustChangePassword
+                && $mail->hasTo('ana@example.com')
+                && $mail->loginEmail === 'ana@example.com'
+                && $mail->loginUrl !== ''
+                && $mail->temporaryPassword !== '';
+        });
+    }
+
     public function test_admin_can_send_access_credentials_to_active_user(): void
     {
         Mail::fake();

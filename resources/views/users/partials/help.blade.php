@@ -36,4 +36,4 @@
 </ul>
 
 <h3>{{ __('Contraseña') }}</h3>
-<p>{{ __('Al crear el usuario el sistema genera una contraseña y la muestra una sola vez. En plataforma, el primer ingreso obliga a cambiarla. Un usuario de campo no entra a la plataforma: usa esa contraseña en Revista armas, dentro de los días del mes indicados en su ficha.') }}</p>
+<p>{{ __('Al crear el usuario el sistema genera una contraseña temporal y envía un correo de bienvenida con el enlace de ingreso, el usuario (correo) y esa contraseña. En pantalla la contraseña se muestra una sola vez por si el correo no llega. En plataforma, el primer ingreso obliga a cambiarla. Un usuario de campo no entra a la plataforma: usa esa contraseña en Revista armas, dentro de los días del mes indicados en su ficha. Desde la ficha se puede volver a enviar el acceso; eso genera otra contraseña temporal.') }}</p>

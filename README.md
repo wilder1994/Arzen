@@ -382,11 +382,13 @@ No sustituye una auditoría externa ni pentest; documenta decisiones conocidas d
   - puerto **`REVERB_SERVER_PORT`** abierto en firewall (p. ej. `6001`)
   - mientras depuras backend sin socket: `BROADCAST_ENABLED=false` o `BROADCAST_CONNECTION=log`
 - 🧱 **Cambiaste `VITE_*` y no se refleja**: ejecuta `npm run build` (local) o `npm run build:deploy` (artefacto para hosting) o `npm run dev`.
-- ✉️ **No se envía correo** (p. ej. credenciales desde Usuarios):
+- ✉️ **No llega el correo de bienvenida o de credenciales**:
+  - Al **crear** un usuario (plataforma o campo) Arzen envía `UserAccessCredentialsMail`: enlace de la página, usuario (correo) y contraseña temporal. Si el SMTP falla, el alta se conserva y la contraseña sigue en pantalla.
+  - **Enviar credenciales por correo**, en la ficha, genera otra contraseña temporal y vuelve a enviar el acceso.
   - El host `mailpit` en `.env` suele **no resolver** fuera de Docker; en Laragon/Windows use `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025` y deje `MAIL_USERNAME` / `MAIL_PASSWORD` vacíos si usa Mailpit **sin** autenticación.
   - Si el error indica **conexión rechazada a `127.0.0.1:1025`**, no hay ningún servicio SMTP escuchando: arranque [Mailpit](https://github.com/axllent/mailpit) (u otro capture SMTP en ese puerto) o cambie a SMTP real de su proveedor.
   - **Sin servidor local:** use `MAIL_MAILER=log` y revise `storage/logs/laravel.log` (el mensaje se registra, no sale a Internet).
-  - Con `APP_DEBUG=true`, el aviso en pantalla puede incluir el detalle del fallo SMTP (útil en desarrollo; no dejar `APP_DEBUG=true` en producción con datos reales).
+  - El fallo queda en `storage/logs/laravel.log`. No deje `APP_DEBUG=true` en producción con datos reales.
 - 🗺️ **Mapa / selector de ubicación**: Google Maps (híbrido y calles, con el control nativo del mapa). La clave es `GOOGLE_MAPS_API_KEY`. Tras tocar `map.js` o `location-picker.js`, vuelva a compilar y refresque sin caché. El globo del mapa de armas limita la tabla a unas 5 filas visibles.
 - 🎨 **Tema claro y oscuro**: el interruptor está en la barra superior y en el login. La preferencia queda en el navegador (`arzen-theme`). El acento es aguamarina mate en los dos modos.
 - 🎨 **Parpadeo muy breve al cambiar de vista o al usar menús:** suele ser la **hidratación de Alpine.js** después de cargar el bundle de Vite (`resources/js/app.js`); existe `[x-cloak]` global en `resources/css/app.css` y los modales lo usan. Una red lenta o recarga completa de página amplía la ventana. No suele indicar error de Blade ni fuga de código al usuario final.
@@ -1399,8 +1401,8 @@ Se registran, entre otros:
 - Profile update / delete.
 - CRUD de clientes, puestos, trabajadores, usuarios, armas.
 - Archivo / reactivación de **puestos** y **trabajadores** (acciones de auditoría asociadas).
-- Alta de usuario con contraseña temporal y marcas `must_change_password` (redirección a cambio obligatorio).
-- Desde el listado de usuarios, acción **Enviar**: modal de confirmación y `POST users.send-access-credentials` genera contraseña temporal, marca `must_change_password` y envía correo (`UserAccessCredentialsMail`) con enlace (`APP_URL`), usuario (correo) e instrucciones de cambio obligatorio al primer ingreso.
+- Alta de usuario con contraseña temporal y, en plataforma, `must_change_password` (redirección a cambio obligatorio). El alta envía el correo de bienvenida (`UserAccessCredentialsMail`) con enlace, usuario y contraseña temporal. La acción de auditoría del envío es `user_credentials_emailed`.
+- Desde la ficha del usuario, **Enviar credenciales por correo** (`POST users.send-access-credentials`) genera otra contraseña temporal, marca `must_change_password` en usuarios de plataforma y reenvía el acceso. El enlace es la dirección por la que navega el administrador, o `APP_URL` si entra por `localhost`.
 - Cambio de estado de usuario.
 - Carga/actualizacion de fotos.
 - Carga de documentos.
@@ -1482,7 +1484,7 @@ Grupos funcionales:
 - Perfil:
   - `profile.edit/update/destroy` (la UI de **editar perfil** no expone eliminación de cuenta; la ruta `destroy` puede seguir existiendo por compatibilidad o pruebas).
 - Administracion:
-  - `users.*`, `users.status`, `users.send-access-credentials` (POST: reenvío de credenciales por correo con contraseña temporal nueva, solo ADMIN desde el listado).
+  - `users.*` (el alta envía el correo de bienvenida con enlace, usuario y contraseña temporal), `users.status`, `users.send-access-credentials` (POST: reenvío de credenciales con contraseña temporal nueva).
 - Operacion:
   - `weapons.*`
   - `vests.*`, `vests.form-options`, `vests.photos.*`
