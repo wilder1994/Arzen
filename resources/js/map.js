@@ -227,16 +227,24 @@ const initMap = async () => {
         });
     });
 
+    const stage = mapElement.parentElement;
     const card = document.createElement('div');
     card.className = 'sj-weapon-card';
     card.hidden = true;
-    mapElement.parentElement?.appendChild(card);
+    stage?.appendChild(card);
 
     let activeCardPlaces = null;
+    let activeCardKey = null;
     let cardPanDone = false;
+
+    const placesKey = (placeList) => placeList
+        .map((place) => place.key)
+        .sort()
+        .join('|');
 
     const closeCard = () => {
         activeCardPlaces = null;
+        activeCardKey = null;
         cardPanDone = false;
         card.hidden = true;
         card.innerHTML = '';
@@ -284,8 +292,16 @@ const initMap = async () => {
         }).join('');
     };
 
-    const positionCard = (anchor) => {
-        const stage = card.parentElement;
+    const cardWouldClip = (point, width, height, stageWidth, stageHeight) => {
+        const margin = 12;
+        const pinClearance = 52;
+
+        return point.y < height + pinClearance + margin
+            || point.x < width / 2 + margin
+            || point.x > stageWidth - width / 2 - margin;
+    };
+
+    const positionCardAbove = (anchor) => {
         const projection = projector?.getProjection();
         if (!stage || !projection) {
             return;
@@ -296,62 +312,43 @@ const initMap = async () => {
             return;
         }
 
-        card.style.transform = 'none';
         card.hidden = false;
+        card.style.transform = 'translate(-50%, calc(-100% - 54px))';
 
-        const margin = 12;
-        const pinClearance = 52;
-        const belowOffset = 28;
         const width = card.offsetWidth || 244;
         const height = card.offsetHeight || 160;
         const stageWidth = stage.clientWidth;
         const stageHeight = stage.clientHeight;
 
-        const aboveTop = point.y - height - pinClearance;
-        const belowTop = point.y + belowOffset;
-        const preferAbove = aboveTop >= margin;
-        let top = preferAbove ? aboveTop : belowTop;
-        let left = point.x - width / 2;
+        if (!cardPanDone && cardWouldClip(point, width, height, stageWidth, stageHeight)) {
+            cardPanDone = true;
+            map.panTo({ lat: anchor.lat, lng: anchor.lng });
 
-        if (!cardPanDone) {
-            let panX = 0;
-            let panY = 0;
-
-            if (point.x - width / 2 < margin) {
-                panX = point.x - (margin + width / 2);
-            } else if (point.x + width / 2 > stageWidth - margin) {
-                panX = point.x - (stageWidth - margin - width / 2);
-            }
-
-            if (aboveTop < margin && belowTop + height > stageHeight - margin) {
-                panY = point.y - (margin + height + pinClearance);
-            }
-
-            if (panX !== 0 || panY !== 0) {
-                cardPanDone = true;
-                map.panBy(panX, panY);
-
-                return;
-            }
+            return;
         }
 
-        if (top + height > stageHeight - margin) {
-            top = Math.max(margin, stageHeight - height - margin);
-        }
-        top = Math.max(margin, top);
-        left = Math.min(Math.max(margin, left), Math.max(margin, stageWidth - width - margin));
-
-        card.style.left = `${Math.round(left)}px`;
-        card.style.top = `${Math.round(top)}px`;
+        card.style.left = `${Math.round(point.x)}px`;
+        card.style.top = `${Math.round(point.y)}px`;
     };
 
     const openCard = (placeList, { fromIdle = false } = {}) => {
         activeCardPlaces = placeList;
+        activeCardKey = placesKey(placeList);
         if (!fromIdle) {
             cardPanDone = false;
         }
         fillCard(placeList);
-        positionCard(placeList[0]);
+        positionCardAbove(placeList[0]);
+    };
+
+    const toggleOrOpenCard = (placeList) => {
+        const key = placesKey(placeList);
+        if (activeCardKey === key && !card.hidden) {
+            closeCard();
+
+            return;
+        }
+        openCard(placeList);
     };
 
     const clearPins = () => {
@@ -399,9 +396,10 @@ const initMap = async () => {
     const expandCluster = (members) => {
         const zoom = map.getZoom() ?? 6;
         if (zoom >= 19) {
-            openCard(members);
+            toggleOrOpenCard(members);
             return;
         }
+        closeCard();
         const bounds = new maps.LatLngBounds();
         members.forEach((place) => bounds.extend({ lat: place.lat, lng: place.lng }));
         map.fitBounds(bounds, 80);
@@ -418,7 +416,9 @@ const initMap = async () => {
             return;
         }
         const reopenPlaces = activeCardPlaces;
-        card.hidden = true;
+        if (!card.hidden) {
+            card.hidden = true;
+        }
         clearPins();
         const groups = clusterPlaces(projection);
         let opened = null;
@@ -439,10 +439,9 @@ const initMap = async () => {
                     event.stopPropagation();
                     blockMapClose = true;
                     if (members.length === 1) {
-                        openCard(members);
+                        toggleOrOpenCard(members);
                         return;
                     }
-                    closeCard();
                     expandCluster(members);
                 });
                 this.button = button;
@@ -490,7 +489,16 @@ const initMap = async () => {
         closeCard();
     });
     card.addEventListener('click', (event) => event.stopPropagation());
-
+    stage?.addEventListener('click', (event) => {
+        if (blockMapClose) {
+            blockMapClose = false;
+            return;
+        }
+        if (card.contains(event.target) || event.target.closest('.sj-weapon-pin')) {
+            return;
+        }
+        closeCard();
+    });
     const bounds = new maps.LatLngBounds();
     places.forEach((place) => bounds.extend({ lat: place.lat, lng: place.lng }));
     if (!bounds.isEmpty()) {
