@@ -6,8 +6,8 @@
             </div>
 
             <div class="sj-section-header__actions">
-                <a href="{{ route('dashboard') }}" class="sj-ui-btn sj-ui-btn--ghost">
-                    {{ __('Volver') }}
+                <a href="{{ $backUrl }}" class="sj-ui-btn sj-ui-btn--ghost">
+                    {{ $backLabel }}
                 </a>
                 <button type="button" class="sj-ui-btn sj-ui-btn--ghost"
                     x-data
@@ -67,6 +67,9 @@
             <div class="sj-ui-card overflow-hidden">
                 <div class="sj-ui-card__body p-6">
                     <form method="GET" action="{{ route('transfers.index') }}" class="sj-ui-filter-bar">
+                        @if ($returnQuery !== '')
+                            <input type="hidden" name="return" value="{{ $returnQuery }}">
+                        @endif
                         <div class="sj-ui-filter-bar__fields">
                             <div class="sj-ui-field min-w-0 flex-1">
                                 <label for="transfers-filter-q" class="sj-ui-field__label">{{ __('Buscar') }}</label>
@@ -127,15 +130,26 @@
                                 @php
                                     $isRowReceiver = $transfer->to_user_id === $authUser->id;
                                     $isRowSender = $transfer->requested_by === $authUser->id;
-                                    $canAcceptRow = $canManageTransfers && $status === \App\Models\WeaponTransfer::STATUS_PENDING && ($authUser->isAdmin() || $isRowReceiver);
+                                    $isMaintenanceRow = $transfer->isForMaintenance();
+                                    $canAcceptMaintenance = $isMaintenanceRow && app(\App\Services\WeaponCustodyService::class)->canAcceptMaintenanceTransfer($authUser, $transfer);
+                                    $canAcceptRow = $canManageTransfers && $status === \App\Models\WeaponTransfer::STATUS_PENDING && (
+                                        $canAcceptMaintenance || ((! $isMaintenanceRow) && ($authUser->isAdmin() || $isRowReceiver))
+                                    );
                                     $canCancelRow = $status === \App\Models\WeaponTransfer::STATUS_PENDING && ($authUser->isAdmin() || $isRowSender || $isRowReceiver);
-                                    $serie = $transfer->weapon?->serial_number ?? $transfer->weapon?->internal_code ?? $transfer->weapon_id;
+                                    $serie = $transfer->weapon?->serial_number ?? $transfer->weapon?->internal_code ?? ($transfer->weapon_id ? $transfer->weapon_id : __('Munición de caja'));
                                 @endphp
                                 <tr>
                                     <td class="px-3 py-2">
-                                        <a href="{{ route('weapons.show', $transfer->weapon) }}" class="text-indigo-600 hover:text-indigo-900">
-                                            {{ $serie }}
-                                        </a>
+                                        @if ($transfer->weapon)
+                                            <a href="{{ route('weapons.show', $transfer->weapon) }}" class="text-indigo-600 hover:text-indigo-900">
+                                                {{ $serie }}
+                                            </a>
+                                            @if ($isMaintenanceRow)
+                                                <div class="text-xs text-amber-800">{{ __('Para mantenimiento') }}</div>
+                                            @endif
+                                        @else
+                                            {{ __('Munición de caja') }}
+                                        @endif
                                     </td>
                                     <td class="px-3 py-2">
                                         @if ($transfer->ammo_count !== null)
@@ -165,7 +179,15 @@
                                     </td>
                                     <td class="px-3 py-2 text-right whitespace-nowrap">
                                         <div class="inline-flex flex-wrap items-center justify-end gap-2">
-                                        @if ($canAcceptRow)
+                                        @if ($canAcceptRow && $isMaintenanceRow)
+                                            <form method="POST" action="{{ route('transfers.accept', $transfer) }}" class="inline">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">
+                                                    {{ __('Aceptar mantenimiento') }}
+                                                </button>
+                                            </form>
+                                        @elseif ($canAcceptRow)
                                             <button type="button"
                                                 class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm"
                                                 data-transfer-id="{{ $transfer->id }}"
@@ -287,7 +309,7 @@
                                         @if ($h->weapon)
                                             <a href="{{ route('weapons.show', $h->weapon) }}" class="text-indigo-600 hover:text-indigo-900">{{ $h->weapon->serial_number ?? $h->weapon->internal_code }}</a>
                                         @else
-                                            —
+                                            {{ __('Munición de caja') }}
                                         @endif
                                     </td>
                                     <td class="px-2 py-2">{{ $h->ammo_count ?? '—' }}</td>
@@ -324,8 +346,12 @@
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('transfers.bulk') }}" class="mt-4 space-y-5">
+            <form method="POST" action="{{ route('transfers.bulk') }}" id="bulk-transfer-form" class="mt-4 space-y-5">
                 @csrf
+                <input type="hidden" name="return" value="{{ $returnQuery }}">
+                <input type="hidden" name="ammo_explicit" id="ammo-explicit" value="0">
+                <input type="hidden" name="providers_explicit" id="providers-explicit" value="0">
+                <div id="transfer-payload"></div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="text-sm text-gray-700">
@@ -416,28 +442,58 @@
                         </div>
                     </div>
 
-                    <div class="rounded-md border border-gray-200 bg-gray-50 p-4 space-y-4">
-                        <p class="sj-ui-field__label">{{ __('Munición y proveedores con el envío') }}</p>
-                        <p class="text-xs text-gray-600">{{ __('Si no activa las opciones, el arma se envía sola. Las cantidades aplican a cada arma de este envío.') }}</p>
-                        <div class="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
-                            <div class="min-w-[200px] space-y-2">
-                                <label class="flex items-center gap-2 text-sm text-gray-800">
-                                    <input type="checkbox" name="send_ammo" id="transfer-send-ammo" value="1" class="rounded border-gray-300" @checked(old('send_ammo'))>
-                                    {{ __('Incluir munición') }}
-                                </label>
-                                <input type="number" name="ammo_count" id="transfer-ammo-count" min="1" class="sj-ui-field__control block w-full" placeholder="{{ __('Cantidad') }}" value="{{ old('ammo_count') }}">
-                                <x-input-error :messages="$errors->get('ammo_count')" class="mt-1" />
-                            </div>
-                            <div class="min-w-[200px] space-y-2">
-                                <label class="flex items-center gap-2 text-sm text-gray-800">
-                                    <input type="checkbox" name="send_provider" id="transfer-send-provider" value="1" class="rounded border-gray-300" @checked(old('send_provider'))>
-                                    {{ __('Incluir proveedores') }}
-                                </label>
-                                <input type="number" name="provider_count" id="transfer-provider-count" min="1" class="sj-ui-field__control block w-full" placeholder="{{ __('Cantidad') }}" value="{{ old('provider_count') }}">
-                                <x-input-error :messages="$errors->get('provider_count')" class="mt-1" />
+                    <div class="space-y-3 rounded-md p-3" style="border: 0.5px solid var(--sj-ui-surface-border)">
+                        <p class="sj-ui-field__label">{{ __('Munición y proveedores') }}</p>
+                        <p class="text-xs text-gray-600">{{ __('Si no activa las opciones, el arma se envía sola. Quien acepta asigna el destino.') }}</p>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <label class="flex items-center gap-2 text-sm text-gray-800">
+                                <input type="checkbox" name="send_ammo" id="transfer-send-ammo" value="1" class="rounded border-gray-300" @checked(old('send_ammo'))>
+                                {{ __('Incluir munición') }}
+                            </label>
+                            <label class="flex items-center gap-2 text-sm text-gray-800">
+                                <input type="checkbox" name="send_provider" id="transfer-send-provider" value="1" class="rounded border-gray-300" @checked(old('send_provider'))>
+                                {{ __('Incluir proveedores') }}
+                            </label>
+                            <button type="button" id="transfer-review-open" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" disabled>
+                                {{ __('Revisar munición') }}
+                            </button>
+                        </div>
+                        <p id="transfer-ammo-summary" class="text-xs text-gray-600"></p>
+                        <x-input-error :messages="$errors->get('ammo_lines')" class="mt-1" />
+                        <x-input-error :messages="$errors->get('providers')" class="mt-1" />
+                        <x-input-error :messages="$errors->get('stock_lines')" class="mt-1" />
+                    </div>
+
+                    @if ($transferCatalog['stocks'] !== [])
+                        <div class="space-y-2 rounded-md p-3" style="border: 0.5px solid var(--sj-ui-surface-border)">
+                            <p class="sj-ui-field__label">{{ __('Munición en caja') }}</p>
+                            <div id="transfer-stock-list" class="max-h-40 space-y-2 overflow-auto">
+                                @foreach ($transferCatalog['stocks'] as $stock)
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <input type="checkbox" class="stock-checkbox rounded border-gray-300" data-stock-id="{{ $stock['id'] }}">
+                                        <span class="min-w-0 flex-1 truncate">{{ $stock['brand'] }} {{ $stock['caliber'] }} {{ $stock['lot'] }} · {{ $stock['post'] }}</span>
+                                        <input type="number" class="stock-qty sj-ui-field__control w-20" data-stock-id="{{ $stock['id'] }}" min="1" max="{{ $stock['quantity'] }}" value="{{ $stock['quantity'] }}" data-full="{{ $stock['quantity'] }}" data-brand="{{ $stock['brand'] }}" data-caliber="{{ $stock['caliber'] }}" data-post="{{ $stock['post'] }}" disabled>
+                                    </label>
+                                @endforeach
                             </div>
                         </div>
-                    </div>
+                    @endif
+
+                    @if (($transferCatalog['provider_stocks'] ?? []) !== [])
+                        <div class="space-y-2 rounded-md p-3" style="border: 0.5px solid var(--sj-ui-surface-border)">
+                            <p class="sj-ui-field__label">{{ __('Proveedores en caja') }}</p>
+                            <div id="transfer-provider-stock-list" class="max-h-40 space-y-2 overflow-auto">
+                                @foreach ($transferCatalog['provider_stocks'] as $stock)
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <input type="checkbox" class="provider-stock-checkbox rounded border-gray-300" data-post-id="{{ $stock['post_id'] }}">
+                                        <span class="min-w-0 flex-1 truncate">{{ $stock['post'] }}</span>
+                                        <input type="number" class="provider-stock-qty sj-ui-field__control w-20" data-post-id="{{ $stock['post_id'] }}" min="1" max="{{ $stock['quantity'] }}" value="{{ $stock['quantity'] }}" data-full="{{ $stock['quantity'] }}" data-post="{{ $stock['post'] }}" disabled>
+                                    </label>
+                                @endforeach
+                            </div>
+                            <x-input-error :messages="$errors->get('provider_stocks')" class="mt-1" />
+                        </div>
+                    @endif
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700">{{ __('Observaciones') }}</label>
@@ -473,6 +529,7 @@
             <form method="POST" id="accept-transfer-form" class="mt-4 space-y-5">
                 @csrf
                 @method('PATCH')
+                <input type="hidden" name="return" value="{{ $returnQuery }}">
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div>
@@ -491,7 +548,7 @@
                         <select name="post_id" id="accept-post" class="sj-ui-field__control mt-1 block w-full">
                             <option value="">{{ __('Seleccione') }}</option>
                             @foreach ($acceptPosts as $post)
-                                <option value="{{ $post->id }}" data-client-id="{{ $post->client_id }}">{{ $post->name }}</option>
+                                <option value="{{ $post->id }}" data-client-id="{{ $post->client_id }}" data-custody-role="{{ $post->custody_role }}">{{ $post->name }}@if ($post->custody_role === \App\Support\PostCustodyRole::ARMERILLO) ({{ __('Caja') }})@endif</option>
                             @endforeach
                         </select>
                         <x-input-error :messages="$errors->get('post_id')" class="mt-2" />
@@ -509,8 +566,8 @@
                     </div>
 
                     <div class="md:col-span-3">
-                        <p class="text-xs text-gray-500">
-                            {{ __('Puede elegir solo puesto, solo trabajador, o ambos: el trabajador queda asignado al arma y, si hay puesto, la ubicación en mapa sigue las coordenadas del puesto.') }}
+                        <p id="accept-ammo-hint" class="text-xs text-gray-500">
+                            {{ __('Puede elegir solo puesto, solo trabajador, o ambos. Si el puesto es un armerillo, la munición entra en esa caja. Si no, queda con el arma.') }}
                         </p>
                     </div>
                 </div>
@@ -525,6 +582,31 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </x-modal>
+
+    <x-modal name="transfer-ammo-review" maxWidth="2xl">
+        <div class="p-6 text-gray-900">
+            <div class="flex items-center justify-between">
+                <h3 class="sj-type-section">{{ __('Revisar munición') }}</h3>
+                <button type="button" class="text-sm text-gray-500 hover:text-gray-700" x-on:click="$dispatch('close-modal', 'transfer-ammo-review')">{{ __('Cerrar') }}</button>
+            </div>
+            <div id="transfer-review-body" class="mt-4 max-h-80 space-y-3 overflow-auto"></div>
+            <p id="transfer-review-remainder" class="mt-3 text-sm text-gray-700"></p>
+            <div class="mt-4 flex justify-end">
+                <button type="button" class="sj-ui-btn sj-ui-btn--primary" x-on:click="$dispatch('close-modal', 'transfer-ammo-review')">{{ __('Listo') }}</button>
+            </div>
+        </div>
+    </x-modal>
+
+    <x-modal name="transfer-confirm" maxWidth="md" focusable>
+        <div class="p-6 text-gray-900">
+            <h3 class="sj-type-section">{{ __('Confirmar envío') }}</h3>
+            <p id="transfer-confirm-text" class="mt-3 text-sm text-gray-700"></p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="button" id="transfer-confirm-cancel" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Volver') }}</button>
+                <button type="button" id="transfer-confirm-ok" class="sj-ui-btn sj-ui-btn--primary">{{ __('Enviar') }}</button>
+            </div>
         </div>
     </x-modal>
     @endif
@@ -560,7 +642,7 @@
             worker_id: @json(old('worker_id')),
         };
 
-        @if ($errors->has('weapon_ids') || $errors->has('to_user_id') || $errors->has('note') || $errors->has('ammo_count') || $errors->has('provider_count'))
+        @if ($errors->has('weapon_ids') || $errors->has('to_user_id') || $errors->has('note') || $errors->has('ammo_lines') || $errors->has('providers') || $errors->has('stock_lines') || $errors->has('provider_stocks'))
             window.dispatchEvent(new CustomEvent('open-modal', { detail: 'bulk-transfer' }));
         @endif
 
@@ -632,27 +714,283 @@
         updateCount();
         }
 
+        const catalog = @json($transferCatalog);
         const sendAmmo = document.getElementById('transfer-send-ammo');
-        const ammoInput = document.getElementById('transfer-ammo-count');
         const sendProv = document.getElementById('transfer-send-provider');
-        const provInput = document.getElementById('transfer-provider-count');
-        const syncTransferExtras = () => {
-            if (ammoInput && sendAmmo) {
-                ammoInput.disabled = !sendAmmo.checked;
-                if (!sendAmmo.checked) {
-                    ammoInput.value = '';
-                }
-            }
-            if (provInput && sendProv) {
-                provInput.disabled = !sendProv.checked;
-                if (!sendProv.checked) {
-                    provInput.value = '';
-                }
-            }
+        const reviewOpen = document.getElementById('transfer-review-open');
+        const reviewBody = document.getElementById('transfer-review-body');
+        const reviewRemainder = document.getElementById('transfer-review-remainder');
+        const summary = document.getElementById('transfer-ammo-summary');
+        const bulkForm = document.getElementById('bulk-transfer-form');
+        const payload = document.getElementById('transfer-payload');
+        const confirmText = document.getElementById('transfer-confirm-text');
+        const confirmOk = document.getElementById('transfer-confirm-ok');
+        const confirmCancel = document.getElementById('transfer-confirm-cancel');
+        const ammoExplicit = document.getElementById('ammo-explicit');
+        const providersExplicit = document.getElementById('providers-explicit');
+        const stockList = document.getElementById('transfer-stock-list');
+        const providerStockList = document.getElementById('transfer-provider-stock-list');
+        let reviewReady = false;
+
+        const selectedIds = () => [...list.querySelectorAll('.weapon-checkbox:checked')].map((box) => Number(box.value));
+
+        const weaponCatalog = (id) => catalog.weapons.find((row) => Number(row.id) === Number(id));
+
+        const syncReviewButton = () => {
+            if (!reviewOpen) return;
+            reviewOpen.disabled = !((sendAmmo && sendAmmo.checked) || (sendProv && sendProv.checked));
         };
-        sendAmmo?.addEventListener('change', syncTransferExtras);
-        sendProv?.addEventListener('change', syncTransferExtras);
-        syncTransferExtras();
+
+        const lineQty = (lineId, fallback) => {
+            const input = reviewBody?.querySelector(`[data-line-id="${lineId}"]`);
+            if (!input) return fallback;
+            return Math.max(0, Number(input.value) || 0);
+        };
+
+        const providerQty = (weaponId, fallback) => {
+            const input = reviewBody?.querySelector(`[data-provider-weapon="${weaponId}"]`);
+            if (!input) return fallback;
+            return Math.max(0, Number(input.value) || 0);
+        };
+
+        const remainderText = () => {
+            const bits = [];
+            if (sendAmmo?.checked) {
+                selectedIds().forEach((id) => {
+                    const weapon = weaponCatalog(id);
+                    if (!weapon) return;
+                    weapon.lines.forEach((line) => {
+                        const sent = lineQty(line.id, line.quantity);
+                        const left = line.quantity - sent;
+                        if (left > 0) bits.push(`${left} ${line.brand} ${line.caliber}`.trim() + (line.post ? ` (${line.post})` : ''));
+                    });
+                });
+            }
+            if (sendProv?.checked) {
+                selectedIds().forEach((id) => {
+                    const weapon = weaponCatalog(id);
+                    if (!weapon || weapon.providers < 1) return;
+                    const sent = providerQty(id, weapon.providers);
+                    const left = weapon.providers - sent;
+                    if (left > 0) bits.push(`${left} proveedores`);
+                });
+            }
+            stockList?.querySelectorAll('.stock-checkbox:checked').forEach((box) => {
+                const qty = stockList.querySelector(`.stock-qty[data-stock-id="${box.dataset.stockId}"]`);
+                if (!qty) return;
+                const left = Number(qty.dataset.full) - Number(qty.value || 0);
+                if (left > 0) bits.push(`${left} ${qty.dataset.brand || ''} ${qty.dataset.caliber || ''} (${qty.dataset.post || ''})`.trim());
+            });
+            providerStockList?.querySelectorAll('.provider-stock-checkbox:checked').forEach((box) => {
+                const qty = providerStockList.querySelector(`.provider-stock-qty[data-post-id="${box.dataset.postId}"]`);
+                if (!qty) return;
+                const left = Number(qty.dataset.full) - Number(qty.value || 0);
+                if (left > 0) bits.push(`${left} proveedores (${qty.dataset.post || ''})`);
+            });
+            if (bits.length === 0) return '';
+            return `Quedan en la caja de origen: ${bits.join(', ')}.`;
+        };
+
+        const refreshSummary = () => {
+            if (!summary) return;
+            const totals = {};
+            let providers = 0;
+            if (sendAmmo?.checked) {
+                selectedIds().forEach((id) => {
+                    const weapon = weaponCatalog(id);
+                    weapon?.lines.forEach((line) => {
+                        const sent = lineQty(line.id, line.quantity);
+                        const key = `${line.brand} ${line.caliber}`.trim();
+                        totals[key] = (totals[key] || 0) + sent;
+                    });
+                });
+            }
+            if (sendProv?.checked) {
+                selectedIds().forEach((id) => {
+                    const weapon = weaponCatalog(id);
+                    if (weapon) providers += providerQty(id, weapon.providers);
+                });
+            }
+            stockList?.querySelectorAll('.stock-checkbox:checked').forEach((box) => {
+                const qty = stockList.querySelector(`.stock-qty[data-stock-id="${box.dataset.stockId}"]`);
+                if (!qty) return;
+                const key = `${qty.dataset.brand || ''} ${qty.dataset.caliber || ''}`.trim();
+                if (key) totals[key] = (totals[key] || 0) + Number(qty.value || 0);
+            });
+            providerStockList?.querySelectorAll('.provider-stock-checkbox:checked').forEach((box) => {
+                const qty = providerStockList.querySelector(`.provider-stock-qty[data-post-id="${box.dataset.postId}"]`);
+                if (!qty) return;
+                providers += Number(qty.value || 0);
+            });
+            const ammoText = Object.entries(totals).map(([name, qty]) => `${qty} ${name}`).join(', ');
+            const parts = [];
+            if (ammoText) parts.push(ammoText);
+            if (providers) parts.push(`${providers} proveedores`);
+            const rest = remainderText();
+            summary.textContent = [parts.join(' · '), rest].filter(Boolean).join(' ');
+            if (reviewRemainder) reviewRemainder.textContent = rest;
+        };
+
+        const buildReview = () => {
+            if (!reviewBody) return;
+            const keptLines = {};
+            const keptProviders = {};
+            reviewBody.querySelectorAll('[data-line-id]').forEach((input) => {
+                keptLines[input.dataset.lineId] = input.value;
+            });
+            reviewBody.querySelectorAll('[data-provider-weapon]').forEach((input) => {
+                keptProviders[input.dataset.providerWeapon] = input.value;
+            });
+            reviewBody.innerHTML = '';
+            selectedIds().forEach((id) => {
+                const weapon = weaponCatalog(id);
+                if (!weapon) return;
+                const block = document.createElement('div');
+                block.className = 'space-y-2 rounded-md p-2';
+                block.style.border = '0.5px solid var(--sj-ui-surface-border)';
+                const title = document.createElement('p');
+                title.className = 'text-sm font-medium';
+                title.textContent = weapon.serial;
+                block.appendChild(title);
+                if (sendAmmo?.checked) {
+                    weapon.lines.forEach((line) => {
+                        const row = document.createElement('label');
+                        row.className = 'flex items-center gap-2 text-sm';
+                        const sent = keptLines[String(line.id)] !== undefined ? Number(keptLines[String(line.id)]) : line.quantity;
+                        row.innerHTML = `<span class="min-w-0 flex-1 truncate">${line.brand} ${line.caliber} ${line.lot} · ${line.post}</span>`;
+                        const input = document.createElement('input');
+                        input.type = 'number';
+                        input.min = '0';
+                        input.max = String(line.quantity);
+                        input.value = String(Math.min(sent, line.quantity));
+                        input.dataset.lineId = String(line.id);
+                        input.dataset.full = String(line.quantity);
+                        input.className = 'sj-ui-field__control w-20';
+                        input.addEventListener('input', refreshSummary);
+                        row.appendChild(input);
+                        block.appendChild(row);
+                    });
+                }
+                if (sendProv?.checked && weapon.providers > 0) {
+                    const row = document.createElement('label');
+                    row.className = 'flex items-center gap-2 text-sm';
+                    row.innerHTML = '<span class="min-w-0 flex-1">Proveedores</span>';
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.min = '0';
+                    input.max = String(weapon.providers);
+                    input.value = String(keptProviders[id] !== undefined ? Number(keptProviders[id]) : weapon.providers);
+                    input.dataset.providerWeapon = String(id);
+                    input.className = 'sj-ui-field__control w-20';
+                    input.addEventListener('input', refreshSummary);
+                    row.appendChild(input);
+                    block.appendChild(row);
+                }
+                reviewBody.appendChild(block);
+            });
+            reviewReady = true;
+            refreshSummary();
+        };
+
+        stockList?.addEventListener('change', (event) => {
+            const box = event.target;
+            if (!box.classList?.contains('stock-checkbox')) return;
+            const qty = stockList.querySelector(`.stock-qty[data-stock-id="${box.dataset.stockId}"]`);
+            if (qty) qty.disabled = !box.checked;
+            refreshSummary();
+        });
+        providerStockList?.addEventListener('change', (event) => {
+            const box = event.target;
+            if (!box.classList?.contains('provider-stock-checkbox')) return;
+            const qty = providerStockList.querySelector(`.provider-stock-qty[data-post-id="${box.dataset.postId}"]`);
+            if (qty) qty.disabled = !box.checked;
+            refreshSummary();
+        });
+
+        reviewOpen?.addEventListener('click', () => {
+            buildReview();
+            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'transfer-ammo-review' }));
+        });
+        sendAmmo?.addEventListener('change', () => { syncReviewButton(); refreshSummary(); });
+        sendProv?.addEventListener('change', () => { syncReviewButton(); refreshSummary(); });
+        list?.addEventListener('change', refreshSummary);
+        syncReviewButton();
+
+        const writePayload = () => {
+            if (!payload) return;
+            payload.innerHTML = '';
+            const add = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value;
+                payload.appendChild(input);
+            };
+            if (sendAmmo?.checked) {
+                if (ammoExplicit) ammoExplicit.value = '1';
+                let index = 0;
+                selectedIds().forEach((id) => {
+                    const weapon = weaponCatalog(id);
+                    weapon?.lines.forEach((line) => {
+                        const quantity = lineQty(line.id, line.quantity);
+                        if (quantity < 1) return;
+                        add(`ammo_lines[${index}][line_id]`, String(line.id));
+                        add(`ammo_lines[${index}][quantity]`, String(quantity));
+                        index += 1;
+                    });
+                });
+            }
+            if (sendProv?.checked) {
+                if (providersExplicit) providersExplicit.value = '1';
+                selectedIds().forEach((id) => {
+                    const weapon = weaponCatalog(id);
+                    if (!weapon) return;
+                    add(`providers[${id}]`, String(providerQty(id, weapon.providers)));
+                });
+            }
+            let stockIndex = 0;
+            stockList?.querySelectorAll('.stock-checkbox:checked').forEach((box) => {
+                const qty = stockList.querySelector(`.stock-qty[data-stock-id="${box.dataset.stockId}"]`);
+                const quantity = Number(qty?.value || 0);
+                if (quantity < 1) return;
+                add(`stock_lines[${stockIndex}][stock_id]`, box.dataset.stockId);
+                add(`stock_lines[${stockIndex}][quantity]`, String(quantity));
+                stockIndex += 1;
+            });
+            let providerStockIndex = 0;
+            providerStockList?.querySelectorAll('.provider-stock-checkbox:checked').forEach((box) => {
+                const qty = providerStockList.querySelector(`.provider-stock-qty[data-post-id="${box.dataset.postId}"]`);
+                const quantity = Number(qty?.value || 0);
+                if (quantity < 1) return;
+                add(`provider_stocks[${providerStockIndex}][post_id]`, box.dataset.postId);
+                add(`provider_stocks[${providerStockIndex}][quantity]`, String(quantity));
+                providerStockIndex += 1;
+            });
+        };
+
+        bulkForm?.addEventListener('submit', (event) => {
+            if (bulkForm.dataset.confirmed === '1') return;
+            event.preventDefault();
+            refreshSummary();
+            const rest = remainderText();
+            const sent = summary?.textContent?.replace(rest, '').trim() || 'el arma sola';
+            if (confirmText) {
+                confirmText.textContent = rest
+                    ? `Vas a enviar ${sent}. ${rest}`
+                    : `Vas a enviar ${sent}. Quien acepta asigna el destino.`;
+            }
+            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'transfer-confirm' }));
+        });
+        confirmCancel?.addEventListener('click', () => {
+            window.dispatchEvent(new CustomEvent('close-modal', { detail: 'transfer-confirm' }));
+        });
+        confirmOk?.addEventListener('click', () => {
+            writePayload();
+            if (bulkForm) {
+                bulkForm.dataset.confirmed = '1';
+                bulkForm.requestSubmit ? bulkForm.requestSubmit() : bulkForm.submit();
+            }
+        });
 
         const acceptForm = document.getElementById('accept-transfer-form');
         const acceptCode = document.getElementById('accept-transfer-code');

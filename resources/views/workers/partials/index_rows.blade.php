@@ -22,17 +22,17 @@
                     <a href="{{ route('workers.edit', $worker) }}" class="sj-ui-link">{{ __('Editar') }}</a>
                 @endcan
                 @can('delete', $worker)
-                    <form action="{{ route('workers.destroy', $worker) }}" method="POST">
+                    <form action="{{ route('workers.destroy', $worker) }}" method="POST" data-confirm="{{ __('¿Archivar este trabajador? Las armas asignadas aquí quedarán sin ubicación interna activa.') }}" data-confirm-tone="danger">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="sj-ui-link sj-ui-link--warn" onclick="return confirm(@js(__('¿Archivar este trabajador? Las armas asignadas aquí quedarán sin ubicación interna activa.')))">{{ __('Archivar') }}</button>
+                        <button type="submit" class="sj-ui-link sj-ui-link--warn">{{ __('Archivar') }}</button>
                     </form>
                 @endcan
                 @can('restore', $worker)
-                    <form action="{{ route('workers.restore', $worker) }}" method="POST">
+                    <form action="{{ route('workers.restore', $worker) }}" method="POST" data-confirm="{{ __('¿Reactivar este trabajador?') }}">
                         @csrf
                         @method('PATCH')
-                        <button type="submit" class="sj-ui-link sj-ui-link--success" onclick="return confirm(@js(__('¿Reactivar este trabajador?')))">{{ __('Reactivar') }}</button>
+                        <button type="submit" class="sj-ui-link sj-ui-link--success">{{ __('Reactivar') }}</button>
                     </form>
                 @endcan
             </div>

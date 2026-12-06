@@ -1,14 +1,12 @@
-import { locationMarkerIcon, whenGoogleMapsReady } from './google-maps';
+import { hybridMapOptions, whenGoogleMapsReady } from './google-maps';
 
 const locale = document.documentElement.lang?.startsWith('en') ? 'en' : 'es';
 const t = {
     viewWeapon: locale === 'en' ? 'View weapon' : 'Ver arma',
-    weaponCount: locale === 'en' ? 'Weapon count' : 'Cantidad de armas',
-    serial: locale === 'en' ? 'Serial' : 'Serie',
-    detail: locale === 'en' ? 'Detail' : 'Detalle',
+    weapons: locale === 'en' ? 'weapons' : 'armas',
+    weapon: locale === 'en' ? 'weapon' : 'arma',
     noResults: locale === 'en' ? 'No matches found.' : 'No se encontraron coincidencias.',
     writeSerial: locale === 'en' ? 'Type at least 2 characters.' : 'Escribe al menos 2 caracteres.',
-    clearSearch: locale === 'en' ? 'Clear' : 'Limpiar',
     missingKey: locale === 'en'
         ? 'Google Maps is not configured. Add GOOGLE_MAPS_API_KEY in the environment file.'
         : 'Google Maps no está configurado. Agrega GOOGLE_MAPS_API_KEY en el archivo de entorno.',
@@ -30,6 +28,12 @@ const normalizeText = (value) => {
         .trim();
 };
 
+const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
 const showMapMessage = (mapElement, message) => {
     mapElement.innerHTML = `<div class="flex h-full items-center justify-center px-6 text-center text-sm text-gray-600">${message}</div>`;
 };
@@ -39,6 +43,7 @@ const initMap = async () => {
     const searchInput = document.getElementById('weapons-map-search');
     const searchResults = document.getElementById('weapons-map-search-results');
     const searchShell = document.getElementById('weapons-map-search-shell');
+    const clearButton = document.getElementById('weapons-map-search-clear');
     if (!mapElement) {
         return;
     }
@@ -53,18 +58,14 @@ const initMap = async () => {
         return;
     }
 
-    const map = new maps.Map(mapElement, {
-        center: { lat: 4.5709, lng: -74.2973 },
-        zoom: 6,
-        mapTypeId: 'hybrid',
-        mapTypeControl: true,
-        streetViewControl: false,
-        fullscreenControl: true,
-    });
-    const infoWindow = new maps.InfoWindow();
-    const icon = locationMarkerIcon();
+    const map = new maps.Map(mapElement, hybridMapOptions({ lat: 4.5709, lng: -74.2973 }, 6));
     let searchIndex = [];
     let searchDebounce = null;
+    let places = [];
+    let pins = [];
+    let pendingPlaceKey = null;
+    let projector = null;
+    let blockMapClose = false;
 
     const hideSearchResults = () => {
         if (!searchResults) {
@@ -78,12 +79,9 @@ const initMap = async () => {
         if (!item) {
             return;
         }
-        map.setCenter({ lat: item.lat, lng: item.lng });
-        map.setZoom(16);
-        if (item.marker) {
-            infoWindow.setContent(item.popup);
-            infoWindow.open({ map, anchor: item.marker });
-        }
+        pendingPlaceKey = item.placeKey;
+        map.panTo({ lat: item.lat, lng: item.lng });
+        map.setZoom(17);
     };
 
     const renderSearchResults = (items) => {
@@ -91,7 +89,7 @@ const initMap = async () => {
             return;
         }
         if (!items.length) {
-            searchResults.innerHTML = `<div class="px-3 py-2 text-sm text-gray-500">${t.noResults}</div>`;
+            searchResults.innerHTML = `<div class="sj-map-search__empty">${t.noResults}</div>`;
             searchResults.classList.remove('hidden');
             return;
         }
@@ -100,13 +98,9 @@ const initMap = async () => {
         searchResults.innerHTML = shown
             .map(
                 (item, index) => `
-                    <button
-                        type="button"
-                        class="block w-full border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-blue-50"
-                        data-weapon-result-index="${index}"
-                    >
-                        <span class="block font-medium text-gray-800">${item.serial || '-'}</span>
-                        <span class="block text-xs text-gray-500">${item.client || '-'}</span>
+                    <button type="button" class="sj-map-search__item" data-weapon-result-index="${index}">
+                        <span class="sj-map-search__title">${item.serial || '-'}</span>
+                        <span class="sj-map-search__meta">${[item.type, item.client, item.location].filter(Boolean).join(' · ') || '-'}</span>
                     </button>
                 `
             )
@@ -127,29 +121,28 @@ const initMap = async () => {
         });
     };
 
-    if (searchInput && searchResults) {
-        searchInput.insertAdjacentHTML(
-            'afterend',
-            `<button id="weapons-map-search-clear" type="button" class="mt-2 text-xs text-blue-700 hover:text-blue-900">${t.clearSearch}</button>`
-        );
-        const clearButton = document.getElementById('weapons-map-search-clear');
+    const syncClearButton = () => {
+        if (!clearButton || !searchInput) {
+            return;
+        }
+        clearButton.hidden = searchInput.value.trim() === '';
+    };
 
+    if (searchInput && searchResults) {
         searchInput.addEventListener('input', (event) => {
             const query = normalizeText(event.target.value || '');
+            syncClearButton();
             if (searchDebounce) {
                 clearTimeout(searchDebounce);
             }
             searchDebounce = setTimeout(() => {
                 if (query.length < 2) {
-                    searchResults.innerHTML = `<div class="px-3 py-2 text-sm text-gray-500">${t.writeSerial}</div>`;
+                    searchResults.innerHTML = `<div class="sj-map-search__empty">${t.writeSerial}</div>`;
                     searchResults.classList.remove('hidden');
                     return;
                 }
-                const filtered = searchIndex.filter((item) => {
-                    const serialMatch = normalizeText(item.serial).includes(query);
-                    const clientMatch = normalizeText(item.client).includes(query);
-                    return serialMatch || clientMatch;
-                });
+                const filtered = searchIndex.filter((item) => [item.serial, item.type, item.client, item.location, item.code]
+                    .some((value) => normalizeText(value).includes(query)));
                 renderSearchResults(filtered);
             }, 180);
         });
@@ -169,7 +162,9 @@ const initMap = async () => {
         if (clearButton) {
             clearButton.addEventListener('click', () => {
                 searchInput.value = '';
+                syncClearButton();
                 hideSearchResults();
+                searchInput.focus();
             });
         }
 
@@ -197,78 +192,234 @@ const initMap = async () => {
         return;
     }
 
-    const grouped = new Map();
+    const placeMap = new Map();
     items.forEach((item) => {
-        const key = `${item.lat},${item.lng}`;
-        if (!grouped.has(key)) {
-            grouped.set(key, []);
-        }
-        grouped.get(key).push(item);
-    });
-
-    const bounds = new maps.LatLngBounds();
-
-    grouped.forEach((groupItems) => {
-        const lat = Number(groupItems[0].lat);
-        const lng = Number(groupItems[0].lng);
-        const clientName = groupItems[0].client ?? '-';
-        const rows = groupItems
-            .map(
-                (item) => `
-                    <tr>
-                        <td class="pr-3 py-1">${item.serial_number ?? '-'}</td>
-                        <td class="py-1 text-right">
-                            <a href="${item.link}" target="_blank" rel="noopener noreferrer">${t.viewWeapon}</a>
-                        </td>
-                    </tr>
-                `
-            )
-            .join('');
-        const popup = `
-            <div class="text-sm sj-weapons-map-popup">
-                <div class="font-semibold mb-1">${clientName}</div>
-                <div class="mb-2 text-xs text-gray-600">${t.weaponCount}: ${groupItems.length}</div>
-                <table class="w-full text-xs">
-                    <thead>
-                        <tr class="text-left text-gray-600">
-                            <th class="pr-3 pb-1">${t.serial}</th>
-                            <th class="pb-1 text-right">${t.detail}</th>
-                        </tr>
-                    </thead>
-                </table>
-                <div class="sj-weapons-map-popup__table-wrap">
-                    <table class="w-full text-xs">
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            </div>
-        `;
-        const marker = new maps.Marker({
-            position: { lat, lng },
-            map,
-            icon,
-            title: clientName,
-        });
-        marker.addListener('click', () => {
-            infoWindow.setContent(popup);
-            infoWindow.open({ map, anchor: marker });
-        });
-        bounds.extend({ lat, lng });
-
-        groupItems.forEach((item) => {
-            searchIndex.push({
-                serial: item.serial_number ?? '',
-                client: item.client ?? '',
+        const lat = Number(item.lat);
+        const lng = Number(item.lng);
+        const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+        if (!placeMap.has(key)) {
+            placeMap.set(key, {
+                key,
                 lat,
                 lng,
-                marker,
-                popup,
+                label: item.location || item.client || '-',
+                weapons: [],
+            });
+        }
+        placeMap.get(key).weapons.push(item);
+    });
+    places = Array.from(placeMap.values());
+
+    places.forEach((place) => {
+        place.weapons.forEach((item) => {
+            searchIndex.push({
+                id: item.id,
+                placeKey: place.key,
+                serial: item.serial_number ?? '',
+                type: item.weapon_type ?? '',
+                client: item.client ?? '',
+                location: item.location ?? '',
+                code: item.internal_code ?? '',
+                lat: place.lat,
+                lng: place.lng,
             });
         });
     });
 
+    const card = document.createElement('div');
+    card.className = 'sj-weapon-card';
+    card.hidden = true;
+    mapElement.parentElement?.appendChild(card);
+
+    const closeCard = () => {
+        card.hidden = true;
+        card.innerHTML = '';
+    };
+
+    const countLabel = (count) => `${count} ${count === 1 ? t.weapon : t.weapons}`;
+
+    const rowPlace = (weapon) => weapon.worker || weapon.post || '';
+
+    const weaponDetailUrl = (link) => {
+        const url = new URL(link, window.location.origin);
+        url.searchParams.set('return', 'map');
+        return url.toString();
+    };
+
+    const openCard = (placeList) => {
+        const weapons = placeList.flatMap((place) => place.weapons);
+        const clientNames = [...new Set(weapons.map((weapon) => weapon.client || ''))];
+        card.innerHTML = clientNames.map((clientName) => {
+            const group = weapons.filter((weapon) => (weapon.client || '') === clientName);
+            const installations = [...new Set(group.map((weapon) => weapon.installation).filter(Boolean))];
+            const rows = group.map((weapon) => {
+                const place = rowPlace(weapon);
+                return `
+                    <li class="sj-weapon-card__row">
+                        <span>
+                            ${place ? `<span class="sj-weapon-card__place-name">${escapeHtml(place)}</span><span class="sj-weapon-card__type"> · </span>` : ''}
+                            <span class="sj-weapon-card__serial">${escapeHtml(weapon.serial_number || '-')}</span>
+                            ${weapon.weapon_type ? `<span class="sj-weapon-card__type"> · ${escapeHtml(weapon.weapon_type)}</span>` : ''}
+                        </span>
+                        <a class="sj-weapon-card__link" href="${escapeHtml(weaponDetailUrl(weapon.link))}">${t.viewWeapon}</a>
+                    </li>
+                `;
+            }).join('');
+
+            return `
+                ${clientName ? `<p class="sj-weapon-card__place">${escapeHtml(clientName)}</p>` : ''}
+                ${installations.map((name) => `<p class="sj-weapon-card__installation">${escapeHtml(name)}</p>`).join('')}
+                <p class="sj-weapon-card__count">${countLabel(group.length)}</p>
+                <ul class="sj-weapon-card__list">${rows}</ul>
+            `;
+        }).join('');
+        const anchor = placeList[0];
+        const point = projector.getProjection().fromLatLngToContainerPixel(new maps.LatLng(anchor.lat, anchor.lng));
+        if (point) {
+            card.style.left = `${point.x}px`;
+            card.style.top = `${point.y}px`;
+        }
+        card.hidden = false;
+    };
+
+    const clearPins = () => {
+        pins.forEach((pin) => pin.setMap(null));
+        pins = [];
+    };
+
+    const clusterPlaces = (projection) => {
+        const points = places.map((place) => ({
+            place,
+            point: projection.fromLatLngToDivPixel(new maps.LatLng(place.lat, place.lng)),
+        })).filter((entry) => entry.point);
+        const parent = points.map((_, index) => index);
+        const find = (index) => {
+            if (parent[index] !== index) {
+                parent[index] = find(parent[index]);
+            }
+            return parent[index];
+        };
+        const union = (left, right) => {
+            parent[find(left)] = find(right);
+        };
+        points.forEach((entry, index) => {
+            points.forEach((other, otherIndex) => {
+                if (otherIndex <= index) {
+                    return;
+                }
+                const distance = Math.hypot(entry.point.x - other.point.x, entry.point.y - other.point.y);
+                if (distance <= 48) {
+                    union(index, otherIndex);
+                }
+            });
+        });
+        const groups = new Map();
+        points.forEach((entry, index) => {
+            const root = find(index);
+            if (!groups.has(root)) {
+                groups.set(root, []);
+            }
+            groups.get(root).push(entry.place);
+        });
+        return Array.from(groups.values());
+    };
+
+    const expandCluster = (members) => {
+        const zoom = map.getZoom() ?? 6;
+        if (zoom >= 19) {
+            openCard(members);
+            return;
+        }
+        const bounds = new maps.LatLngBounds();
+        members.forEach((place) => bounds.extend({ lat: place.lat, lng: place.lng }));
+        map.fitBounds(bounds, 80);
+        maps.event.addListenerOnce(map, 'idle', () => {
+            if ((map.getZoom() ?? zoom) <= zoom) {
+                map.setZoom(Math.min(zoom + 2, 19));
+            }
+        });
+    };
+
+    const renderPins = () => {
+        const projection = projector?.getProjection();
+        if (!projection) {
+            return;
+        }
+        closeCard();
+        clearPins();
+        const groups = clusterPlaces(projection);
+        let opened = null;
+
+        groups.forEach((members) => {
+            const count = members.reduce((sum, place) => sum + place.weapons.length, 0);
+            const lat = members.reduce((sum, place) => sum + place.lat, 0) / members.length;
+            const lng = members.reduce((sum, place) => sum + place.lng, 0) / members.length;
+            const pin = new maps.OverlayView();
+            pin.onAdd = function onAdd() {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'sj-weapon-pin';
+                button.style.zIndex = String(count);
+                button.innerHTML = `<span class="sj-weapon-pin__count">${count > 99 ? '99+' : count}</span>`;
+                button.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    blockMapClose = true;
+                    if (members.length === 1) {
+                        openCard(members);
+                        return;
+                    }
+                    closeCard();
+                    expandCluster(members);
+                });
+                this.button = button;
+                this.getPanes().overlayMouseTarget.appendChild(button);
+            };
+            pin.draw = function draw() {
+                const point = this.getProjection().fromLatLngToDivPixel(new maps.LatLng(lat, lng));
+                if (!point || !this.button) {
+                    return;
+                }
+                this.button.style.left = `${point.x}px`;
+                this.button.style.top = `${point.y}px`;
+            };
+            pin.onRemove = function onRemove() {
+                this.button?.remove();
+                this.button = null;
+            };
+            pin.setMap(map);
+            pins.push(pin);
+            if (pendingPlaceKey && members.length === 1 && members[0].key === pendingPlaceKey) {
+                opened = members;
+            }
+        });
+
+        if (opened) {
+            pendingPlaceKey = null;
+            openCard(opened);
+        }
+    };
+
+    projector = new maps.OverlayView();
+    projector.onAdd = () => {};
+    projector.draw = () => {};
+    projector.onRemove = () => {};
+    projector.setMap(map);
+
+    map.addListener('idle', renderPins);
+    map.addListener('click', () => {
+        if (blockMapClose) {
+            blockMapClose = false;
+            return;
+        }
+        closeCard();
+    });
+    card.addEventListener('click', (event) => event.stopPropagation());
+
+    const bounds = new maps.LatLngBounds();
+    places.forEach((place) => bounds.extend({ lat: place.lat, lng: place.lng }));
     if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, 30);
+        map.fitBounds(bounds, 48);
     }
 };
 

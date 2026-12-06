@@ -197,9 +197,11 @@
                     <x-input-error :messages="$errors->get('ammo')" class="mt-2" />
                 </div>
                 <div>
-                    <label class="text-sm text-gray-600">{{ __('Cnt. proveedor') }}</label>
-                    <input type="number" name="provider_count" min="0" value="{{ old('provider_count') }}" class="sj-ui-field__control mt-1 block w-full">
-                    <x-input-error :messages="$errors->get('provider_count')" class="mt-2" />
+                    <label class="text-sm text-gray-600">{{ __('Proveedores') }}</label>
+                    <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm mt-1" data-provider-modal-open>{{ __('Asignar proveedores') }}</button>
+                    <p class="mt-1 text-xs text-slate-500" data-provider-summary>{{ __('Sin proveedores seleccionados') }}</p>
+                    <div data-provider-fields></div>
+                    <x-input-error :messages="$errors->get('providers')" class="mt-2" />
                 </div>
             </div>
 
@@ -313,13 +315,22 @@
                 return;
             }
 
-            const shouldReplace = window.confirm(@json(__('weapons.internal_assignment_replace_confirm')));
-            if (!shouldReplace) {
-                event.preventDefault();
+            if (form.dataset.replaceConfirmed === '1') {
+                delete form.dataset.replaceConfirmed;
+                replaceInput.value = '1';
                 return;
             }
 
-            replaceInput.value = '1';
+            event.preventDefault();
+            window.ArzenConfirm.ask(@json(__('weapons.internal_assignment_replace_confirm')), { tone: 'danger' }).then((accepted) => {
+                if (!accepted) {
+                    return;
+                }
+
+                replaceInput.value = '1';
+                form.dataset.replaceConfirmed = '1';
+                form.requestSubmit();
+            });
         });
     })();
 </script>
@@ -422,7 +433,12 @@
                         input.value = chosen.get(row.id)?.quantity || '';
                         input.className = 'sj-ui-field__control';
                         input.addEventListener('input', () => {
-                            const key = (row.caliber || '').toLocaleLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                            const key = (row.caliber || '')
+                                .toLocaleLowerCase()
+                                .trim()
+                                .normalize('NFD')
+                                .replace(/[\u0300-\u036f]/g, '')
+                                .replace(/[\s\-_.]+/g, '');
                             if (input.value && key !== weaponCaliber) {
                                 input.value = '';
                                 reject();
@@ -449,6 +465,121 @@
                 });
         };
         document.getElementById('ammo-picker-apply')?.addEventListener('click', () => {
+            renderChosen();
+            modal.hidden = true;
+        });
+    })();
+</script>
+
+<style>
+    #provider-picker[hidden] { display: none !important; }
+    #provider-picker { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(15, 23, 42, .45); }
+</style>
+<div id="provider-picker" hidden>
+    <div style="width:min(42rem,calc(100% - 2rem));background:#fff;border-radius:0.9rem;padding:1rem;display:grid;gap:0.6rem;">
+        <strong>{{ __('Proveedores del armerillo') }}</strong>
+        <input type="search" id="provider-safe-search" class="sj-ui-field__control" placeholder="{{ __('Buscar armerillo') }}" autocomplete="off">
+        <div id="provider-safe-results"></div>
+        <div id="provider-stock-wrap" hidden style="max-height:22rem;overflow:auto;">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr>
+                        <th>{{ __('Disponible') }}</th>
+                        <th>{{ __('Marca') }}</th>
+                        <th>{{ __('Tipo') }}</th>
+                        <th>{{ __('Cantidad') }}</th>
+                    </tr>
+                </thead>
+                <tbody id="provider-stock-rows"></tbody>
+            </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+            <button type="button" class="sj-ui-link" id="provider-picker-cancel">{{ __('Cancelar') }}</button>
+            <button type="button" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" id="provider-picker-apply">{{ __('Usar estos proveedores') }}</button>
+        </div>
+    </div>
+</div>
+<script>
+    (() => {
+        const searchUrl = @js(route('armerillos.search'));
+        const fields = document.querySelector('[data-provider-fields]');
+        const summary = document.querySelector('[data-provider-summary]');
+        const modal = document.getElementById('provider-picker');
+        const chosen = new Map();
+        document.querySelector('[data-provider-modal-open]')?.addEventListener('click', () => { modal.hidden = false; });
+        document.getElementById('provider-picker-cancel')?.addEventListener('click', () => { modal.hidden = true; });
+        const search = document.getElementById('provider-safe-search');
+        const results = document.getElementById('provider-safe-results');
+        let timer = null;
+        const renderChosen = () => {
+            if (! fields || ! summary) {
+                return;
+            }
+            fields.innerHTML = '';
+            const parts = [];
+            let index = 0;
+            chosen.forEach((row) => {
+                if (!row.quantity) return;
+                fields.insertAdjacentHTML('beforeend', `<input type="hidden" name="provider_lines[${index}][stock_id]" value="${row.id}"><input type="hidden" name="provider_lines[${index}][quantity]" value="${row.quantity}">`);
+                parts.push(`${row.quantity} ${row.brand} ${row.weapon_type}`);
+                index += 1;
+            });
+            summary.textContent = parts.length ? parts.join(', ') : @js(__('Sin proveedores seleccionados'));
+        };
+        search?.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                fetch(searchUrl + '?q=' + encodeURIComponent(search.value), { headers: { 'Accept': 'application/json' } })
+                    .then((response) => response.json())
+                    .then((rows) => {
+                        results.innerHTML = '';
+                        rows.forEach((row) => {
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.className = 'sj-ui-link';
+                            button.textContent = row.name + (row.installation ? ' · ' + row.installation : '');
+                            button.addEventListener('click', () => loadStock(row.id));
+                            results.appendChild(button);
+                        });
+                    });
+            }, 200);
+        });
+        const loadStock = (postId) => {
+            fetch(@js(url('/armerillos')) + '/' + postId + '/proveedores', { headers: { 'Accept': 'application/json' } })
+                .then((response) => response.json())
+                .then((rows) => {
+                    const body = document.getElementById('provider-stock-rows');
+                    body.innerHTML = '';
+                    rows.forEach((row) => {
+                        const tr = document.createElement('tr');
+                        const input = document.createElement('input');
+                        input.type = 'number';
+                        input.min = '0';
+                        input.max = String(row.quantity);
+                        input.value = chosen.get(row.id)?.quantity || '';
+                        input.className = 'sj-ui-field__control';
+                        input.addEventListener('input', () => {
+                            const quantity = Math.min(Number(input.value || 0), Number(row.quantity));
+                            if (quantity > 0) {
+                                chosen.set(row.id, { ...row, quantity });
+                            } else {
+                                chosen.delete(row.id);
+                            }
+                        });
+                        [row.quantity, row.brand, row.weapon_type].forEach((value) => {
+                            const td = document.createElement('td');
+                            td.textContent = value;
+                            tr.appendChild(td);
+                        });
+                        const td = document.createElement('td');
+                        td.appendChild(input);
+                        tr.appendChild(td);
+                        body.appendChild(tr);
+                    });
+                    document.getElementById('provider-stock-wrap').hidden = false;
+                });
+        };
+        document.getElementById('provider-picker-apply')?.addEventListener('click', () => {
             renderChosen();
             modal.hidden = true;
         });

@@ -20,6 +20,7 @@ use App\Services\WeaponHistoryService;
 use App\Support\WeaponDocumentAlert;
 use App\Support\WeaponInternalCode;
 use App\Support\WeaponListStatusResolver;
+use App\Support\SafeReturnUrl;
 use App\Support\WeaponPhotoExportHighlight;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -479,6 +480,8 @@ class WeaponController extends Controller
                 ->first();
         }
 
+        [$backUrl, $backLabel] = $this->weaponDetailBackLink(request());
+
         return view('weapons.show', compact(
             'weapon',
             'weaponPermitAuthTemplate',
@@ -492,7 +495,22 @@ class WeaponController extends Controller
             'custodyResponsible',
             'custodyCanOperate',
             'custodyResponsibleMessage',
+            'backUrl',
+            'backLabel',
         ));
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function weaponDetailBackLink(Request $request): array
+    {
+        return SafeReturnUrl::resolve(
+            is_string($request->query('return')) ? $request->query('return') : null,
+            ['map', 'weapons.index'],
+            route('weapons.index'),
+            __('Volver al listado'),
+        );
     }
 
     public function permitPhoto(Weapon $weapon)
@@ -747,8 +765,8 @@ class WeaponController extends Controller
     private function weaponCatalogFormData(): array
     {
         return [
-            'brands' => WeaponBrand::query()->active()->ordered()->get(),
-            'calibers' => WeaponCaliber::query()->active()->ordered()->get(),
+            'brands' => WeaponBrand::query()->where('kind', 'weapon')->active()->ordered()->get(),
+            'calibers' => WeaponCaliber::query()->where('kind', 'weapon')->active()->ordered()->get(),
             'companyName' => trim((string) CompanySetting::current()->legal_name),
         ];
     }
@@ -759,11 +777,17 @@ class WeaponController extends Controller
     private function validatedCatalogName(string $modelClass, string $attribute, mixed $value, ?string $current = null): string
     {
         $value = trim((string) $value);
-        if ($current !== null && $value === $current) {
-            return $value;
+        if ($current !== null && $modelClass::catalogKey($value) === $modelClass::catalogKey($current)) {
+            return $current;
         }
 
-        $item = $modelClass::query()->active()->where('name', $value)->first();
+        $key = $modelClass::catalogKey($value);
+        $item = $modelClass::query()
+            ->where('kind', 'weapon')
+            ->active()
+            ->get()
+            ->first(fn ($row): bool => $modelClass::catalogKey($row->name) === $key);
+
         if (! $item) {
             throw ValidationException::withMessages([
                 $attribute => __('Seleccione un valor del catálogo.'),

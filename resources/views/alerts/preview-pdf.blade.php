@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <title>Vista previa relación</title>
     <style>
-        @page { margin: 96px 48px 88px; }
+        @page { margin: 128px 42px 92px; }
         body {
             font-family: "Times New Roman", serif;
             font-size: 11pt;
@@ -17,12 +17,12 @@
             left: 0;
             right: 0;
         }
-        .branding-top { top: -96px; }
-        .branding-bottom { bottom: -88px; }
+        .branding-top { top: -116px; }
+        .branding-bottom { bottom: -78px; }
         .branding-top img,
         .branding-bottom img {
-            width: 100%;
-            display: block;
+            max-width: 100%;
+            height: auto;
         }
         .cover-page,
         .weapon-page,
@@ -136,10 +136,10 @@
 </head>
 <body>
     @if (!empty($branding['header']))
-        <div class="branding-top"><img src="{{ $branding['header'] }}" alt=""></div>
+        <div class="branding-top">{!! $branding['header'] !!}</div>
     @endif
     @if (!empty($branding['footer']))
-        <div class="branding-bottom"><img src="{{ $branding['footer'] }}" alt=""></div>
+        <div class="branding-bottom">{!! $branding['footer'] !!}</div>
     @endif
 
     <div class="cover-page">

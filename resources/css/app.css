@@ -1696,8 +1696,8 @@
 
     .sj-map-modal__panel {
         background: var(--sj-field-bg);
-        border: 1px solid var(--sj-ui-surface-border);
-        border-radius: 1rem;
+        border: 0.5px solid var(--sj-ui-surface-border);
+        border-radius: 0.35rem;
         box-shadow: 0 24px 48px rgba(4, 16, 19, 0.35);
         max-width: 56rem;
         padding: 1rem 1.25rem 1.25rem;
@@ -1710,12 +1710,133 @@
         justify-content: space-between;
     }
 
+    .sj-map-stage {
+        position: relative;
+    }
+
+    .sj-map-card {
+        border-width: 0.5px;
+        border-radius: 0.35rem;
+        box-shadow: none;
+    }
+
+    .sj-map-stage__canvas,
     .sj-map-modal__map {
-        border: 1px solid var(--sj-ui-surface-border);
-        border-radius: 0.75rem;
-        height: 24rem;
-        margin-top: 0.75rem;
+        border: 0.5px solid color-mix(in srgb, var(--sj-ink) 22%, transparent);
+        border-radius: 2px;
+        box-shadow: none;
+        outline: none;
+        overflow: hidden;
         width: 100%;
+    }
+
+    .sj-map-stage__canvas {
+        height: 70vh;
+        min-height: 24rem;
+    }
+
+    .sj-map-modal__stage {
+        margin-top: 0.75rem;
+    }
+
+    .sj-map-modal__map {
+        height: 24rem;
+    }
+
+    .sj-map-search {
+        left: 0.75rem;
+        position: absolute;
+        top: 0.75rem;
+        width: min(32rem, calc(100% - 6.5rem));
+        z-index: 6;
+    }
+
+    .sj-map-search__input {
+        background: var(--sj-field-bg);
+        border: 1px solid var(--sj-ui-surface-border);
+        border-radius: 999px;
+        box-shadow: 0 10px 28px rgba(4, 16, 19, 0.28);
+        color: inherit;
+        height: 2.75rem;
+        padding: 0 4.5rem 0 1rem;
+        width: 100%;
+    }
+
+    .sj-map-search__input:focus {
+        border-color: var(--sj-accent-top);
+        outline: none;
+    }
+
+    .sj-map-search__clear {
+        background: transparent;
+        border: 0;
+        color: var(--sj-accent-top);
+        cursor: pointer;
+        font-size: var(--sj-fs-xs);
+        position: absolute;
+        right: 0.85rem;
+        top: 0.8rem;
+    }
+
+    .sj-map-search__results {
+        background: var(--sj-field-bg);
+        border: 1px solid var(--sj-ui-surface-border);
+        border-radius: 0.85rem;
+        box-shadow: 0 16px 32px rgba(4, 16, 19, 0.28);
+        margin-top: 0.4rem;
+        max-height: 16rem;
+        overflow: auto;
+    }
+
+    .sj-map-search__item {
+        background: transparent;
+        border: 0;
+        border-bottom: 1px solid var(--sj-ui-surface-border);
+        color: inherit;
+        cursor: pointer;
+        display: block;
+        padding: 0.65rem 0.85rem;
+        text-align: left;
+        width: 100%;
+    }
+
+    .sj-map-search__item:last-child {
+        border-bottom: 0;
+    }
+
+    .sj-map-search__item:hover,
+    .sj-map-search__item:focus-visible {
+        background: color-mix(in srgb, var(--sj-accent-top) 12%, var(--sj-field-bg));
+        outline: none;
+    }
+
+    .sj-map-search__title {
+        display: block;
+        font-size: var(--sj-fs-sm);
+        font-weight: 600;
+    }
+
+    .sj-map-search__meta,
+    .sj-map-search__empty {
+        color: var(--sj-muted);
+        display: block;
+        font-size: var(--sj-fs-xs);
+    }
+
+    .sj-map-search__empty {
+        padding: 0.7rem 0.85rem;
+    }
+
+    .sj-location__address-search {
+        position: relative;
+    }
+
+    .sj-location__address-search .sj-map-search__results {
+        left: 0;
+        position: absolute;
+        right: calc(var(--sj-ui-control-height) + 0.5rem);
+        top: calc(100% + 0.25rem);
+        z-index: 40;
     }
 
     .sj-map-modal__actions {
@@ -6964,23 +7085,126 @@
         padding-top: 0;
     }
 
-    /* Mapa de armas: el globo de Google limita la tabla a unas 5 filas visibles */
-    .gm-style .sj-weapons-map-popup,
-    .sj-weapons-map-popup {
-        min-width: 260px;
+    .sj-weapon-pin {
+        position: absolute;
+        width: 36px;
+        height: 51px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent url('/images/map/arzen-pin.png') center / 36px 51px no-repeat;
+        transform: translate(-50%, -100%);
+        cursor: pointer;
+        z-index: 1;
     }
 
-    .sj-weapons-map-popup__table-wrap {
-        max-height: 8.75rem;
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
-        padding-right: 0.15rem;
-        margin-top: 0.125rem;
+    .gm-style .sj-weapon-pin {
+        background-color: transparent;
+        box-shadow: none;
     }
 
-    .sj-weapons-map-popup__table-wrap table {
-        width: 100%;
+    .sj-weapon-pin__count {
+        position: absolute;
+        left: 50%;
+        top: 35.1%;
+        width: 99.3%;
+        aspect-ratio: 1;
+        height: auto;
+        transform: translate(-50%, -50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #071428;
+        color: #f3f7ff;
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        line-height: 1;
+    }
+
+    .sj-weapon-card {
+        position: absolute;
+        z-index: 8;
+        width: 15.25rem;
+        transform: translate(-50%, calc(-100% - 54px));
+        background:
+            radial-gradient(ellipse 120% 80% at 0% 0%, rgba(255, 255, 255, 0.42), transparent 55%),
+            linear-gradient(180deg, var(--sj-ui-surface-bg-strong) 0%, var(--sj-ui-surface-bg) 100%);
+        border: 0.5px solid var(--sj-ui-surface-border);
+        border-radius: 0.5rem;
+        box-shadow:
+            0 0 1px var(--sj-ui-neon-line),
+            0 0 8px var(--sj-ui-neon-glow),
+            0 8px 18px rgba(15, 23, 42, 0.06);
+        color: var(--sj-ink);
+        padding: 0.4rem 0.45rem 0.3rem;
+    }
+
+    .sj-weapon-card[hidden] {
+        display: none;
+    }
+
+    .sj-weapon-card__place {
+        margin: 0;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.15;
+    }
+
+    .sj-weapon-card__installation {
+        margin: 0;
+        color: var(--sj-muted);
+        font-size: 0.68rem;
+        font-weight: 400;
+        line-height: 1.15;
+    }
+
+    .sj-weapon-card__place-name {
+        font-weight: 500;
+    }
+
+    .sj-weapon-card__count {
+        margin: 0.05rem 0 0.25rem;
+        color: var(--sj-muted);
+        font-size: 0.68rem;
+        font-weight: 400;
+        line-height: 1.15;
+    }
+
+    .sj-weapon-card__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-height: 8.4rem;
+        overflow: auto;
+    }
+
+    .sj-weapon-card__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.1rem 0.4rem;
+        align-items: baseline;
+        padding: 0.18rem 0;
+        border-top: 0.5px solid var(--sj-ui-surface-border);
+        font-size: 0.68rem;
+        font-weight: 400;
+        line-height: 1.15;
+    }
+
+    .sj-weapon-card__serial {
+        font-weight: 600;
+    }
+
+    .sj-weapon-card__type {
+        color: var(--sj-muted);
+        font-weight: 400;
+    }
+
+    .sj-weapon-card__link {
+        color: var(--sj-accent-top);
+        font-weight: 500;
+        text-decoration: none;
     }
 
     #weapons-map,
@@ -7425,6 +7649,15 @@ html[data-theme="dark"] .text-sky-700 {
     cursor: pointer;
     font-weight: 650;
     margin-bottom: 0.6rem;
+}
+
+.sj-site-modal[hidden] {
+    display: none !important;
+}
+
+.sj-confirm-message {
+    line-height: 1.45;
+    margin: 0;
 }
 
 .sj-site-modal {

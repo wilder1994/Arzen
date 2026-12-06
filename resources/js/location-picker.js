@@ -1,11 +1,11 @@
 ﻿import municipios from '../data/colombia_municipios.json';
-import { addressComponent, locationMarkerIcon, whenGoogleMapsReady } from './google-maps';
+import { addressComponent, hybridMapOptions, locationMarkerIcon, whenGoogleMapsReady } from './google-maps';
 
 const locale = document.documentElement.lang?.startsWith('en') ? 'en' : 'es';
 const t = {
     select: locale === 'en' ? 'Select' : 'Seleccione',
     searching: locale === 'en' ? 'Searching...' : 'Buscando...',
-    searchByName: locale === 'en' ? 'Search by city, municipality or department' : 'Buscar por ciudad, municipio o departamento',
+    searchByName: locale === 'en' ? 'Search an address, city or place' : 'Buscar dirección, ciudad o lugar',
     noResults: locale === 'en' ? 'No matches found.' : 'No se encontraron resultados.',
     incompleteAddress: locale === 'en'
         ? 'Address or municipality could not be completed. Adjust it manually if needed.'
@@ -251,26 +251,12 @@ const initMapPicker = () => {
         return;
     }
 
-    const searchWrapper = document.createElement('div');
-    searchWrapper.className = 'mt-2';
-    searchWrapper.innerHTML = `
-        <label for="location-map-search" class="mb-1 block text-sm font-medium text-gray-700">${t.searchByName}</label>
-        <div class="relative">
-            <input
-                id="location-map-search"
-                type="text"
-                class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                placeholder="${t.searchByName}"
-                autocomplete="off"
-                data-map-search-input
-            />
-            <div class="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-auto rounded-md border border-gray-200 bg-white shadow-lg hidden" data-map-search-results></div>
-        </div>
-    `;
-    mapElement.parentNode.insertBefore(searchWrapper, mapElement);
-
-    const searchInput = searchWrapper.querySelector('[data-map-search-input]');
-    const searchResults = searchWrapper.querySelector('[data-map-search-results]');
+    const searchShell = modal.querySelector('[data-map-search]');
+    const searchInput = modal.querySelector('[data-map-search-input]');
+    const searchResults = modal.querySelector('[data-map-search-results]');
+    if (!searchShell || !searchInput || !searchResults) {
+        return;
+    }
 
     let mapInstance = null;
     let marker = null;
@@ -455,6 +441,64 @@ const initMapPicker = () => {
         }
     };
 
+    const fillPlaceFields = (form, result, source = 'geocode') => {
+        if (!form || !result) {
+            return;
+        }
+        const pendingGeocode = geocodeDebounces.get(form);
+        if (pendingGeocode) {
+            clearTimeout(pendingGeocode);
+        }
+        geocodeToken += 1;
+        const { addressInput, neighborhoodInput, departmentSelect, municipalitySelect, coordsSourceInput } = resolveInputs(form);
+        const components = result.address_components || [];
+        const route = addressComponent(components, 'route');
+        const number = addressComponent(components, 'street_number');
+        const addressValue = [route, number].filter(Boolean).join(' ') || result.formatted_address || '';
+        const municipality = addressComponent(components, 'locality')
+            || addressComponent(components, 'administrative_area_level_2');
+        const neighborhood = addressComponent(components, 'neighborhood')
+            || addressComponent(components, 'sublocality_level_1')
+            || addressComponent(components, 'sublocality');
+        const department = addressComponent(components, 'administrative_area_level_1');
+        const normalizedDepartment = normalizeDepartmentName(department);
+        const normalizedMunicipality = normalizeMunicipalityName(municipality);
+
+        if (addressInput && addressValue) {
+            addressInput.value = addressValue;
+        }
+        if (neighborhoodInput && neighborhood) {
+            neighborhoodInput.value = neighborhood;
+        }
+        if (departmentSelect && normalizedDepartment) {
+            if (!selectByNormalizedMatch(departmentSelect, normalizedDepartment)) {
+                departmentSelect.appendChild(buildOption(normalizedDepartment, normalizedDepartment));
+                departmentSelect.value = normalizedDepartment;
+            }
+            populateMunicipalities(municipalitySelect, departmentSelect.value || normalizedDepartment, '');
+        }
+        if (municipalitySelect && normalizedMunicipality) {
+            if (!selectByNormalizedMatch(municipalitySelect, normalizedMunicipality)) {
+                municipalitySelect.appendChild(buildOption(normalizedMunicipality, normalizedMunicipality));
+                municipalitySelect.value = normalizedMunicipality;
+            }
+        }
+        const location = result.geometry?.location;
+        if (location) {
+            setCoordinates(form, location.lat(), location.lng(), source);
+        } else if (coordsSourceInput) {
+            coordsSourceInput.value = source;
+        }
+        syncLetterCity(form);
+        setNotice(form, '');
+
+        return {
+            addressValue,
+            normalizedDepartment,
+            normalizedMunicipality,
+        };
+    };
+
     const guessZoomLevel = (types) => {
         const list = types || [];
         if (list.includes('administrative_area_level_1')) {
@@ -468,19 +512,15 @@ const initMapPicker = () => {
 
     const buildResultRows = (items) => {
         if (!items.length) {
-            searchResults.innerHTML = `<div class="px-3 py-2 text-sm text-gray-500">${t.noResults}</div>`;
+            searchResults.innerHTML = `<div class="sj-map-search__empty">${t.noResults}</div>`;
             searchResults.classList.remove('hidden');
             return;
         }
 
         searchResults.innerHTML = items
             .map((item, index) => `
-                <button
-                    type="button"
-                    class="block w-full border-b border-gray-100 px-3 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 focus:bg-blue-50 focus:outline-none"
-                    data-map-result-index="${index}"
-                >
-                    <span class="block font-medium">${item.formatted_address || ''}</span>
+                <button type="button" class="sj-map-search__item" data-map-result-index="${index}">
+                    <span class="sj-map-search__title">${item.formatted_address || ''}</span>
                 </button>
             `)
             .join('');
@@ -494,6 +534,7 @@ const initMapPicker = () => {
                 if (!location) {
                     return;
                 }
+                fillPlaceFields(activeForm, item, 'map');
                 setSelectedLocation(location.lat(), location.lng(), guessZoomLevel(item.types));
                 searchInput.value = item.formatted_address || '';
                 hideSearchResults();
@@ -529,14 +570,7 @@ const initMapPicker = () => {
             return;
         }
         await ensureGeocoder();
-        mapInstance = new google.maps.Map(mapElement, {
-            center: { lat: 4.5709, lng: -74.2973 },
-            zoom: 6,
-            mapTypeId: 'hybrid',
-            mapTypeControl: true,
-            streetViewControl: false,
-            fullscreenControl: true,
-        });
+        mapInstance = new google.maps.Map(mapElement, hybridMapOptions({ lat: 4.5709, lng: -74.2973 }, 6));
         mapInstance.addListener('click', (event) => {
             setSelectedLocation(event.latLng.lat(), event.latLng.lng(), 14);
         });
@@ -661,6 +695,111 @@ const initMapPicker = () => {
         handleLocationFieldChange(event.target);
     });
 
+    const hideAddressSuggest = (form) => {
+        const box = form?.querySelector('[data-address-suggest]');
+        if (!box) {
+            return;
+        }
+        box.classList.add('hidden');
+        box.innerHTML = '';
+    };
+
+    const renderAddressSuggest = (form, items) => {
+        const box = form.querySelector('[data-address-suggest]');
+        if (!box) {
+            return;
+        }
+        if (!items.length) {
+            box.innerHTML = `<div class="sj-map-search__empty">${t.noResults}</div>`;
+            box.classList.remove('hidden');
+            return;
+        }
+
+        box.innerHTML = items
+            .map((item, index) => `
+                <button type="button" class="sj-map-search__item" data-address-result-index="${index}">
+                    <span class="sj-map-search__title">${item.formatted_address || ''}</span>
+                </button>
+            `)
+            .join('');
+        box.classList.remove('hidden');
+
+        Array.from(box.querySelectorAll('[data-address-result-index]')).forEach((button) => {
+            button.addEventListener('mousedown', (event) => {
+                event.preventDefault();
+            });
+            button.addEventListener('click', () => {
+                const index = Number.parseInt(button.dataset.addressResultIndex || '', 10);
+                const item = items[index];
+                if (!item) {
+                    return;
+                }
+                addressToken += 1;
+                fillPlaceFields(form, item, 'geocode');
+                hideAddressSuggest(form);
+            });
+        });
+    };
+
+    let addressDebounce = null;
+    let addressToken = 0;
+
+    document.addEventListener('input', (event) => {
+        const field = event.target;
+        if (!field?.matches?.('[data-address-input]')) {
+            return;
+        }
+        const form = field.closest('[data-location-form]');
+        if (!form) {
+            return;
+        }
+        const query = field.value.trim();
+        if (addressDebounce) {
+            clearTimeout(addressDebounce);
+        }
+        addressDebounce = setTimeout(() => {
+            if (query.length < 3) {
+                hideAddressSuggest(form);
+                return;
+            }
+            const token = ++addressToken;
+            geocodeAddress(`${query}, Colombia`)
+                .then((results) => {
+                    if (token !== addressToken) {
+                        return;
+                    }
+                    renderAddressSuggest(form, results.slice(0, 6));
+                })
+                .catch(() => {
+                    if (token !== addressToken) {
+                        return;
+                    }
+                    hideAddressSuggest(form);
+                });
+        }, 280);
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || !event.target?.matches?.('[data-address-input]')) {
+            return;
+        }
+        const first = event.target.closest('[data-location-form]')?.querySelector('[data-address-result-index="0"]');
+        if (!first) {
+            return;
+        }
+        event.preventDefault();
+        first.click();
+    });
+
+    document.addEventListener('click', (event) => {
+        document.querySelectorAll('[data-address-suggest]').forEach((box) => {
+            if (box.closest('.sj-location__address-search')?.contains(event.target)) {
+                return;
+            }
+            box.classList.add('hidden');
+        });
+    });
+
     closeButtons.forEach((button) => {
         button.addEventListener('click', (event) => {
             event.preventDefault();
@@ -675,7 +814,6 @@ const initMapPicker = () => {
                 return;
             }
 
-            const { addressInput, neighborhoodInput, departmentSelect, municipalitySelect, coordsSourceInput } = resolveInputs();
             const originalText = acceptButton.textContent;
             acceptButton.textContent = t.searching;
             acceptButton.disabled = true;
@@ -686,43 +824,7 @@ const initMapPicker = () => {
 
             try {
                 const result = await reverseGeocode(selectedLatLng.lat, selectedLatLng.lng);
-                const components = result.address_components || [];
-                const route = addressComponent(components, 'route');
-                const number = addressComponent(components, 'street_number');
-                const addressValue = [route, number].filter(Boolean).join(' ') || result.formatted_address || '';
-                const municipality = addressComponent(components, 'locality')
-                    || addressComponent(components, 'administrative_area_level_2');
-                const neighborhood = addressComponent(components, 'neighborhood')
-                    || addressComponent(components, 'sublocality_level_1')
-                    || addressComponent(components, 'sublocality');
-                const department = addressComponent(components, 'administrative_area_level_1');
-                const normalizedDepartment = normalizeDepartmentName(department);
-                const normalizedMunicipality = normalizeMunicipalityName(municipality);
-
-                if (addressInput && addressValue) {
-                    addressInput.value = addressValue;
-                }
-                if (neighborhoodInput && neighborhood) {
-                    neighborhoodInput.value = neighborhood;
-                }
-                if (departmentSelect && normalizedDepartment) {
-                    if (!selectByNormalizedMatch(departmentSelect, normalizedDepartment)) {
-                        departmentSelect.appendChild(buildOption(normalizedDepartment, normalizedDepartment));
-                        departmentSelect.value = normalizedDepartment;
-                    }
-                    populateMunicipalities(municipalitySelect, departmentSelect.value || normalizedDepartment, '');
-                }
-                if (municipalitySelect && normalizedMunicipality) {
-                    if (!selectByNormalizedMatch(municipalitySelect, normalizedMunicipality)) {
-                        municipalitySelect.appendChild(buildOption(normalizedMunicipality, normalizedMunicipality));
-                        municipalitySelect.value = normalizedMunicipality;
-                    }
-                }
-                if (coordsSourceInput) {
-                    coordsSourceInput.value = 'map';
-                }
-                syncLetterCity(activeForm);
-                setNotice(activeForm, '');
+                const { addressValue, normalizedDepartment, normalizedMunicipality } = fillPlaceFields(activeForm, result, 'map') || {};
 
                 if (!addressValue || !normalizedDepartment || !normalizedMunicipality) {
                     if (errorMessage) {
@@ -749,7 +851,7 @@ const initMapPicker = () => {
             closeModal();
             return;
         }
-        if (!searchWrapper.contains(event.target)) {
+        if (!searchShell.contains(event.target)) {
             hideSearchResults();
         }
     });

@@ -45,8 +45,11 @@ class RevalidationDocumentBuilder
 
     private ?array $letterhead = null;
 
-    public function __construct(private readonly CompanyLetterheadService $letterheadService)
-    {
+    public function __construct(
+        private readonly CompanyLetterheadService $letterheadService,
+        private readonly LetterheadDocumentApplier $letterheadApplier,
+        private readonly LetterheadHtmlRenderer $letterheadHtml,
+    ) {
     }
 
     public function buildForWeapon(Weapon $weapon, string $outputPath): void
@@ -84,6 +87,7 @@ class RevalidationDocumentBuilder
         $this->addPermitSection($phpWord, $weapons);
 
         IOFactory::createWriter($phpWord, 'Word2007')->save($outputPath);
+        $this->applyDocumentLetterhead($outputPath);
     }
 
     public function buildPreviewData(iterable $weapons, ?CarbonInterface $generatedAt = null): array
@@ -96,10 +100,7 @@ class RevalidationDocumentBuilder
         }
 
         return [
-            'branding' => [
-                'header' => $this->pathToDataUri($this->letterhead()['header']),
-                'footer' => $this->pathToDataUri($this->letterhead()['footer']),
-            ],
+            'branding' => $this->previewBranding(),
             'date_line' => $this->coverDateLine($generatedAt),
             'recipient_lines' => $this->coverRecipientLines(),
             'reference' => $this->coverReference($weapons),
@@ -368,6 +369,24 @@ class RevalidationDocumentBuilder
     /**
      * @return array{header: ?string, footer: ?string}
      */
+    /**
+     * @return array{header: string, footer: string}
+     */
+    private function previewBranding(): array
+    {
+        $markup = $this->letterheadHtml->render($this->letterheadDocumentPath());
+        if ($markup['header'] !== '' || $markup['footer'] !== '') {
+            return $markup;
+        }
+
+        $images = $this->letterhead();
+
+        return [
+            'header' => $images['header'] ? '<img src="'.e((string) $this->pathToDataUri($images['header'])).'" alt="" style="max-width:100%;height:auto;">' : '',
+            'footer' => $images['footer'] ? '<img src="'.e((string) $this->pathToDataUri($images['footer'])).'" alt="" style="max-width:100%;height:auto;">' : '',
+        ];
+    }
+
     private function letterhead(): array
     {
         return $this->letterhead ??= $this->letterheadService->imagesFor($this->company());
@@ -413,8 +432,33 @@ class RevalidationDocumentBuilder
         ];
     }
 
+    private function applyDocumentLetterhead(string $outputPath): void
+    {
+        $path = $this->letterheadDocumentPath();
+        if ($path === null || ! $this->letterheadApplier->canApply($path)) {
+            return;
+        }
+
+        $this->letterheadApplier->apply($outputPath, $path);
+    }
+
+    private function letterheadDocumentPath(): ?string
+    {
+        $file = $this->company()->letterheadFile;
+        if (! $file || ! Storage::disk($file->disk)->exists($file->path)) {
+            return null;
+        }
+
+        return Storage::disk($file->disk)->path($file->path);
+    }
+
     private function applyBranding($section): void
     {
+        $letterheadPath = $this->letterheadDocumentPath();
+        if ($this->letterheadApplier->canApply($letterheadPath)) {
+            return;
+        }
+
         $headerImage = $this->letterhead()['header'];
         $footerImage = $this->letterhead()['footer'];
 

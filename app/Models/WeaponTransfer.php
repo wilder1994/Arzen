@@ -28,11 +28,15 @@ class WeaponTransfer extends Model
         'note',
         'ammo_count',
         'provider_count',
+        'provider_origin_post_id',
+        'for_maintenance',
+        'destination_post_id',
     ];
 
     protected $casts = [
         'requested_at' => 'datetime',
         'answered_at' => 'datetime',
+        'for_maintenance' => 'boolean',
     ];
 
     public function weapon()
@@ -68,6 +72,26 @@ class WeaponTransfer extends Model
     public function fromClient()
     {
         return $this->belongsTo(Client::class, 'from_client_id');
+    }
+
+    public function ammunitions()
+    {
+        return $this->hasMany(WeaponTransferAmmunition::class);
+    }
+
+    public function providerOriginPost()
+    {
+        return $this->belongsTo(Post::class, 'provider_origin_post_id');
+    }
+
+    public function destinationPost()
+    {
+        return $this->belongsTo(Post::class, 'destination_post_id');
+    }
+
+    public function isForMaintenance(): bool
+    {
+        return (bool) $this->for_maintenance;
     }
 }
 

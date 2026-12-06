@@ -141,6 +141,11 @@ class Weapon extends Model
         return $this->hasMany(WeaponAmmunitionLine::class);
     }
 
+    public function providerLines()
+    {
+        return $this->hasMany(WeaponProviderLine::class);
+    }
+
     public function workerAssignments()
     {
         return $this->hasMany(WeaponWorkerAssignment::class);
@@ -216,6 +221,16 @@ class Weapon extends Model
             return null;
         }
         $pending->loadMissing(['requestedBy', 'toUser']);
+        if ($pending->isForMaintenance()) {
+            if ($user !== null && $user->isAdmin()) {
+                return __('Esta arma tiene una solicitud para mantenimiento pendiente. Enviada por :from; debe aceptarla :to.', [
+                    'from' => $pending->requestedBy?->name ?? __('—'),
+                    'to' => $pending->toUser?->name ?? __('—'),
+                ]);
+            }
+
+            return __('Esta arma tiene una solicitud para mantenimiento pendiente de aceptación. No puede modificar su destino ni sus asignaciones hasta que se resuelva.');
+        }
         if ($user !== null && $user->isAdmin()) {
             return __('Esta arma está en transferencia pendiente. Enviada por :from; debe aceptarla :to.', [
                 'from' => $pending->requestedBy?->name ?? __('—'),
@@ -224,6 +239,25 @@ class Weapon extends Model
         }
 
         return __('Esta arma tiene una transferencia pendiente de aceptación. No puede modificar su destino ni sus asignaciones hasta que se resuelva.');
+    }
+
+    public function isForMaintenance(): bool
+    {
+        return (bool) $this->activePostAssignment?->for_maintenance;
+    }
+
+    public function forMaintenanceBlockMessage(): ?string
+    {
+        if (! $this->isForMaintenance()) {
+            return null;
+        }
+
+        return __('El arma está para mantenimiento y no se puede reasignar.');
+    }
+
+    public function isEnMantenimiento(): bool
+    {
+        return $this->activeCustodyRole() === PostCustodyRole::ARMERO;
     }
 
     public function permitFile()

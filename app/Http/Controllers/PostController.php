@@ -14,6 +14,7 @@ use App\Models\Weapon;
 use App\Models\WeaponPostAssignment;
 use App\Models\Worker;
 use App\Models\WorkerHistory;
+use App\Services\ArmerilloArchiveGuard;
 use App\Support\Installations\InstallationAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +22,9 @@ use Illuminate\Validation\Rule;
 
 class PostController extends Controller
 {
-    public function __construct()
-    {
+    public function __construct(
+        private readonly ArmerilloArchiveGuard $armerilloArchiveGuard,
+    ) {
         $this->middleware(function ($request, $next) {
             $user = $request->user();
             $action = $request->route()?->getActionMethod();
@@ -291,6 +293,29 @@ class PostController extends Controller
     {
         $this->authorize('delete', $post);
 
+        $inventory = $this->armerilloArchiveGuard->inventory($post, $request->user());
+        if ($inventory['has_material']) {
+            $data = $request->validate([
+                'destination_post_id' => ['required', 'integer', 'exists:posts,id'],
+                'return' => ['nullable', 'string', 'max:40'],
+            ]);
+
+            try {
+                $destination = Post::query()->findOrFail((int) $data['destination_post_id']);
+                $this->armerilloArchiveGuard->relocate($post, $destination, $request->user());
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $target = $request->input('return') === 'installation' && $post->installation_id
+                    ? route('installations.edit', $post->installation_id).'#armerillo-'.$post->id
+                    : route('posts.index');
+
+                return redirect()
+                    ->to($target)
+                    ->withErrors($exception->errors())
+                    ->with('armerillo_archive_alarm', $inventory)
+                    ->withInput();
+            }
+        }
+
         $before = $post->only(['client_id', 'name']);
 
         $weaponIdsAffected = [];
@@ -365,17 +390,21 @@ class PostController extends Controller
             'body' => __('Registro: puesto archivado. Las personas y las armas quedaron sin puesto.'),
         ]);
 
-        $this->noteInstallationMovement($request, $post, __('Puesto archivado: :name. Las personas y las armas quedaron sin puesto.', [
-            'name' => $post->name,
-        ]));
+        $archiveNote = $inventory['has_material']
+            ? __('Armerillo archivado: :name. El material se reubicó antes del archivo.', ['name' => $post->name])
+            : __('Puesto archivado: :name. Las personas y las armas quedaron sin puesto.', ['name' => $post->name]);
+
+        $this->noteInstallationMovement($request, $post, $archiveNote);
 
         $target = $request->input('return') === 'installation' && $post->installation_id
-            ? route('installations.edit', $post->installation_id).'#puesto-'.$post->id
+            ? route('installations.edit', $post->installation_id).($post->custody_role === \App\Support\PostCustodyRole::ARMERILLO ? '#armerillo-'.$post->id : '#puesto-'.$post->id)
             : route('posts.index', ['archive' => 'archived']);
 
         return redirect()
             ->to($target)
-            ->with('status', __('Puesto archivado. Las personas y las armas quedaron sin puesto.'));
+            ->with('status', $inventory['has_material']
+                ? __('Armerillo archivado. El material quedó en el armerillo de destino.')
+                : __('Puesto archivado. Las personas y las armas quedaron sin puesto.'));
     }
 
     public function restore(Request $request, Post $post)

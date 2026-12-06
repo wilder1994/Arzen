@@ -124,6 +124,11 @@ class InstallationController extends Controller
     public function edit(Installation $installation): View
     {
         $this->authorize('update', $installation->client);
+        $installation->loadMissing('client');
+
+        if ($installation->client?->is_own_company) {
+            app(\App\Services\OwnCompanyClientService::class)->ensureCentralArmerillo($installation->client);
+        }
 
         $installation->load([
             'client',
@@ -138,13 +143,24 @@ class InstallationController extends Controller
                 ]),
                 'ammunitionStocks.brand:id,name',
                 'ammunitionStocks.caliber:id,name',
+                'providerStocks.brand:id,name',
                 'ammunitionMovements' => fn ($movements) => $movements->latest('id')->limit(30)->with(['brand:id,name', 'caliber:id,name', 'user:id,name']),
             ]),
         ]);
 
+        $archiveGuard = app(\App\Services\ArmerilloArchiveGuard::class);
+        $armerilloArchiveInventories = [];
+        $actor = request()->user();
+        foreach ($installation->posts as $boardPost) {
+            if ($boardPost->custody_role === \App\Support\PostCustodyRole::ARMERILLO && ! $boardPost->isArchived()) {
+                $armerilloArchiveInventories[$boardPost->id] = $archiveGuard->inventory($boardPost, $actor);
+            }
+        }
+
         return view('installations.show', [
             'client' => $installation->client,
             'installation' => $installation,
+            'armerilloArchiveInventories' => $armerilloArchiveInventories,
             'histories' => AuditLog::query()
                 ->with('user:id,name')
                 ->where('auditable_type', Installation::class)

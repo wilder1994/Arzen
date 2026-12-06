@@ -31,9 +31,11 @@ trait ResolvesCatalogName
     public static function catalogKey(string $value): string
     {
         $value = mb_strtolower(trim($value));
-
-        return strtr($value, [
+        $value = strtr($value, [
             'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
         ]);
+
+        // "9 MM" y "9MM" deben coincidir al asignar munición.
+        return preg_replace('/[\s\-_.]+/u', '', $value) ?? '';
     }
 }

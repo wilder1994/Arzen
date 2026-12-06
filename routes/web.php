@@ -115,8 +115,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/installations/{installation}', [InstallationController::class, 'update'])->name('installations.update');
         Route::post('/installations/{installation}/puestos', [InstallationController::class, 'storePost'])->name('installations.posts.store');
         Route::post('/installations/{installation}/armerillos', [InstallationController::class, 'storeArmerillo'])->name('installations.armerillos.store');
-        Route::post('/installations/{installation}/armerillos/{post}/municion', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'store'])->name('installations.armerillos.ammunition.store');
-        Route::post('/installations/{installation}/armerillos/{post}/municion/{stock}/baja', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'writeOff'])->name('installations.armerillos.ammunition.writeoff');
         Route::patch('/installations/{installation}/puestos/{post}', [InstallationController::class, 'renamePost'])->name('installations.posts.update');
         Route::get('/installations/{installation}/trabajadores', [InstallationController::class, 'searchWorkers'])->name('installations.workers.search');
         Route::post('/installations/{installation}/puestos/{post}/trabajadores', [InstallationController::class, 'assignWorker'])->name('installations.posts.workers.store');
@@ -247,6 +245,11 @@ Route::middleware('auth')->group(function () {
         ->name('weapons.custody.armero');
     Route::get('/armerillos/buscar', [WeaponCustodyController::class, 'searchArmerillos'])->name('armerillos.search');
     Route::get('/armerillos/{post}/municion', [WeaponCustodyController::class, 'ammunition'])->name('armerillos.ammunition');
+    Route::get('/armerillos/{post}/proveedores', [WeaponCustodyController::class, 'providers'])->name('armerillos.providers');
+    Route::post('/installations/{installation}/armerillos/{post}/municion', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'store'])->name('installations.armerillos.ammunition.store');
+    Route::post('/installations/{installation}/armerillos/{post}/municion/{stock}/baja', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'writeOff'])->name('installations.armerillos.ammunition.writeoff');
+    Route::post('/installations/{installation}/armerillos/{post}/proveedores', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'storeProviders'])->name('installations.armerillos.providers.store');
+    Route::post('/installations/{installation}/armerillos/{post}/proveedores/baja', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'writeOffProviders'])->name('installations.armerillos.providers.writeoff');
     Route::patch('/weapons/{weapon}/imprints', [WeaponController::class, 'toggleImprint'])
         ->name('weapons.imprints.toggle');
     });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Post;
 use App\Models\Supplier;
 use App\Models\Weapon;
+use App\Services\OwnCompanyClientService;
 use App\Support\PostCustodyRole;
 use App\Services\WeaponCustodyService;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ class WeaponCustodyController extends Controller
 {
     public function __construct(
         private readonly WeaponCustodyService $custody,
+        private readonly OwnCompanyClientService $ownCompany,
     ) {}
 
     public function moveToArmerillo(Request $request, Weapon $weapon)
@@ -41,19 +43,28 @@ class WeaponCustodyController extends Controller
         $this->authorize('manageCustody', $weapon);
 
         $data = $request->validate([
-            'post_id' => ['required', 'integer', 'exists:posts,id'],
+            'post_id' => ['nullable', 'integer', 'exists:posts,id'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $post = isset($data['post_id']) ? $this->armerillo((int) $data['post_id']) : null;
+
         try {
-            $this->custody->moveToParaMantenimiento($weapon, $request->user(), $this->armerillo($data['post_id']), $data['reason'] ?? null);
+            $pending = $this->custody->moveToParaMantenimiento(
+                $weapon,
+                $request->user(),
+                $post,
+                $data['reason'] ?? null,
+            );
         } catch (RuntimeException $exception) {
             return back()->withErrors(['custody' => $exception->getMessage()]);
         }
 
         return redirect()
             ->route('weapons.show', $weapon)
-            ->with('status', __('Arma marcada en el armerillo para mantenimiento.'));
+            ->with('status', $pending
+                ? __('Solicitud para mantenimiento enviada. Queda pendiente de aceptación en Mi empresa.')
+                : __('Arma marcada en el armerillo para mantenimiento.'));
     }
 
     public function moveToArmero(Request $request, Weapon $weapon)
@@ -85,11 +96,9 @@ class WeaponCustodyController extends Controller
     {
         $term = trim((string) $request->query('q', ''));
         $user = $request->user();
+        $central = $this->ownCompany->ensureCentralArmerillo();
 
-        $posts = Post::query()
-            ->active()
-            ->where('custody_role', PostCustodyRole::ARMERILLO)
-            ->when(! $user->isAdmin(), fn ($query) => $query->whereIn('client_id', $user->clients()->pluck('clients.id')))
+        $posts = $this->custody->visibleArmerillosQuery($user)
             ->when($term !== '', function ($query) use ($term) {
                 $query->where(function ($inner) use ($term) {
                     $inner->where('name', 'like', '%'.$term.'%')
@@ -106,6 +115,7 @@ class WeaponCustodyController extends Controller
                 'name' => $post->name,
                 'installation' => $post->installation?->name,
                 'client' => $post->client?->name,
+                'is_central' => $central !== null && (int) $post->id === (int) $central->id,
             ]);
 
         return response()->json($posts);
@@ -113,9 +123,7 @@ class WeaponCustodyController extends Controller
 
     public function ammunition(Request $request, Post $post)
     {
-        abort_unless($post->custody_role === PostCustodyRole::ARMERILLO && $post->archived_at === null, 404);
-        $user = $request->user();
-        abort_unless($user->isAdmin() || $user->clients()->whereKey($post->client_id)->exists(), 403);
+        $this->assertVisibleArmerillo($request, $post);
 
         $rows = $post->ammunitionStocks()
             ->with(['brand:id,name', 'caliber:id,name'])
@@ -130,6 +138,33 @@ class WeaponCustodyController extends Controller
             ]);
 
         return response()->json($rows);
+    }
+
+    public function providers(Request $request, Post $post)
+    {
+        $this->assertVisibleArmerillo($request, $post);
+
+        $rows = $post->providerStocks()
+            ->where('quantity', '>', 0)
+            ->with('brand:id,name')
+            ->orderBy('weapon_type')
+            ->orderBy('brand_id')
+            ->get()
+            ->map(fn ($stock) => [
+                'id' => $stock->id,
+                'brand' => $stock->brand?->name,
+                'weapon_type' => $stock->weapon_type,
+                'quantity' => (int) $stock->quantity,
+            ]);
+
+        return response()->json($rows);
+    }
+
+    private function assertVisibleArmerillo(Request $request, Post $post): void
+    {
+        abort_unless($post->custody_role === PostCustodyRole::ARMERILLO && $post->archived_at === null, 404);
+        $user = $request->user();
+        abort_unless($this->custody->isArmerilloVisibleTo($user, $post), 403);
     }
 
     private function armerillo(int $postId): Post

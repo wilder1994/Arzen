@@ -47,6 +47,15 @@
         .alerts-toolbar__preview.is-ready:hover { background: linear-gradient(180deg, #1393c6 0%, #085a93 100%); color: #ffffff; transform: translateY(-1px); }
         .alerts-toolbar__preview:disabled { cursor: not-allowed; color: #b6c1d1; background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); opacity: 1; }
         .alerts-toolbar__preview:disabled img { opacity: .4; transform: scale(1.35); }
+        .alerts-preview-modal[hidden] { display: none !important; }
+        .alerts-preview-modal { position: fixed; inset: 0; z-index: 4000; display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
+        .alerts-preview-modal__backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.55); border: 0; }
+        .alerts-preview-modal__panel { position: relative; display: flex; flex-direction: column; width: min(980px, 100%); height: min(92vh, 1100px); background: #fff; border-radius: 0.9rem; overflow: hidden; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28); }
+        .alerts-preview-modal__bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid #e2e8f0; }
+        .alerts-preview-modal__title { margin: 0; font-size: 0.95rem; font-weight: 700; color: #0f172a; }
+        .alerts-preview-modal__close { border: 0; background: transparent; color: #334155; font-weight: 600; cursor: pointer; }
+        .alerts-preview-modal__frame { flex: 1 1 auto; width: 100%; border: 0; background: #f8fafc; }
+        .alerts-preview-modal__status { margin: 0; padding: 2rem 1.5rem; color: #475569; text-align: center; }
         .alerts-toolbar__bottom-group { width: min(100%, 43rem); }
         .alerts-toolbar__search { flex: 1 1 31rem; min-width: 0; }
         .alerts-toolbar__search input { width: 100%; height: var(--sj-ui-control-height); padding: 0 0.9rem; border: 1px solid #cbd5e1; border-radius: 0.55rem; font-size: var(--sj-fs-lg); color: #374151; }
@@ -178,10 +187,7 @@
                             @endif
                             <button
                                 id="alerts-preview-button"
-                                type="submit"
-                                form="alerts-download-form"
-                                formaction="{{ route('alerts.documents.preview') }}"
-                                formtarget="_blank"
+                                type="button"
                                 class="alerts-toolbar__preview"
                                 @disabled(!$previewAvailable)
                                 title="{{ $previewAvailable ? __('alerts.view_relation') : __('alerts.pdf_preview_unavailable') }}"
@@ -460,11 +466,24 @@
         </div>
     </div>
 
+    <div id="alerts-preview-modal" class="alerts-preview-modal" hidden>
+        <button type="button" class="alerts-preview-modal__backdrop" data-preview-close aria-label="{{ __('Cerrar') }}"></button>
+        <div class="alerts-preview-modal__panel" role="dialog" aria-modal="true" aria-labelledby="alerts-preview-title">
+            <div class="alerts-preview-modal__bar">
+                <h2 id="alerts-preview-title" class="alerts-preview-modal__title">{{ __('alerts.view_relation') }}</h2>
+                <button type="button" class="alerts-preview-modal__close" data-preview-close>{{ __('Cerrar') }}</button>
+            </div>
+            <p id="alerts-preview-status" class="alerts-preview-modal__status" hidden></p>
+            <iframe id="alerts-preview-frame" class="alerts-preview-modal__frame" title="{{ __('alerts.view_relation') }}" hidden></iframe>
+        </div>
+    </div>
+
     <script type="application/json" id="alerts-page-config">
         {!! json_encode([
             'monthShortNames' => $alertMonthShortNames,
             'selectedMonths' => $selectedMonths,
             'previewAvailable' => $previewAvailable,
+            'previewUrl' => route('alerts.documents.preview'),
             'locale' => str_replace('_', '-', app()->getLocale()),
             'labels' => [
                 'selectMonths' => __('alerts.select_months'),

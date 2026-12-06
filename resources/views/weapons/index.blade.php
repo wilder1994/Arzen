@@ -1117,18 +1117,32 @@
             }
         };
 
+        const weaponShowUrl = (row) => {
+            const showUrl = new URL(row.dataset.showUrl, window.location.origin);
+            showUrl.searchParams.set('return', window.location.pathname + window.location.search);
+            return showUrl.toString();
+        };
+
         const setSelectedRow = (row) => {
             clearSelectedRow();
             if (!row) return;
             selectedWeaponId = row.dataset.weaponId;
             row.classList.add('is-selected');
-            viewAction.href = row.dataset.showUrl;
+            viewAction.href = weaponShowUrl(row);
             setDisabledState(viewAction, false);
             if (editAction) {
                 editAction.href = row.dataset.editUrl;
                 setDisabledState(editAction, row.dataset.canEdit !== '1');
             }
         };
+
+        viewAction.addEventListener('click', () => {
+            const row = tbody.querySelector('.weapon-row.is-selected');
+            if (!row?.dataset.showUrl) {
+                return;
+            }
+            viewAction.href = weaponShowUrl(row);
+        });
 
         const syncExportCheckboxes = () => {
             tbody.querySelectorAll('.weapon-export-checkbox').forEach((checkbox) => {

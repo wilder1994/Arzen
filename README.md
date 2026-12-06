@@ -30,8 +30,8 @@ Sistema web para **gestión de armamento**, **dotación (chalecos)**, **asignaci
 - ✅ **Formatos** (`/formatos`): descargas (revista mensual, armas, clientes, trabajadores y chalecos). **Cargas masivas** solo sube. La plantilla de clientes no trae accesos ni supervisión; el tipo de estructura es opcional y, si el nombre no existe, se crea. Pestaña **Formatos** en **Plataforma**.
 - ✅ **Mi empresa**: datos legales, **ubicación con mapa** (sede principal), ciudad para la carta, logo, membrete en Word y prefijo de códigos internos. La propia empresa existe también como **cliente** (`clients.is_own_company`, `OwnCompanyClientService`) con instalaciones, puestos, armerillo y trabajadores. Ver **§14.1**.
 - ✅ **Estructura operativa**: **Cliente → Instalación → Puesto**. En **Clientes**, la columna **Instalaciones** dice **1 misma ubicación** si solo existe la sede principal, o **N instalaciones** si hay más. El puesto se crea en la ficha de la instalación. Archivar un puesto suelta personas y armas de ese puesto y deja la tarjeta visible. Archivar un cliente no lo borra: la fila queda en el listado. La empresa propia y la instalación principal no se archivan.
-- ✅ **Ajustes**: Usuarios, Cargos, Tipos de vinculación, Tipos de contrato, Tipos de estructura, Marcas, Calibres y Tipos de novedad. Marcas y calibres tienen dos tarjetas (**Armas** y **Munición**) que abren la lista en un modal. Ver «Matriz de permisos por módulo».
-- ✅ **Proveedores** (`/proveedores`, Plataforma): alta, edición, archivo y eliminación solo si no tiene movimientos. Tipo armero u otro, datos de contacto, mapa y responsables. El historial registra lo enviado y lo recibido.
+- ✅ **Ajustes**: Usuarios, Cargos, Tipos de vinculación, Tipos de contrato, Tipos de estructura, Marcas, Calibres y Tipos de novedad. Las **marcas** del catálogo sirven para armas y para proveedores de caja; los **calibres**, para armas y munición. Ver «Matriz de permisos por módulo».
+- ✅ **Proveedores** (`/proveedores`, Plataforma): alta, edición, archivo y eliminación solo si no tiene movimientos. Tipo armero u otro, datos de contacto, mapa y responsables. El historial registra lo enviado y lo recibido. Independiente: el **stock de proveedores** del armerillo (marca + tipo de arma) vive en la caja y se audita en el historial de la instalación.
 - ✅ **Compatibilidad con Zentra**: el Excel de clientes y el de empleados que exporta Zentra se suben en Cargas masivas sin modificarlos.
 - ✅ **Ayuda en pantalla**: ícono «?» en el header de cada vista renovada (panel lateral con el manual de la vista) e íconos (i) en los campos.
 - ✅ **Shell de navegación**: sidebar con **Armamento**, **Dotación**, **Plataforma** y **Mi empresa**; pestañas del módulo activo en la barra superior; el sidebar se oculta con el botón lateral (`localStorage`). **Mapa** vive en Armamento. **Cargas masivas** abre `/subir-armas` (ADMIN) o `/subir-chalecos` (quien solo importa chalecos). Árbol filtrado por rol en `App\Support\Navigation\ModuleNavBuilder`.
@@ -686,8 +686,8 @@ Textos: `resources/lang/es/weapons.php` (notas de cierre automático de novedade
 
 | Acción | Ruta | Efecto |
 |--------|------|--------|
-| Enviar a mi armerillo | `POST weapons/{weapon}/custody/armerillo` | Exige `post_id` de un armerillo existente. Cierra la asignación interna, devuelve la munición del arma a esa caja y deja el arma operativa. Cierra novedades legadas abiertas. **Estado**: *Armerillo*. |
-| Para mantenimiento | `POST weapons/{weapon}/custody/para-mantenimiento` | El mismo armerillo, con `for_maintenance = true`. Fuera de operación. |
+| Enviar a mi armerillo | `POST weapons/{weapon}/custody/armerillo` | Exige `post_id` de un armerillo existente. Cierra la asignación interna, devuelve munición y proveedores tipados a esa caja y deja el arma operativa. Cierra novedades legadas abiertas. **Estado**: *Armerillo*. |
+| Para mantenimiento | `POST weapons/{weapon}/custody/para-mantenimiento` | El mismo armerillo, con `for_maintenance = true`. Fuera de operación. Los proveedores tipados del arma pasan a la caja destino. |
 | Enviar a armero | `POST weapons/{weapon}/custody/armero` | Exige `supplier_id` y `description`. Usa un puesto oculto del proveedor para el cliente del arma. La munición sigue en el arma. |
 
 **Reglas técnicas**
@@ -738,7 +738,7 @@ Estados:
 Flujo:
 
 - Solicitud masiva (`bulkStore`) de una o varias armas.
-- Al solicitar (opcional por lote): **munición** y/o **proveedores** con cantidad; si no se marcan los interruptores, el envío es solo el arma. Los valores quedan en `weapon_transfers.ammo_count` / `provider_count` y, al **aceptar**, se aplican a la asignación interna nueva (puesto y/o trabajador) si existe.
+- Al solicitar (opcional por lote): **munición** (líneas reservadas en `weapon_transfer_ammunitions`) y/o **proveedores** de caja o del arma; si no se marcan los interruptores, el envío es solo el arma. Los totales quedan en `weapon_transfers.ammo_count` / `provider_count`. Al **aceptar** en un armerillo, el stock entra a esa caja; si el destino no es armerillo, la munición/proveedores tipados del arma viajan con la asignación.
 - Al solicitar: **no** se retira el destino operativo ni la asignación interna; el arma **sigue asignada** al responsable y cliente actuales hasta que el destinatario **acepte** (o se cancele la transferencia).
 - Mientras exista una transferencia **pendiente** para un arma, no se puede cambiar su destino operativo, ni su asignación interna, ni iniciar otra transferencia; el administrador ve en el mensaje **quién envió** y **quién debe aceptar**.
 - **Listado e inventario** (`weapons.index`, exportaciones): la columna **Cliente** y el **Responsable** usan la asignación activa si existe; si no (p. ej. datos previos a no retirar al solicitar), se muestran **`from_client_id` / `from_user_id`** de la transferencia **pendiente** para no dejar el arma como “Sin destino” en pantalla.
@@ -1039,15 +1039,17 @@ El campo usa una cuenta `users.account_kind = field`. El staff solo revisa.
 
 ### 5.14.1 Armerillo en la instalación
 
-En la ficha de la sede, **Agregar armerillo** crea un puesto `custody_role = armerillo` de esa instalación. Se dibuja como caja fuerte: la puerta abre con la chapa o la manija y los compartimentos son listas para asignar, para mantenimiento y munición. **Editar** y **Archivar** quedan a la derecha. No cuenta como puesto de campo.
+En la ficha de la sede, **Agregar armerillo** crea un puesto `custody_role = armerillo` de esa instalación. Se dibuja como caja fuerte: la puerta abre con la chapa o la manija y los compartimentos son listas para asignar, para mantenimiento, munición y proveedores. **Editar** y **Archivar** quedan a la derecha. No cuenta como puesto de campo. Al archivar con material, se reubica a otro armerillo visible según el rol (`ArmerilloArchiveGuard`).
 
-La munición es inventario de la caja (`ammunition_stocks`: marca, calibre, lote opcional y cantidad). **Crear** y **Dar de baja** escriben `ammunition_movements` y el historial de la instalación. Al asignar un arma, el modal descuenta líneas (`weapon_ammunition_lines`) y la cantidad no puede superar la disponible ni usar otro calibre. Al enviar el arma a un armerillo, esas líneas vuelven al stock de esa caja. El número suelto antiguo `ammo_count` no se convierte. **Cnt. proveedor** (`provider_count`) sigue siendo la cantidad de proveedores del arma.
+**Munición** (`ammunition_stocks`: marca, calibre, lote opcional y cantidad). **Crear** y **Dar de baja** escriben `ammunition_movements` y el historial de la instalación (`InstallationAudit` / `installation_post_movement`: «Entró/Salió munición en …»). Al asignar un arma, el modal descuenta líneas (`weapon_ammunition_lines`); el calibre debe coincidir (espacios normalizados, p. ej. `9 MM` ≡ `9MM`). Al enviar el arma a un armerillo, esas líneas vuelven al stock de esa caja.
 
-Marcas y calibres tienen `kind` `weapon` o `ammunition`. En Ajustes, cada pestaña muestra dos tarjetas y la lista se abre en un modal. `ResolvesCatalogName` resuelve por defecto el catálogo de armas.
+**Proveedores de caja** (`provider_stocks`: marca + tipo de arma + cantidad; servicio `ProviderStockService`). **Crear** y **Dar de baja** en el armerillo, la asignación interna (`weapon_provider_lines`), las transferencias entre cajas y los movimientos al reubicar/aceptar escriben el mismo historial de la instalación («Entró/Salió proveedores en …»). El conteo en la asignación (`provider_count`) refleja la suma tipada activa.
 
-**Proveedores** vive en Plataforma (`SupplierController`). Solo el tipo armero, y solo si está asignado al responsable del arma, sale en **Enviar a armero**. La descripción es obligatoria. El historial (`supplier_movements`) guarda arma, munición y `provider_count`. Eliminar está bloqueado si ya hay movimientos o armas asignadas.
+Las marcas del catálogo se usan para armas y para proveedores de caja; los calibres, para armas y munición. `ResolvesCatalogName` normaliza nombres al resolver.
 
-Migración: `2026_11_07_090000_ammunition_stock_and_suppliers.php`. Tests: `tests/Feature/AmmunitionAndSupplierTest.php` y `tests/Feature/WeaponCustodyTest.php`.
+**Proveedores (módulo Plataforma)** (`SupplierController`): armeros y otros. Solo el tipo armero asignado al responsable sale en **Enviar a armero**. La descripción es obligatoria. El historial (`supplier_movements`) es del taller/proveedor, distinto del stock tipado del armerillo. Eliminar está bloqueado si ya hay movimientos o armas asignadas.
+
+Migraciones: `2026_11_07_090000_ammunition_stock_and_suppliers.php`, `2026_12_06_*` (transfer ammunition, provider stocks, for_maintenance). Tests: `AmmunitionAndSupplierTest`, `SharedCatalogAndProviderStockTest`, `WeaponTransferAmmunitionTest`, `WeaponMaintenanceCustodyTest`, `ArmerilloArchiveAndCentralTest`, `WeaponCustodyTest`.
 
 ### 5.15 Dashboard operativo
 

@@ -22,9 +22,24 @@ export function whenGoogleMapsReady() {
 
 export function locationMarkerIcon() {
     return {
-        url: '/images/map/Icono_Ubicacion.png',
-        scaledSize: new google.maps.Size(36, 52),
-        anchor: new google.maps.Point(18, 52),
+        url: '/images/map/arzen-pin.png',
+        scaledSize: new google.maps.Size(44, 63),
+        anchor: new google.maps.Point(22, 63),
+    };
+}
+
+export function hybridMapOptions(center, zoom) {
+    return {
+        center,
+        zoom,
+        mapTypeId: 'hybrid',
+        gestureHandling: 'greedy',
+        mapTypeControl: true,
+        mapTypeControlOptions: { position: google.maps.ControlPosition.RIGHT_BOTTOM },
+        streetViewControl: false,
+        fullscreenControl: true,
+        fullscreenControlOptions: { position: google.maps.ControlPosition.RIGHT_TOP },
+        zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_CENTER },
     };
 }
 

@@ -1,4 +1,5 @@
 @php
+    $armerilloArchiveInventories = $armerilloArchiveInventories ?? [];
     $hasPin = \App\Support\MapCoordinates::isFilled($installation->latitude, $installation->longitude);
     $activePosts = $installation->posts->reject(fn ($post) => $post->isArchived());
     $armerillos = $activePosts->filter(fn ($post) => $post->custody_role === \App\Support\PostCustodyRole::ARMERILLO);
@@ -97,7 +98,7 @@
                 <a
                     href="{{ $installation->is_client_site ? \App\Http\Controllers\InstallationController::clientEditorUrl($installation) : route('installations.form', $installation) }}"
                     class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm"
-                    @if ($installation->is_client_site) onclick="return confirm(@js(__('Esta instalación solo se edita desde el cliente. ¿Desea ir allá?')))" @endif
+                    @if ($installation->is_client_site) data-confirm="{{ __('Esta instalación solo se edita desde el cliente. ¿Desea ir allá?') }}" @endif
                 >{{ __('Editar instalación') }}</a>
                 @can('create', App\Models\Post::class)
                     <button type="button" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" @click="openCreate()">{{ __('Agregar puesto') }}</button>
@@ -111,6 +112,7 @@
     @foreach ($armerillos as $armerillo)
         @include('installations.partials.armerillo-safe', [
             'post' => $armerillo,
+            'archiveInventory' => ($armerilloArchiveInventories[$armerillo->id] ?? null),
             'maintenanceAssignments' => ($maintenanceByOwner[(string) ($armerillo->owner_responsible_user_id ?? '')] ?? collect())
                 ->flatMap(fn ($maintenancePost) => $maintenancePost->assignments),
         ])
@@ -129,7 +131,7 @@
                     <div class="sj-site-post__tools">
                         @if ($post->isArchived())
                             @can('restore', $post)
-                                <form method="POST" action="{{ route('posts.restore', $post) }}" onsubmit="return confirm(@js(__('¿Reactivar este puesto?')))">
+                                <form method="POST" action="{{ route('posts.restore', $post) }}" data-confirm="{{ __('¿Reactivar este puesto?') }}">
                                     @csrf
                                     @method('PATCH')
                                     <input type="hidden" name="return" value="installation">
@@ -141,7 +143,7 @@
                                 <button type="button" class="sj-ui-link" @click="openEdit(@js(route('installations.posts.update', [$installation, $post])), '{{ $post->id }}', @js($post->name))">{{ __('Editar') }}</button>
                             @endcan
                             @can('delete', $post)
-                                <form method="POST" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm(@js(__('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.')))">
+                                <form method="POST" action="{{ route('posts.destroy', $post) }}" data-confirm="{{ __('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.') }}" data-confirm-tone="danger">
                                     @csrf
                                     @method('DELETE')
                                     <input type="hidden" name="return" value="installation">
@@ -350,9 +352,19 @@
                         event.preventDefault();
                         return;
                     }
-                    if (finder.dataset.confirmText && !window.confirm(finder.dataset.confirmText)) {
-                        event.preventDefault();
+                    if (!finder.dataset.confirmText) {
+                        return;
                     }
+
+                    event.preventDefault();
+                    window.ArzenConfirm.ask(finder.dataset.confirmText, { tone: 'danger' }).then((accepted) => {
+                        if (!accepted) {
+                            return;
+                        }
+
+                        finder.dataset.confirmText = '';
+                        finder.requestSubmit();
+                    });
                 });
             });
         })();

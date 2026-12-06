@@ -2,27 +2,22 @@
     <div class="py-8">
         <div class="sj-page-shell sj-page-shell--wide">
             {{-- overflow-visible: el InfoWindow de Google Maps no debe recortarse con el card --}}
-            <div class="sj-ui-card overflow-visible">
-                <div class="sj-ui-card__body p-6 text-gray-900">
-                    <div class="mb-4 sj-ui-field" id="weapons-map-search-shell">
-                        <label for="weapons-map-search" class="sj-ui-field__label">
-                            {{ __('Buscar arma por serie') }}
-                        </label>
-                        <div class="relative">
+            <div class="sj-ui-card sj-map-card overflow-visible">
+                <div class="sj-ui-card__body p-0 text-gray-900">
+                    <div class="sj-map-stage">
+                        <div class="sj-map-search" id="weapons-map-search-shell">
                             <input
                                 id="weapons-map-search"
                                 type="text"
-                                class="sj-ui-field__control"
-                                placeholder="{{ __('Escribe la serie del arma') }}"
+                                class="sj-map-search__input"
+                                placeholder="{{ __('Serie, tipo, cliente o lugar') }}"
                                 autocomplete="off"
                             >
-                            <div
-                                id="weapons-map-search-results"
-                                class="absolute left-0 right-0 top-full z-30 mt-1 hidden max-h-64 overflow-auto rounded-md border border-gray-200 bg-white shadow-lg"
-                            ></div>
+                            <button type="button" id="weapons-map-search-clear" class="sj-map-search__clear" hidden>{{ __('Limpiar') }}</button>
+                            <div id="weapons-map-search-results" class="sj-map-search__results hidden"></div>
                         </div>
+                        <div id="weapons-map" data-endpoint="{{ route('maps.weapons') }}" class="sj-map-stage__canvas"></div>
                     </div>
-                    <div id="weapons-map" data-endpoint="{{ route('maps.weapons') }}" class="h-[70vh] w-full rounded border border-gray-200"></div>
                 </div>
             </div>
         </div>

@@ -11,6 +11,7 @@ use App\Models\WeaponPostAssignment;
 use App\Models\WeaponWorkerAssignment;
 use App\Models\Worker;
 use App\Services\AmmunitionStockService;
+use App\Services\ProviderStockService;
 use App\Services\WeaponHistoryService;
 use App\Support\MapCoordinates;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class WeaponInternalAssignmentController extends Controller
     public function __construct(
         private readonly WeaponHistoryService $weaponHistory,
         private readonly AmmunitionStockService $ammunition,
+        private readonly ProviderStockService $providers,
     ) {}
 
     public function store(Request $request, Weapon $weapon)
@@ -45,6 +47,9 @@ class WeaponInternalAssignmentController extends Controller
             'lines' => ['nullable', 'array'],
             'lines.*.stock_id' => ['required', 'integer', 'exists:ammunition_stocks,id'],
             'lines.*.quantity' => ['required', 'integer', 'min:1'],
+            'provider_lines' => ['nullable', 'array'],
+            'provider_lines.*.stock_id' => ['required', 'integer', 'exists:provider_stocks,id'],
+            'provider_lines.*.quantity' => ['required', 'integer', 'min:1'],
             'provider_count' => ['nullable', 'integer', 'min:0'],
         ]);
 
@@ -67,6 +72,10 @@ class WeaponInternalAssignmentController extends Controller
         $activeClientAssignment = $weapon->activeClientAssignment()->first();
         if (! $activeClientAssignment) {
             abort(422, 'El arma no tiene destino operativo activo.');
+        }
+
+        if ($msg = $weapon->forMaintenanceBlockMessage()) {
+            return back()->withErrors(['assignment' => $msg])->withInput();
         }
 
         if ($msg = $weapon->pendingTransferBlockMessage($user)) {
@@ -98,7 +107,8 @@ class WeaponInternalAssignmentController extends Controller
         $reason = $data['reason'] ?? null;
         $ammoCount = null;
         $lines = $data['lines'] ?? [];
-        $providerCount = $data['provider_count'] ?? null;
+        $providerLines = $data['provider_lines'] ?? [];
+        $providerCount = null;
 
         if ($postId) {
             $post = Post::findOrFail($postId);
@@ -145,7 +155,7 @@ class WeaponInternalAssignmentController extends Controller
         $historyPost = null;
         $historyWorker = null;
 
-        DB::transaction(function () use ($weapon, $user, $postId, $workerId, $startAt, $reason, $providerCount, $lines, $activeClientAssignment, &$historyPost, &$historyWorker, &$ammoCount) {
+        DB::transaction(function () use ($weapon, $user, $postId, $workerId, $startAt, $reason, $lines, $providerLines, $activeClientAssignment, &$historyPost, &$historyWorker, &$ammoCount, &$providerCount) {
             $before = $this->currentInternalState($weapon);
             $this->closeActiveAssignments($weapon);
 
@@ -167,7 +177,7 @@ class WeaponInternalAssignmentController extends Controller
                     'is_active' => true,
                     'reason' => $reason,
                     'ammo_count' => null,
-                    'provider_count' => $providerCount,
+                    'provider_count' => null,
                 ]);
             }
 
@@ -193,11 +203,15 @@ class WeaponInternalAssignmentController extends Controller
                     'is_active' => true,
                     'reason' => $reason,
                     'ammo_count' => null,
-                    'provider_count' => $providerCount,
+                    'provider_count' => null,
                 ]);
             }
 
             $ammoCount = $this->ammunition->assignToWeapon($weapon, $lines, $user);
+            $providerCount = $this->providers->assignToWeapon($weapon, $providerLines, $user);
+            if ($providerCount < 1) {
+                $providerCount = null;
+            }
 
             if ($postId && $workerId) {
                 $this->logInternalAssignment($user, $weapon, 'internal_assigned_worker_and_post', $before, [
@@ -256,6 +270,10 @@ class WeaponInternalAssignmentController extends Controller
             $this->authorizeInternalAssignment($weapon, $user, $activeClientAssignment->responsible_user_id);
         } elseif (!$user->isAdmin()) {
             abort(403);
+        }
+
+        if ($msg = $weapon->forMaintenanceBlockMessage()) {
+            return back()->withErrors(['assignment' => $msg])->withInput();
         }
 
         if ($msg = $weapon->pendingTransferBlockMessage($user)) {

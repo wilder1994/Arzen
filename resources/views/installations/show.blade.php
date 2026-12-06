@@ -21,7 +21,12 @@
             @if (session('status'))
                 <div class="rounded bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
             @endif
-            @if ($errors->any())
+            @if ($errors->has('archive') || $errors->has('destination_post_id'))
+                <div class="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
+                    <p class="font-semibold">{{ __('No se pudo archivar el armerillo') }}</p>
+                    <p class="mt-2">{{ $errors->first('archive') ?: $errors->first('destination_post_id') }}</p>
+                </div>
+            @elseif ($errors->any())
                 <div class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
             @endif
 

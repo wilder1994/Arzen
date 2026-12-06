@@ -142,6 +142,16 @@ class Post extends Model
         return $this->hasMany(AmmunitionMovement::class);
     }
 
+    public function providerStocks()
+    {
+        return $this->hasMany(ProviderStock::class);
+    }
+
+    public function providerStock()
+    {
+        return $this->hasOne(ProviderStock::class);
+    }
+
     public function isArchived(): bool
     {
         return $this->archived_at !== null;

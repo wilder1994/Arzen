@@ -31,19 +31,19 @@
                 </a>
             @endcan
             @can('delete', $post)
-                <form action="{{ route('posts.destroy', $post) }}" method="POST" class="inline">
+                <form action="{{ route('posts.destroy', $post) }}" method="POST" class="inline" data-confirm="{{ __('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.') }}" data-confirm-tone="danger">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="sj-ui-link sj-ui-link--warn" onclick="return confirm(@js(__('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.')))">
+                    <button type="submit" class="sj-ui-link sj-ui-link--warn">
                         {{ __('Archivar') }}
                     </button>
                 </form>
             @endcan
             @can('restore', $post)
-                <form action="{{ route('posts.restore', $post) }}" method="POST" class="inline">
+                <form action="{{ route('posts.restore', $post) }}" method="POST" class="inline" data-confirm="{{ __('¿Reactivar este puesto?') }}">
                     @csrf
                     @method('PATCH')
-                    <button type="submit" class="sj-ui-link sj-ui-link--success" onclick="return confirm(@js(__('¿Reactivar este puesto?')))">
+                    <button type="submit" class="sj-ui-link sj-ui-link--success">
                         {{ __('Reactivar') }}
                     </button>
                 </form>

@@ -55,16 +55,16 @@
                                 @endcan
                                 @can('delete', $client)
                                     @if ($client->isArchived())
-                                        <form action="{{ route('clients.restore', $client) }}" method="POST">
+                                        <form action="{{ route('clients.restore', $client) }}" method="POST" data-confirm="{{ __('¿Reactivar este cliente?') }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button type="submit" class="sj-ui-link" onclick="return confirm(@js(__('¿Reactivar este cliente?')))">{{ __('Reactivar') }}</button>
+                                            <button type="submit" class="sj-ui-link">{{ __('Reactivar') }}</button>
                                         </form>
                                     @else
-                                        <form action="{{ route('clients.destroy', $client) }}" method="POST">
+                                        <form action="{{ route('clients.destroy', $client) }}" method="POST" data-confirm="{{ __('¿Archivar este cliente? La fila queda en el listado y se puede reactivar.') }}" data-confirm-tone="danger">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="sj-ui-link sj-ui-link--danger" onclick="return confirm(@js(__('¿Archivar este cliente? La fila queda en el listado y se puede reactivar.')))">{{ __('Archivar') }}</button>
+                                            <button type="submit" class="sj-ui-link sj-ui-link--danger">{{ __('Archivar') }}</button>
                                         </form>
                                     @endif
                                 @endcan
@@ -99,18 +99,18 @@
                     @endcan
                     @can('delete', $client)
                         @if ($client->isArchived())
-                            <form action="{{ route('clients.restore', $client) }}" method="POST" class="inline">
+                            <form action="{{ route('clients.restore', $client) }}" method="POST" class="inline" data-confirm="{{ __('¿Reactivar este cliente?') }}">
                                 @csrf
                                 @method('PATCH')
-                                <button type="submit" class="sj-client-action" onclick="return confirm(@js(__('¿Reactivar este cliente?')))">
+                                <button type="submit" class="sj-client-action">
                                     {{ __('Reactivar') }}
                                 </button>
                             </form>
                         @else
-                            <form action="{{ route('clients.destroy', $client) }}" method="POST" class="inline">
+                            <form action="{{ route('clients.destroy', $client) }}" method="POST" class="inline" data-confirm="{{ __('¿Archivar este cliente? La fila queda en el listado y se puede reactivar.') }}" data-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="sj-client-action sj-client-action--delete" onclick="return confirm(@js(__('¿Archivar este cliente? La fila queda en el listado y se puede reactivar.')))">
+                                <button type="submit" class="sj-client-action sj-client-action--delete">
                                     {{ __('Archivar') }}
                                 </button>
                             </form>

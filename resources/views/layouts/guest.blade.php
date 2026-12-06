@@ -46,6 +46,7 @@
             </div>
             @include('partials.developer-mark')
         </div>
+        @include('partials.confirm-dialog')
     </body>
 </html>
 

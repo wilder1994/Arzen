@@ -145,6 +145,39 @@ class AmmunitionStockService
         });
     }
 
+    public function returnToPost(Post $post, int $brandId, int $caliberId, ?string $lot, int $quantity, User $actor, ?Weapon $weapon): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        $this->change($post, $brandId, $caliberId, $lot, $quantity, 'in', 'regreso', $actor, null, $weapon);
+    }
+
+    public function takeFromPost(Post $post, int $brandId, int $caliberId, ?string $lot, int $quantity, User $actor, ?Weapon $weapon): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        $this->change($post, $brandId, $caliberId, $lot, $quantity, 'out', 'transferencia', $actor, null, $weapon);
+    }
+
+    public function deliverToPost(Post $post, int $brandId, int $caliberId, ?string $lot, int $quantity, User $actor, ?Weapon $weapon): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        $this->change($post, $brandId, $caliberId, $lot, $quantity, 'in', 'transferencia', $actor, null, $weapon);
+    }
+
+    public function syncActiveAmmoCount(Weapon $weapon): void
+    {
+        $sum = (int) $weapon->ammunitionLines()->where('is_active', true)->sum('quantity');
+        $this->syncAmmoCount($weapon, $sum > 0 ? $sum : null);
+    }
+
     public function summary(Weapon $weapon): ?string
     {
         $lines = $weapon->ammunitionLines()->where('is_active', true)->with(['brand', 'caliber'])->get();

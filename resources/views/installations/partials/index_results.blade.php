@@ -50,13 +50,13 @@
                                 <a href="{{ route('installations.edit', $installation) }}" class="sj-ui-link">{{ __('Editar') }}</a>
                                 @unless ($installation->is_client_site)
                                     @if ($installation->isArchived())
-                                        <form method="POST" action="{{ route('installations.restore', $installation) }}" onsubmit="return confirm(@js(__('¿Reactivar esta instalación?')))">
+                                        <form method="POST" action="{{ route('installations.restore', $installation) }}" data-confirm="{{ __('¿Reactivar esta instalación?') }}">
                                             @csrf
                                             @method('PATCH')
                                             <button class="sj-ui-link">{{ __('Reactivar') }}</button>
                                         </form>
                                     @else
-                                        <form method="POST" action="{{ route('installations.archive', $installation) }}" onsubmit="return confirm(@js(__('¿Archivar esta instalación? Solo se puede si no tiene puestos activos.')))">
+                                        <form method="POST" action="{{ route('installations.archive', $installation) }}" data-confirm="{{ __('¿Archivar esta instalación? Solo se puede si no tiene puestos activos.') }}" data-confirm-tone="danger">
                                             @csrf
                                             @method('PATCH')
                                             <button class="sj-ui-link sj-ui-link--danger">{{ __('Archivar') }}</button>

@@ -24,9 +24,9 @@ class AmmunitionAndSupplierTest extends TestCase
     public function test_wrong_caliber_is_rejected_and_quantity_cannot_exceed_stock(): void
     {
         [$weapon, $user, $safe] = $this->context();
-        $brand = WeaponBrand::query()->create(['name' => 'Aguila', 'kind' => 'ammunition']);
-        $nine = WeaponCaliber::query()->create(['name' => '9MM', 'kind' => 'ammunition']);
-        $forty = WeaponCaliber::query()->create(['name' => '.40', 'kind' => 'ammunition']);
+        $brand = WeaponBrand::query()->create(['name' => 'Aguila', 'kind' => 'weapon']);
+        $nine = WeaponCaliber::query()->create(['name' => '9 MM', 'kind' => 'weapon']);
+        $forty = WeaponCaliber::query()->create(['name' => '.40', 'kind' => 'weapon']);
         $service = app(AmmunitionStockService::class);
         $service->receive($safe, $brand->id, $nine->id, '', 3, $user);
         $wrong = AmmunitionStock::query()->create([
@@ -56,8 +56,8 @@ class AmmunitionAndSupplierTest extends TestCase
     public function test_matching_lot_is_optional_and_returns_with_the_weapon(): void
     {
         [$weapon, $user, $safe] = $this->context();
-        $brand = WeaponBrand::query()->create(['name' => 'Aguila', 'kind' => 'ammunition']);
-        $nine = WeaponCaliber::query()->create(['name' => '9MM', 'kind' => 'ammunition']);
+        $brand = WeaponBrand::query()->create(['name' => 'Aguila', 'kind' => 'weapon']);
+        $nine = WeaponCaliber::query()->create(['name' => '9MM', 'kind' => 'weapon']);
         $service = app(AmmunitionStockService::class);
         $service->receive($safe, $brand->id, $nine->id, '', 10, $user);
         $stock = AmmunitionStock::query()->firstOrFail();

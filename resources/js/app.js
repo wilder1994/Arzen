@@ -1,4 +1,7 @@
 import './theme';
+import { initConfirmDialog } from './confirm-dialog';
+
+initConfirmDialog();
 import './bootstrap';
 import './dashboard';
 import './realtime-portfolio-sync';

@@ -14,7 +14,7 @@
                         @method('PATCH')
                         <button class="sj-ui-btn sj-ui-btn--ghost" type="submit">{{ $supplier->isArchived() ? __('Reactivar') : __('Archivar') }}</button>
                     </form>
-                    <form method="POST" action="{{ route('suppliers.destroy', $supplier) }}" onsubmit="return confirm(@js(__('¿Eliminar este proveedor?')))">
+                    <form method="POST" action="{{ route('suppliers.destroy', $supplier) }}" data-confirm="{{ __('¿Eliminar este proveedor?') }}" data-confirm-tone="danger">
                         @csrf
                         @method('DELETE')
                         <button class="sj-ui-btn sj-ui-btn--danger sj-ui-btn--sm" type="submit">{{ __('Eliminar') }}</button>

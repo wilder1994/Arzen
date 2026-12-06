@@ -48,8 +48,8 @@
 <h3>{{ __('Membrete (Word)') }}</h3>
 <ul>
     <li>{{ __('Archivo de Word (.docx) de hasta 10 MB.') }}</li>
-    <li>{{ __('El membrete debe ir como imagen dentro del encabezado del documento (y del pie, si lo tiene). En Word: Insertar > Encabezado > Editar encabezado, y allí inserte la imagen.') }}</li>
-    <li>{{ __('Se aplica a todas las páginas de las cartas de revalidación.') }}</li>
+    <li>{{ __('Arme el membrete en el encabezado de Word y el pie en el pie de página. Al descargar la revalidación se copian completos: logo, textos y línea.') }}</li>
+    <li>{{ __('Se aplica a todas las páginas de las cartas de revalidación. El número de página del pie se actualiza en cada hoja.') }}</li>
     <li>{{ __('Después de guardar, el recuadro muestra el encabezado y el pie que el sistema encontró en el Word.') }}</li>
     <li>{{ __('Se carga igual que el logo: clic, arrastrar o pegar sobre el recuadro.') }}</li>
 </ul>

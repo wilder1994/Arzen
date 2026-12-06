@@ -47,22 +47,30 @@
                             <div class="sj-ui-field">
                                 <label for="installation-client" class="sj-ui-field__label">{{ __('Cliente') }}</label>
                                 <input type="hidden" name="client_id" :value="clientId || ''">
-                                <input
-                                    id="installation-client"
-                                    name="client_query"
-                                    type="search"
-                                    class="sj-ui-field__control"
-                                    placeholder="{{ __('Buscar cliente') }}"
-                                    x-model="query"
-                                    @focus="open = true"
-                                    @input="open = true; clientId = 0"
-                                    autocomplete="off"
-                                    required
+                                <div
+                                    class="relative"
+                                    @click.outside="open = false"
+                                    @focusout="if (!$el.contains($event.relatedTarget)) open = false"
+                                    @keydown.escape="open = false"
                                 >
-                                <div class="mt-1 rounded border border-gray-200 bg-white" x-show="open && matches.length" x-cloak @click.outside="open = false">
-                                    <template x-for="client in matches" :key="client.id">
-                                        <button type="button" class="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50" @click="pick(client)" x-text="client.name"></button>
-                                    </template>
+                                    <input
+                                        id="installation-client"
+                                        name="client_query"
+                                        type="search"
+                                        class="sj-ui-field__control"
+                                        placeholder="{{ __('Buscar cliente') }}"
+                                        x-model="query"
+                                        @focus="open = true"
+                                        @click="open = true"
+                                        @input="open = true; clientId = 0"
+                                        autocomplete="off"
+                                        required
+                                    >
+                                    <div class="absolute z-20 mt-1 w-full overflow-hidden rounded border border-gray-200 bg-white shadow-lg" x-show="open && matches.length" x-cloak>
+                                        <template x-for="client in matches" :key="client.id">
+                                            <button type="button" class="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50" @mousedown.prevent @click="pick(client)" x-text="client.name"></button>
+                                        </template>
+                                    </div>
                                 </div>
                                 <x-input-error :messages="$errors->get('client_id')" />
                             </div>

@@ -142,7 +142,7 @@
                             <div class="sj-ui-field">
                                 <div class="sj-ui-field__label-row">
                                     <span class="sj-ui-field__label">{{ __('Membrete (Word)') }}</span>
-                                    <x-help-tip :text="__('Archivo .docx de hasta 10 MB con el membrete como imagen en el encabezado y, si aplica, en el pie. Se aplica a todas las páginas de las cartas.')" />
+                                    <x-help-tip :text="__('Archivo .docx de hasta 10 MB. El encabezado y el pie de ese Word se copian en cada página de la revalidación.')" />
                                 </div>
                                 <x-file-drop
                                     name="letterhead"

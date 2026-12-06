@@ -699,18 +699,20 @@ El puesto queda en la sede y cada movimiento aparece en el historial de esa inst
 1. En la ficha, pulse **Agregar armerillo** (junto a **Agregar puesto**).
 2. Escriba el nombre. La ubicación es la de la sede.
 3. En la tarjeta, la puerta inicia cerrada. Pulse la chapa o la manija para abrirla.
-4. Dentro hay tres compartimentos: **Listas para asignar**, **Para mantenimiento** y **Munición**. Al elegir uno, la tabla sale a la derecha, sin pasar la altura de la caja.
+4. Dentro hay compartimentos: **Listas para asignar**, **Para mantenimiento**, **Munición** y **Proveedores**. Al elegir uno, la tabla sale a la derecha, sin pasar la altura de la caja.
 5. Con la puerta abierta, **Cerrar** queda al lado de la manija. **Editar** y **Archivar** están a la derecha de la tarjeta.
-6. En **Munición**, **Crear** pide marca, calibre, lote (opcional) y cantidad. **Dar de baja** pide cantidad y una observación. Cada entrada y salida queda en el historial de la sede.
+6. En **Munición**, **Crear** pide marca, calibre, lote (opcional) y cantidad. **Dar de baja** pide cantidad y una observación. Cada entrada y salida queda en el **Historial** de la sede.
+7. En **Proveedores**, **Crear** pide marca, tipo de arma y cantidad. **Dar de baja** descuenta del stock tipado de esa caja. Altas, bajas, asignación al arma y movimientos entre cajas también quedan en el **Historial** de la sede (igual que la munición).
 
 #### Resultado esperado
 
-El armerillo no aparece como puesto de campo. El conteo de puestos de la sede no lo incluye. La munición es inventario de esa caja (marca, calibre, lote y cantidad), no un número suelto del arma.
+El armerillo no aparece como puesto de campo. El conteo de puestos de la sede no lo incluye. Munición y proveedores de caja son inventario de esa caja (no un número suelto del arma).
 
 #### Notas
 
 - Desde la ficha del arma, **Enviar a mi armerillo** y **Para mantenimiento** eligen esta caja u otra que el usuario pueda ver. No se crea un armerillo automático.
-- Si el arma trae munición asignada, al enviarla a un armerillo esa munición entra al inventario de la caja donde queda el arma.
+- Si el arma trae munición o proveedores tipados asignados, al enviarla a un armerillo ese material entra al inventario de la caja donde queda el arma.
+- Al **Archivar** un armerillo con material, el sistema pide un armerillo destino permitido según su rol y reubica armas, munición y proveedores.
 
 ---
 
@@ -982,8 +984,8 @@ Destino operativo actualizado; nota en historial.
 1. Confirme que el arma tiene **cliente operativo** activo.
 2. Elija **puesto** y/o **trabajador** en los selectores.
 3. **Asignar munición** abre un buscador de armerillos. Al elegir uno, la tabla muestra disponible, marca, calibre, lote y la cantidad a descontar. Se pueden tomar varios lotes y varias marcas. Un calibre distinto al del arma muestra «Esta arma no puede usar esta munición» y no descuenta.
-4. **Cnt. proveedor** sigue siendo la cantidad de proveedores del arma, no el taller.
-5. Pulse **Asignar** / **Guardar**.
+4. **Asignar proveedores** descuenta stock tipado (marca + tipo) del armerillo hacia el arma, igual que la munición. No confundir con el módulo **Proveedores** (talleres/armeros).
+5. Pulse **Asignar** / **Guardar**. Cada descuento de munición o proveedores tipados queda en el historial de la instalación de la caja.
 
 #### Resultado esperado
 
@@ -1701,18 +1703,17 @@ El reporte de novedades ofrece los mismos tipos y modalidades activos.
 |---|---|
 | **Menú** | **Ajustes** → **Marcas** o **Calibres** |
 | **Ruta** | `/ajustes?tab=marcas` y `/ajustes?tab=calibres` |
-| **Objetivo** | Separar el catálogo de las armas y el de la munición |
+| **Objetivo** | Mantener el catálogo compartido de marcas y calibres |
 
 #### Qué hacer
 
-1. Abra **Marcas** o **Calibres**. Hay dos tarjetas: **Armas** y **Munición**.
-2. Pulse una tarjeta. La lista se abre en un modal, no en otra página. **Cerrar** vuelve a las tarjetas.
-3. Agregue, edite, active o elimine. Las flechas cambian el orden y el modal sigue abierto.
-4. Un valor en uso no se elimina; se desactiva.
+1. Abra **Marcas** o **Calibres**.
+2. Agregue, edite, active o elimine. Las flechas cambian el orden.
+3. Un valor en uso no se elimina; se desactiva.
 
 #### Resultado esperado
 
-El alta del arma ofrece marcas y calibres de **Armas**. Crear munición en el armerillo ofrece las de **Munición**.
+Las **marcas** creadas se usan en el alta del arma y en el stock de proveedores del armerillo. Los **calibres** se usan en el alta del arma y al crear munición en la caja.
 
 ---
 
@@ -1725,6 +1726,7 @@ El alta del arma ofrece marcas y calibres de **Armas**. Crear munición en el ar
 | 3.2 | 2026-11-05 | [nombre] | [nombre] | Ficha de instalación, archivo visible de cliente y puesto, columna Instalaciones e historial de movimientos |
 | 3.3 | 2026-11-06 | [nombre] | [nombre] | Usuario de campo en Revista, armerillo en la sede, marcas y calibres de catálogo |
 | 3.4 | 2026-11-08 | [nombre] | [nombre] | Inventario de munición en el armerillo, envío a una caja existente y módulo Proveedores |
+| 3.5 | 2026-12-06 | [nombre] | [nombre] | Proveedores tipados en armerillo, historial de instalación, catálogos compartidos y custodia para mantenimiento |
 
 ---
 

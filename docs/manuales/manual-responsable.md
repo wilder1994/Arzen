@@ -321,11 +321,12 @@ Destino visible, sin cambio de cliente.
 
 1. Con cliente operativo activo, elija **puesto** y/o **trabajador**.
 2. **Asignar munición** elige el armerillo y descuenta marca, calibre y lote. El calibre tiene que ser el del arma.
-3. Pulse **Asignar**.
+3. **Asignar proveedores** descuenta del stock tipado (marca + tipo) del armerillo hacia el arma.
+4. Pulse **Asignar**.
 
 #### Resultado esperado
 
-Interna vigente.
+Interna vigente; los descuentos de munición y proveedores tipados quedan en el historial de la sede.
 
 #### Figura 4.3 — Interna
 
@@ -608,6 +609,7 @@ Listo.
 | 3.1 | 2026-10-24 | [nombre] | [nombre] | Ajustes, matriz de módulos, instalaciones, puestos y Mi empresa con mapa |
 | 3.2 | 2026-11-06 | [nombre] | [nombre] | Revista con usuario de campo, sin código de 12 horas |
 | 3.3 | 2026-11-08 | [nombre] | [nombre] | Custodia elige armerillo existente; munición por lote; armero desde Proveedores |
+| 3.4 | 2026-12-06 | [nombre] | [nombre] | Asignación de proveedores tipados desde el armerillo y historial de la sede |
 
 ---
 

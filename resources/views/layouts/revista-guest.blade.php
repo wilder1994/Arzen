@@ -45,6 +45,7 @@
         {{ $slot ?? '' }}
     </main>
     @include('partials.developer-mark')
+    @include('partials.confirm-dialog')
     @stack('scripts')
 </body>
 </html>

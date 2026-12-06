@@ -20,13 +20,16 @@
     <div class="sj-location__grid">
         <div class="sj-ui-field sj-location__address">
             <label for="location-address" class="sj-ui-field__label">{{ __('Dirección') }}</label>
+            <div class="sj-location__address-search">
             <div class="sj-location__address-row">
-                <input id="location-address" name="address" type="text" value="{{ $value('address') }}" class="sj-ui-field__control" placeholder="{{ __('Ej: Calle 10 # 25-30') }}" data-address-input>
+                <input id="location-address" name="address" type="text" value="{{ $value('address') }}" class="sj-ui-field__control" placeholder="{{ __('Escribe una dirección y elige de la lista') }}" data-address-input autocomplete="off">
                 <button type="button" class="sj-location__map-button" data-map-trigger aria-label="{{ __('Seleccionar en el mapa') }}" title="{{ __('Seleccionar en el mapa') }}">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498 4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 0 0-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0Z" />
                     </svg>
                 </button>
+            </div>
+            <div class="sj-map-search__results hidden" data-address-suggest></div>
             </div>
             <x-input-error :messages="$errors->get('address')" />
         </div>
@@ -89,7 +92,20 @@
                         <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
                     </button>
                 </div>
-                <div id="location-map" class="sj-map-modal__map"></div>
+                <div class="sj-map-stage sj-map-modal__stage">
+                    <div class="sj-map-search" data-map-search>
+                        <input
+                            id="location-map-search"
+                            type="text"
+                            class="sj-map-search__input"
+                            placeholder="{{ __('Buscar dirección, ciudad o lugar') }}"
+                            autocomplete="off"
+                            data-map-search-input
+                        >
+                        <div class="sj-map-search__results hidden" data-map-search-results></div>
+                    </div>
+                    <div id="location-map" class="sj-map-modal__map"></div>
+                </div>
                 <p class="mt-3 hidden text-sm text-red-600" data-map-error></p>
                 <div class="sj-map-modal__actions">
                     <button type="button" class="sj-ui-btn sj-ui-btn--ghost" data-map-close>{{ __('Cancelar') }}</button>

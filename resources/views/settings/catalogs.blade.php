@@ -83,7 +83,7 @@
                                 </label>
                                 <div class="sj-catalog__actions">
                                     <button type="submit" form="position-{{ $position->id }}" class="sj-ui-btn sj-ui-btn--success sj-ui-btn--sm">{{ __('Guardar') }}</button>
-                                    <form method="POST" action="{{ route('catalogs.positions.destroy', $position) }}" onsubmit="return confirm(@js(__('¿Eliminar este cargo?')))">
+                                    <form method="POST" action="{{ route('catalogs.positions.destroy', $position) }}" data-confirm="{{ __('¿Eliminar este cargo?') }}" data-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="sj-ui-btn sj-ui-btn--danger sj-ui-btn--sm" @disabled($position->users_count > 0 || $position->workers_count > 0) title="{{ $position->users_count > 0 || $position->workers_count > 0 ? __('En uso: desactívelo.') : __('Eliminar') }}">{{ __('Eliminar') }}</button>
@@ -96,39 +96,30 @@
                     </div>
                 </section>
             @elseif (in_array($tab, ['marcas', 'calibres'], true))
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <button type="button" class="sj-ui-card p-6 text-left" x-data x-on:click="$dispatch('open-modal', 'catalog-{{ $tab }}-weapon')">
-                        <strong>{{ __('Armas') }}</strong>
-                        <p class="sj-company__hint">{{ $tab === 'marcas' ? __('Marcas de las armas.') : __('Calibres de las armas.') }}</p>
-                    </button>
-                    <button type="button" class="sj-ui-card p-6 text-left" x-data x-on:click="$dispatch('open-modal', 'catalog-{{ $tab }}-ammunition')">
-                        <strong>{{ __('Munición') }}</strong>
-                        <p class="sj-company__hint">{{ $tab === 'marcas' ? __('Marcas de la munición.') : __('Calibres de la munición.') }}</p>
-                    </button>
+                @php
+                    $sharedCatalogHint = $tab === 'marcas'
+                        ? __('Las marcas creadas se usarán tanto para pistolas como para proveedores.')
+                        : __('Los calibres creados se usarán tanto para pistolas como para munición.');
+                    $sharedCatalogItems = ($tab === 'marcas' ? $brands : $calibers)
+                        ->where('kind', 'weapon')
+                        ->values();
+                @endphp
+                <div class="sj-ui-card p-6">
+                    <p class="sj-company__hint mb-4">{{ $sharedCatalogHint }}</p>
+                    @include('settings.partials.named-catalog-list', [
+                        'catalogItems' => $sharedCatalogItems,
+                        'catalogKind' => 'weapon',
+                        'catalogLabel' => $tab === 'marcas' ? __('Marca') : __('Calibre'),
+                        'catalogPlaceholder' => $tab === 'marcas' ? __('Nueva marca') : __('Nuevo calibre'),
+                        'catalogStore' => $tab === 'marcas' ? 'catalogs.weapon-brands.store' : 'catalogs.weapon-calibers.store',
+                        'catalogUpdate' => $tab === 'marcas' ? 'catalogs.weapon-brands.update' : 'catalogs.weapon-calibers.update',
+                        'catalogMove' => $tab === 'marcas' ? 'catalogs.weapon-brands.move' : 'catalogs.weapon-calibers.move',
+                        'catalogDestroy' => $tab === 'marcas' ? 'catalogs.weapon-brands.destroy' : 'catalogs.weapon-calibers.destroy',
+                        'catalogConfirm' => $tab === 'marcas' ? __('¿Eliminar esta marca?') : __('¿Eliminar este calibre?'),
+                        'catalogPrefix' => ($tab === 'marcas' ? 'brand' : 'caliber').'-weapon',
+                        'catalogEmpty' => $tab === 'marcas' ? __('Aún no hay marcas.') : __('Aún no hay calibres.'),
+                    ])
                 </div>
-                @foreach (['weapon' => __('Armas'), 'ammunition' => __('Munición')] as $catalogKind => $catalogKindLabel)
-                    <x-modal name="catalog-{{ $tab }}-{{ $catalogKind }}" :show="request('kind') === $catalogKind || old('kind') === $catalogKind" maxWidth="5xl" focusable>
-                        <div class="p-6">
-                            <div class="mb-4 flex items-center justify-between gap-3">
-                                <h3 class="sj-form-section__title mb-0">{{ $catalogKindLabel }}</h3>
-                                <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" x-on:click="$dispatch('close-modal', 'catalog-{{ $tab }}-{{ $catalogKind }}')">{{ __('Cerrar') }}</button>
-                            </div>
-                            @include('settings.partials.named-catalog-list', [
-                                'catalogItems' => ($tab === 'marcas' ? $brands : $calibers)->where('kind', $catalogKind)->values(),
-                                'catalogKind' => $catalogKind,
-                                'catalogLabel' => $tab === 'marcas' ? __('Marca') : __('Calibre'),
-                                'catalogPlaceholder' => $tab === 'marcas' ? __('Nueva marca') : __('Nuevo calibre'),
-                                'catalogStore' => $tab === 'marcas' ? 'catalogs.weapon-brands.store' : 'catalogs.weapon-calibers.store',
-                                'catalogUpdate' => $tab === 'marcas' ? 'catalogs.weapon-brands.update' : 'catalogs.weapon-calibers.update',
-                                'catalogMove' => $tab === 'marcas' ? 'catalogs.weapon-brands.move' : 'catalogs.weapon-calibers.move',
-                                'catalogDestroy' => $tab === 'marcas' ? 'catalogs.weapon-brands.destroy' : 'catalogs.weapon-calibers.destroy',
-                                'catalogConfirm' => $tab === 'marcas' ? __('¿Eliminar esta marca?') : __('¿Eliminar este calibre?'),
-                                'catalogPrefix' => ($tab === 'marcas' ? 'brand' : 'caliber').'-'.$catalogKind,
-                                'catalogEmpty' => $tab === 'marcas' ? __('Aún no hay marcas.') : __('Aún no hay calibres.'),
-                            ])
-                        </div>
-                    </x-modal>
-                @endforeach
             @elseif (in_array($tab, ['vinculacion', 'contratos', 'estructuras'], true))
                 @php
                     [$catalogItems, $catalogLabel, $catalogPlaceholder, $catalogStore, $catalogUpdate, $catalogMove, $catalogDestroy, $catalogConfirm, $catalogPrefix, $catalogEmpty] = match ($tab) {
@@ -186,7 +177,7 @@
                                     </div>
                                     <div class="sj-catalog__actions">
                                         <button type="submit" form="incident-type-{{ $type->id }}" class="sj-ui-btn sj-ui-btn--success sj-ui-btn--sm">{{ __('Guardar') }}</button>
-                                        <form method="POST" action="{{ route('catalogs.incident-types.destroy', $type) }}" onsubmit="return confirm(@js(__('¿Eliminar este tipo?')))">
+                                        <form method="POST" action="{{ route('catalogs.incident-types.destroy', $type) }}" data-confirm="{{ __('¿Eliminar este tipo?') }}" data-confirm-tone="danger">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="sj-ui-btn sj-ui-btn--danger sj-ui-btn--sm" @disabled($type->catalogInUse()) title="{{ $type->catalogInUse() ? __('En uso: desactívelo.') : __('Eliminar') }}">{{ __('Eliminar') }}</button>
@@ -227,7 +218,7 @@
                                                 </div>
                                                 <div class="sj-catalog__actions">
                                                     <button type="submit" form="incident-modality-{{ $modality->id }}" class="sj-ui-btn sj-ui-btn--success sj-ui-btn--sm">{{ __('Guardar') }}</button>
-                                                    <form method="POST" action="{{ route('catalogs.modalities.destroy', $modality) }}" onsubmit="return confirm(@js(__('¿Eliminar esta modalidad?')))">
+                                                    <form method="POST" action="{{ route('catalogs.modalities.destroy', $modality) }}" data-confirm="{{ __('¿Eliminar esta modalidad?') }}" data-confirm-tone="danger">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="sj-ui-btn sj-ui-btn--danger sj-ui-btn--sm" @disabled($modality->incidents_count > 0) title="{{ $modality->incidents_count > 0 ? __('En uso: desactívela.') : __('Eliminar') }}">{{ __('Eliminar') }}</button>

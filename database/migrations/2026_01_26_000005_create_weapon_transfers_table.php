@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('weapon_transfers', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('weapon_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('weapon_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('from_user_id')->constrained('users');
             $table->foreignId('to_user_id')->constrained('users');
             $table->foreignId('requested_by')->constrained('users');

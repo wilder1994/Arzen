@@ -27,9 +27,9 @@ class MapController extends Controller
         $query = Weapon::query()
             ->operationalInventory()
             ->with([
-                'activeClientAssignment.client',
+                'activeClientAssignment.client.mainInstallation',
                 'activeClientAssignment.responsible',
-                'activePostAssignment.post',
+                'activePostAssignment.post.installation',
                 'activeWorkerAssignment.worker.client',
             ]);
 
@@ -44,7 +44,8 @@ class MapController extends Controller
         $data = $weapons->map(function ($weapon) {
             $post = $weapon->activePostAssignment?->post;
             $worker = $weapon->activeWorkerAssignment?->worker;
-            $client = $weapon->activeClientAssignment?->client;
+            $client = $weapon->activeClientAssignment?->client ?? $worker?->client;
+            $installation = $post?->installation ?? $client?->mainInstallation;
 
             $lat = null;
             $lng = null;
@@ -57,11 +58,11 @@ class MapController extends Controller
             } elseif ($worker && $worker->client && $worker->client->latitude && $worker->client->longitude) {
                 $lat = (float) $worker->client->latitude;
                 $lng = (float) $worker->client->longitude;
-                $locationLabel = $worker->client->name;
+                $locationLabel = $worker->name;
             } elseif ($client && $client->latitude && $client->longitude) {
                 $lat = (float) $client->latitude;
                 $lng = (float) $client->longitude;
-                $locationLabel = $client->name;
+                $locationLabel = $installation?->name ?: $client->name;
             }
 
             if (!$lat || !$lng) {
@@ -72,7 +73,11 @@ class MapController extends Controller
                 'id' => $weapon->id,
                 'internal_code' => $weapon->internal_code,
                 'serial_number' => $weapon->serial_number,
+                'weapon_type' => $weapon->weapon_type,
                 'client' => $client?->name,
+                'installation' => $installation?->name,
+                'post' => $post?->name,
+                'worker' => $worker?->name,
                 'responsible' => $weapon->activeClientAssignment?->responsible?->name,
                 'location' => $locationLabel,
                 'lat' => $lat,

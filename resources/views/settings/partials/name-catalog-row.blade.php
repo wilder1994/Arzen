@@ -27,7 +27,7 @@
     </label>
     <div class="sj-catalog__actions">
         <button type="submit" form="{{ $formId }}" class="sj-ui-btn sj-ui-btn--success sj-ui-btn--sm">{{ __('Guardar') }}</button>
-        <form method="POST" action="{{ route($destroyRoute, $item) }}" onsubmit="return confirm(@js($deleteConfirm))">
+        <form method="POST" action="{{ route($destroyRoute, $item) }}" data-confirm="{{ $deleteConfirm }}" data-confirm-tone="danger">
             @csrf
             @method('DELETE')
             <button type="submit" class="sj-ui-btn sj-ui-btn--danger sj-ui-btn--sm" @disabled($usageCount > 0) title="{{ $usageCount > 0 ? __('En uso: desactívelo.') : __('Eliminar') }}">{{ __('Eliminar') }}</button>

@@ -21,6 +21,7 @@ export function initAlertsDocumentsPage(root) {
         monthShortNames = [],
         selectedMonths: initialSelectedMonths = [],
         previewAvailable = false,
+        previewUrl = '',
         locale = 'es',
         labels = {},
     } = config;
@@ -749,8 +750,84 @@ export function initAlertsDocumentsPage(root) {
         }
     });
 
+    const previewModal = document.getElementById('alerts-preview-modal');
+    const previewFrame = document.getElementById('alerts-preview-frame');
+    const previewStatus = document.getElementById('alerts-preview-status');
+    const downloadForm = document.getElementById('alerts-download-form');
+    let previewObjectUrl = null;
+
+    const setPreviewMessage = (message) => {
+        if (!previewStatus || !previewFrame) {
+            return;
+        }
+        previewStatus.hidden = message === '';
+        previewStatus.textContent = message;
+        previewFrame.hidden = message !== '';
+    };
+
+    const closePreview = () => {
+        if (!previewModal) {
+            return;
+        }
+        previewModal.hidden = true;
+        if (previewFrame) {
+            previewFrame.src = 'about:blank';
+        }
+        if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = null;
+        }
+    };
+
+    const openPreview = async () => {
+        if (!previewModal || !downloadForm || !previewUrl || previewButton?.disabled) {
+            return;
+        }
+        previewModal.hidden = false;
+        setPreviewMessage('Cargando vista previa…');
+        if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = null;
+        }
+
+        try {
+            const response = await fetch(previewUrl, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/pdf',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: new FormData(downloadForm),
+            });
+            if (!response.ok) {
+                const message = (await response.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                setPreviewMessage(message || 'No se pudo abrir la vista previa.');
+                return;
+            }
+            const blob = await response.blob();
+            previewObjectUrl = URL.createObjectURL(blob);
+            if (previewFrame) {
+                previewFrame.src = previewObjectUrl;
+            }
+            setPreviewMessage('');
+        } catch (error) {
+            setPreviewMessage('No se pudo abrir la vista previa.');
+        }
+    };
+
+    previewButton?.addEventListener('click', () => {
+        openPreview();
+    });
+    previewModal?.querySelectorAll('[data-preview-close]').forEach((button) => {
+        button.addEventListener('click', closePreview);
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
+            if (previewModal && !previewModal.hidden) {
+                closePreview();
+                return;
+            }
             if (openFilterContext) {
                 closeColumnFilterPopover();
                 return;

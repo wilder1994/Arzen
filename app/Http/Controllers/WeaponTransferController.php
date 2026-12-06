@@ -4,15 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Events\AssignmentChanged;
 use App\Events\TransferChanged;
+use App\Models\AmmunitionStock;
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\Post;
+use App\Models\ProviderStock;
 use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponTransfer;
 use App\Models\Worker;
 use App\Services\WeaponAssignmentService;
+use App\Services\WeaponCustodyService;
 use App\Services\WeaponHistoryService;
+use App\Services\WeaponTransferDispatchService;
+use App\Support\PostCustodyRole;
+use App\Support\SafeReturnUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +29,8 @@ class WeaponTransferController extends Controller
 {
     public function __construct(
         private readonly WeaponHistoryService $weaponHistory,
+        private readonly WeaponTransferDispatchService $dispatch,
+        private readonly WeaponCustodyService $custody,
     ) {}
 
     public function index(Request $request)
@@ -89,6 +97,7 @@ class WeaponTransferController extends Controller
             'activeClientAssignment.responsible',
             'activePostAssignment',
             'activeWorkerAssignment',
+            'ammunitionLines' => fn ($query) => $query->where('is_active', true)->with(['brand', 'caliber', 'post']),
         ])->orderByDesc('id');
 
         if ($user->isResponsible() && ! $user->isAdmin()) {
@@ -112,6 +121,19 @@ class WeaponTransferController extends Controller
             $acceptWorkersQuery->where('responsible_user_id', $user->id);
         }
         $acceptWorkers = $acceptWorkersQuery->get();
+        $returnQuery = SafeReturnUrl::keep(
+            is_string($request->query('return')) ? $request->query('return') : null,
+            ['map', 'weapons.index'],
+        );
+        [$backUrl, $backLabel] = SafeReturnUrl::resolve(
+            $returnQuery !== '' ? $returnQuery : null,
+            ['map', 'weapons.index'],
+            route('dashboard'),
+            __('Volver'),
+        );
+        $transferCatalog = $canManageTransfers
+            ? $this->transferCatalog($weapons, $user)
+            : ['weapons' => [], 'stocks' => [], 'provider_stocks' => []];
 
         return view('transfers.index', compact(
             'transfers',
@@ -123,7 +145,11 @@ class WeaponTransferController extends Controller
             'acceptClients',
             'acceptPosts',
             'acceptWorkers',
-            'canManageTransfers'
+            'canManageTransfers',
+            'returnQuery',
+            'backUrl',
+            'backLabel',
+            'transferCatalog',
         ));
     }
 
@@ -138,30 +164,37 @@ class WeaponTransferController extends Controller
         }
 
         $data = $request->validate([
-            'weapon_ids' => ['required', 'array', 'min:1'],
+            'weapon_ids' => ['nullable', 'array'],
             'weapon_ids.*' => ['integer', 'exists:weapons,id'],
             'to_user_id' => ['required', 'exists:users,id'],
             'note' => ['nullable', 'string', 'max:2000'],
             'send_ammo' => ['nullable', 'boolean'],
-            'ammo_count' => ['nullable', 'integer', 'min:1'],
             'send_provider' => ['nullable', 'boolean'],
-            'provider_count' => ['nullable', 'integer', 'min:1'],
+            'ammo_explicit' => ['nullable', 'boolean'],
+            'providers_explicit' => ['nullable', 'boolean'],
+            'ammo_lines' => ['nullable', 'array'],
+            'ammo_lines.*.line_id' => ['required', 'integer', 'exists:weapon_ammunition_lines,id'],
+            'ammo_lines.*.quantity' => ['required', 'integer', 'min:1'],
+            'providers' => ['nullable', 'array'],
+            'providers.*' => ['nullable', 'integer', 'min:0'],
+            'stock_lines' => ['nullable', 'array'],
+            'stock_lines.*.stock_id' => ['required', 'integer', 'exists:ammunition_stocks,id'],
+            'stock_lines.*.quantity' => ['required', 'integer', 'min:1'],
+            'provider_stocks' => ['nullable', 'array'],
+            'provider_stocks.*.post_id' => ['required', 'integer', 'exists:posts,id'],
+            'provider_stocks.*.quantity' => ['required', 'integer', 'min:1'],
+            'return' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if ($request->boolean('send_ammo') && empty($data['ammo_count'])) {
+        $weaponIds = array_values(array_unique(array_map('intval', $data['weapon_ids'] ?? [])));
+        $stockLines = array_values($data['stock_lines'] ?? []);
+        $providerStocks = array_values($data['provider_stocks'] ?? []);
+
+        if ($weaponIds === [] && $stockLines === [] && $providerStocks === []) {
             return back()->withErrors([
-                'ammo_count' => __('Indique la cantidad de munición o desactive la opción.'),
+                'weapon_ids' => __('Seleccione armas, munición o proveedores de una caja.'),
             ])->withInput();
         }
-
-        if ($request->boolean('send_provider') && empty($data['provider_count'])) {
-            return back()->withErrors([
-                'provider_count' => __('Indique la cantidad de proveedores o desactive la opción.'),
-            ])->withInput();
-        }
-
-        $ammoCount = $request->boolean('send_ammo') ? (int) $data['ammo_count'] : null;
-        $providerCount = $request->boolean('send_provider') ? (int) $data['provider_count'] : null;
 
         $toUser = User::whereIn('role', ['RESPONSABLE', 'ADMIN'])->find($data['to_user_id']);
         if (! $toUser) {
@@ -170,22 +203,25 @@ class WeaponTransferController extends Controller
             ])->withInput();
         }
 
-        $weaponsQuery = Weapon::query()
-            ->with('activeClientAssignment')
-            ->whereIn('id', $data['weapon_ids']);
+        $weapons = collect();
+        if ($weaponIds !== []) {
+            $weaponsQuery = Weapon::query()
+                ->with(['activeClientAssignment.client', 'activePostAssignment', 'activeWorkerAssignment'])
+                ->whereIn('id', $weaponIds);
 
-        if ($user->isResponsible() && ! $user->isAdmin()) {
-            $weaponsQuery->whereHas('clientAssignments', function ($assignmentQuery) use ($user) {
-                $assignmentQuery->where('responsible_user_id', $user->id)->where('is_active', true);
-            });
-        }
+            if ($user->isResponsible() && ! $user->isAdmin()) {
+                $weaponsQuery->whereHas('clientAssignments', function ($assignmentQuery) use ($user) {
+                    $assignmentQuery->where('responsible_user_id', $user->id)->where('is_active', true);
+                });
+            }
 
-        $weapons = $weaponsQuery->get();
+            $weapons = $weaponsQuery->get();
 
-        if ($weapons->count() !== count($data['weapon_ids'])) {
-            return back()->withErrors([
-                'weapon_ids' => 'Algunas armas seleccionadas no son válidas para transferir.',
-            ])->withInput();
+            if ($weapons->count() !== count($weaponIds)) {
+                return back()->withErrors([
+                    'weapon_ids' => 'Algunas armas seleccionadas no son válidas para transferir.',
+                ])->withInput();
+            }
         }
 
         foreach ($weapons as $weapon) {
@@ -217,12 +253,36 @@ class WeaponTransferController extends Controller
             }
         }
 
+        $sendAmmo = $request->boolean('send_ammo');
+        $sendProvider = $request->boolean('send_provider');
+        $ammoQuantities = null;
+        if ($sendAmmo && $request->boolean('ammo_explicit')) {
+            $ammoQuantities = [];
+            foreach ($data['ammo_lines'] ?? [] as $line) {
+                $ammoQuantities[(int) $line['line_id']] = (int) $line['quantity'];
+            }
+        }
+        $providerQuantities = [];
+        foreach ($data['providers'] ?? [] as $weaponId => $quantity) {
+            $providerQuantities[(int) $weaponId] = (int) $quantity;
+        }
+        $providersExplicit = $request->boolean('providers_explicit');
+
         $dispatchedTransfers = [];
 
-        DB::transaction(function () use ($weapons, $user, $toUser, $data, &$dispatchedTransfers, $ammoCount, $providerCount) {
+        DB::transaction(function () use ($weapons, $user, $toUser, $data, $stockLines, $providerStocks, $sendAmmo, $sendProvider, $ammoQuantities, $providerQuantities, $providersExplicit, &$dispatchedTransfers) {
             foreach ($weapons as $weapon) {
                 $activeAssignment = $weapon->activeClientAssignment;
-                $weapon->loadMissing('activeClientAssignment.client');
+                $providerCount = null;
+                if ($sendProvider) {
+                    $available = (int) ($weapon->activePostAssignment?->provider_count ?? $weapon->activeWorkerAssignment?->provider_count ?? 0);
+                    $providerCount = $providersExplicit
+                        ? (int) ($providerQuantities[$weapon->id] ?? 0)
+                        : $available;
+                    if ($providerCount < 1) {
+                        $providerCount = null;
+                    }
+                }
 
                 $transfer = WeaponTransfer::create([
                     'weapon_id' => $weapon->id,
@@ -234,9 +294,20 @@ class WeaponTransferController extends Controller
                     'status' => WeaponTransfer::STATUS_PENDING,
                     'requested_at' => now(),
                     'note' => $data['note'] ?? null,
-                    'ammo_count' => $ammoCount,
+                    'ammo_count' => null,
                     'provider_count' => $providerCount,
                 ]);
+
+                if ($providerCount) {
+                    $this->dispatch->holdProviders($transfer, $weapon, $providerCount, $user);
+                }
+
+                $ammoCount = $sendAmmo
+                    ? $this->dispatch->reserveWeaponAmmunition($transfer, $weapon, $ammoQuantities, $user)
+                    : 0;
+                if ($ammoCount > 0) {
+                    $transfer->update(['ammo_count' => $ammoCount]);
+                }
 
                 AuditLog::create([
                     'user_id' => $user->id,
@@ -249,8 +320,7 @@ class WeaponTransferController extends Controller
                         'from_user_id' => $activeAssignment?->responsible_user_id ?? $user->id,
                         'to_user_id' => $toUser->id,
                         'from_client_id' => $activeAssignment?->client_id,
-                        'new_client_id' => null,
-                        'ammo_count' => $ammoCount,
+                        'ammo_count' => $ammoCount ?: null,
                         'provider_count' => $providerCount,
                     ],
                 ]);
@@ -258,6 +328,12 @@ class WeaponTransferController extends Controller
                 $detail = __('Destinatario: :name', ['name' => $toUser->name]);
                 if ($activeAssignment?->client) {
                     $detail .= "\n".__('Cliente actual: :name', ['name' => $activeAssignment->client->name]);
+                }
+                if ($ammoCount > 0) {
+                    $detail .= "\n".__('Munición reservada: :count', ['count' => $ammoCount]);
+                }
+                if ($providerCount) {
+                    $detail .= "\n".__('Proveedores: :count', ['count' => $providerCount]);
                 }
 
                 $this->weaponHistory->recordTransfer(
@@ -273,13 +349,66 @@ class WeaponTransferController extends Controller
                     'weapon_id' => $weapon->id,
                 ];
             }
+
+            if ($stockLines !== [] || $providerStocks !== []) {
+                $transfer = WeaponTransfer::create([
+                    'weapon_id' => null,
+                    'from_user_id' => $user->id,
+                    'to_user_id' => $toUser->id,
+                    'requested_by' => $user->id,
+                    'from_client_id' => null,
+                    'new_client_id' => null,
+                    'status' => WeaponTransfer::STATUS_PENDING,
+                    'requested_at' => now(),
+                    'note' => $data['note'] ?? null,
+                    'ammo_count' => null,
+                    'provider_count' => null,
+                ]);
+
+                $ammoCount = $stockLines !== []
+                    ? $this->dispatch->reserveStock($transfer, $stockLines, $user)
+                    : 0;
+                $providerCount = $providerStocks !== []
+                    ? $this->dispatch->reserveProviderStock($transfer, $providerStocks, $user)
+                    : 0;
+                $transfer->update([
+                    'ammo_count' => $ammoCount > 0 ? $ammoCount : null,
+                    'provider_count' => $providerCount > 0 ? $providerCount : $transfer->provider_count,
+                ]);
+
+                AuditLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'transfer_requested',
+                    'auditable_type' => WeaponTransfer::class,
+                    'auditable_id' => $transfer->id,
+                    'before' => null,
+                    'after' => [
+                        'weapon_id' => null,
+                        'to_user_id' => $toUser->id,
+                        'ammo_count' => $ammoCount ?: null,
+                        'provider_count' => $providerCount ?: null,
+                        'stock' => true,
+                    ],
+                ]);
+
+                $dispatchedTransfers[] = [
+                    'transfer_id' => $transfer->id,
+                    'weapon_id' => null,
+                ];
+            }
         });
 
         foreach ($dispatchedTransfers as $row) {
-            event(new TransferChanged('requested', $row['transfer_id'], ['weapon_id' => $row['weapon_id']]));
+            event(new TransferChanged('requested', $row['transfer_id'], array_filter([
+                'weapon_id' => $row['weapon_id'],
+            ])));
         }
 
-        return redirect()->route('transfers.index')->with('status', 'Transferencias enviadas.');
+        return redirect(SafeReturnUrl::url(
+            $request->input('return'),
+            ['map', 'weapons.index'],
+            route('transfers.index'),
+        ))->with('status', 'Transferencias enviadas.');
     }
 
     public function accept(Request $request, WeaponTransfer $transfer, WeaponAssignmentService $service)
@@ -296,6 +425,12 @@ class WeaponTransferController extends Controller
             return redirect()
                 ->route('transfers.index', $request->only(['q', 'status']))
                 ->with('transfer_flash_error', __('Esta transferencia ya no está pendiente.'));
+        }
+
+        $transfer->load(['weapon', 'toUser.clients', 'destinationPost']);
+
+        if ($transfer->isForMaintenance()) {
+            return $this->acceptMaintenanceTransfer($request, $transfer, $service);
         }
 
         if (! $user->isAdmin() && $transfer->to_user_id !== $user->id) {
@@ -323,7 +458,6 @@ class WeaponTransferController extends Controller
         $postId = $data['post_id'] ?? null;
         $workerId = $data['worker_id'] ?? null;
 
-        $transfer->load(['weapon', 'toUser.clients']);
         $weapon = $transfer->weapon;
         $clientId = (int) $data['client_id'];
 
@@ -402,27 +536,33 @@ class WeaponTransferController extends Controller
             }
         }
 
-        DB::transaction(function () use ($transfer, $weapon, $service, $clientId, $user, $postId, $workerId) {
-            $this->closeInternalAssignments($weapon, $user);
+        $post = $postId ? Post::query()->findOrFail($postId) : null;
 
-            $service->assignClient(
-                $weapon,
-                $clientId,
-                $transfer->toUser,
-                $user,
-                now()->toDateString(),
-                $transfer->note
-            );
+        DB::transaction(function () use ($transfer, $weapon, $service, $clientId, $user, $postId, $workerId, $post) {
+            if ($weapon) {
+                $this->closeInternalAssignments($weapon, $user);
 
-            $this->assignInternalDestination(
-                $weapon,
-                $user,
-                $clientId,
-                $postId,
-                $workerId,
-                $transfer->ammo_count,
-                $transfer->provider_count
-            );
+                $service->assignClient(
+                    $weapon,
+                    $clientId,
+                    $transfer->toUser,
+                    $user,
+                    now()->toDateString(),
+                    $transfer->note
+                );
+
+                $this->assignInternalDestination(
+                    $weapon,
+                    $user,
+                    $clientId,
+                    $postId,
+                    $workerId,
+                    null,
+                    $this->dispatch->providersForAssignment($transfer, $post)
+                );
+            }
+
+            $this->dispatch->deliver($transfer, $post, $user);
 
             $transfer->update([
                 'status' => WeaponTransfer::STATUS_ACCEPTED,
@@ -446,17 +586,21 @@ class WeaponTransferController extends Controller
                 $detail .= "\n".__('Nuevo cliente: :name', ['name' => $client->name]);
             }
 
-            $this->weaponHistory->recordTransfer(
-                $weapon,
-                $user,
-                __('Transferencia aceptada.'),
-                $transfer->note,
-                $detail,
-            );
+            if ($weapon) {
+                $this->weaponHistory->recordTransfer(
+                    $weapon,
+                    $user,
+                    __('Transferencia aceptada.'),
+                    $transfer->note,
+                    $detail,
+                );
+            }
         });
 
-        event(new TransferChanged('accepted', $transfer->id, ['weapon_id' => $weapon->id]));
-        event(new AssignmentChanged('updated', $weapon->id, ['transfer_id' => $transfer->id]));
+        event(new TransferChanged('accepted', $transfer->id, array_filter(['weapon_id' => $weapon?->id])));
+        if ($weapon) {
+            event(new AssignmentChanged('updated', $weapon->id, ['transfer_id' => $transfer->id]));
+        }
 
         return redirect()->route('transfers.index')->with('status', 'Transferencia aceptada.');
     }
@@ -483,8 +627,11 @@ class WeaponTransferController extends Controller
         }
 
         $weapon = $transfer->weapon()->first();
+        $transfer->setRelation('weapon', $weapon);
 
         DB::transaction(function () use ($transfer, $weapon, $user, $service) {
+            $this->dispatch->release($transfer, $user);
+
             if ($weapon !== null) {
                 $weapon->refresh();
                 $needsLegacyRestore = ! $weapon->activeClientAssignment()->exists()
@@ -596,6 +743,96 @@ class WeaponTransferController extends Controller
         ]);
     }
 
+    private function acceptMaintenanceTransfer(
+        Request $request,
+        WeaponTransfer $transfer,
+        WeaponAssignmentService $service,
+    ): RedirectResponse {
+        $user = $request->user();
+        if (! $user || ! $this->custody->canAcceptMaintenanceTransfer($user, $transfer)) {
+            abort(403);
+        }
+
+        $destination = $transfer->destinationPost;
+        if (! $destination || $destination->custody_role !== PostCustodyRole::ARMERILLO || $destination->isArchived()) {
+            return redirect()
+                ->route('transfers.index', $request->only(['q', 'status']))
+                ->with('transfer_flash_error', __('El armerillo de destino para mantenimiento no está disponible.'));
+        }
+
+        $weapon = $transfer->weapon;
+        if (! $weapon) {
+            return redirect()
+                ->route('transfers.index', $request->only(['q', 'status']))
+                ->with('transfer_flash_error', __('La solicitud para mantenimiento no tiene arma.'));
+        }
+
+        $clientId = (int) $destination->client_id;
+        $responsible = $transfer->toUser;
+
+        DB::transaction(function () use ($transfer, $weapon, $service, $clientId, $user, $destination, $responsible) {
+            $this->closeInternalAssignments($weapon, $user);
+
+            $service->assignClient(
+                $weapon,
+                $clientId,
+                $responsible,
+                $user,
+                now()->toDateString(),
+                $transfer->note
+            );
+
+            $this->assignInternalDestination(
+                $weapon,
+                $user,
+                $clientId,
+                (int) $destination->id,
+                null,
+                null,
+                null,
+                true,
+            );
+
+            $this->dispatch->deliver($transfer, $destination, $user);
+
+            $transfer->update([
+                'status' => WeaponTransfer::STATUS_ACCEPTED,
+                'accepted_by' => $user->id,
+                'answered_at' => now(),
+                'new_client_id' => $clientId,
+            ]);
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'maintenance_transfer_accepted',
+                'auditable_type' => WeaponTransfer::class,
+                'auditable_id' => $transfer->id,
+                'before' => ['status' => WeaponTransfer::STATUS_PENDING],
+                'after' => [
+                    'status' => WeaponTransfer::STATUS_ACCEPTED,
+                    'client_id' => $clientId,
+                    'destination_post_id' => $destination->id,
+                    'for_maintenance' => true,
+                ],
+            ]);
+
+            $this->weaponHistory->recordTransfer(
+                $weapon,
+                $user,
+                __('Solicitud para mantenimiento aceptada.'),
+                $transfer->note,
+                __('Armerillo: :name', ['name' => $destination->name]),
+            );
+        });
+
+        event(new TransferChanged('accepted', $transfer->id, ['weapon_id' => $weapon->id]));
+        event(new AssignmentChanged('updated', $weapon->id, ['transfer_id' => $transfer->id]));
+
+        return redirect()
+            ->route('transfers.index')
+            ->with('status', __('Solicitud para mantenimiento aceptada.'));
+    }
+
     private function closeInternalAssignments(Weapon $weapon, User $actor): void
     {
         $now = now()->toDateString();
@@ -661,7 +898,8 @@ class WeaponTransferController extends Controller
         ?int $postId,
         ?int $workerId,
         ?int $ammoCount = null,
-        ?int $providerCount = null
+        ?int $providerCount = null,
+        bool $forMaintenance = false,
     ): void {
         if (! $postId && ! $workerId) {
             return;
@@ -681,6 +919,7 @@ class WeaponTransferController extends Controller
                 'assigned_by' => $actor->id,
                 'start_at' => now()->toDateString(),
                 'is_active' => true,
+                'for_maintenance' => $forMaintenance,
                 'ammo_count' => $ammoCount,
                 'provider_count' => $providerCount,
             ]);
@@ -730,5 +969,80 @@ class WeaponTransferController extends Controller
                 'assignment_id' => $assignment->id,
             ],
         ]);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Weapon>  $weapons
+     * @return array{weapons: list<array<string, mixed>>, stocks: list<array<string, mixed>>, provider_stocks: list<array<string, mixed>>}
+     */
+    private function transferCatalog($weapons, User $user): array
+    {
+        $weaponRows = [];
+        foreach ($weapons as $weapon) {
+            $lines = [];
+            foreach ($weapon->ammunitionLines as $line) {
+                $lines[] = [
+                    'id' => $line->id,
+                    'brand' => $line->brand?->name ?? '',
+                    'caliber' => $line->caliber?->name ?? '',
+                    'lot' => (string) $line->lot,
+                    'quantity' => (int) $line->quantity,
+                    'post' => $line->post?->name ?? '',
+                ];
+            }
+
+            $weaponRows[] = [
+                'id' => $weapon->id,
+                'serial' => (string) ($weapon->serial_number ?: $weapon->internal_code),
+                'providers' => (int) ($weapon->activePostAssignment?->provider_count ?? $weapon->activeWorkerAssignment?->provider_count ?? 0),
+                'lines' => $lines,
+            ];
+        }
+
+        $stocks = AmmunitionStock::query()
+            ->where('quantity', '>', 0)
+            ->whereHas('post', function ($query) use ($user) {
+                $query->where('custody_role', PostCustodyRole::ARMERILLO)->whereNull('archived_at');
+                if (! $user->isAdmin()) {
+                    $query->where('owner_responsible_user_id', $user->id);
+                }
+            })
+            ->with(['brand', 'caliber', 'post'])
+            ->orderBy('id')
+            ->get()
+            ->map(fn (AmmunitionStock $stock): array => [
+                'id' => $stock->id,
+                'brand' => $stock->brand?->name ?? '',
+                'caliber' => $stock->caliber?->name ?? '',
+                'lot' => (string) $stock->lot,
+                'quantity' => (int) $stock->quantity,
+                'post' => $stock->post?->name ?? '',
+            ])
+            ->values()
+            ->all();
+
+        $providerStocks = ProviderStock::query()
+            ->where('quantity', '>', 0)
+            ->whereHas('post', function ($query) use ($user) {
+                $query->where('custody_role', PostCustodyRole::ARMERILLO)->whereNull('archived_at');
+                if (! $user->isAdmin()) {
+                    $query->where('owner_responsible_user_id', $user->id);
+                }
+            })
+            ->with(['post', 'brand:id,name'])
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ProviderStock $stock): array => [
+                'stock_id' => $stock->id,
+                'post_id' => $stock->post_id,
+                'brand' => $stock->brand?->name ?? '',
+                'weapon_type' => (string) $stock->weapon_type,
+                'quantity' => (int) $stock->quantity,
+                'post' => $stock->post?->name ?? '',
+            ])
+            ->values()
+            ->all();
+
+        return ['weapons' => $weaponRows, 'stocks' => $stocks, 'provider_stocks' => $providerStocks];
     }
 }

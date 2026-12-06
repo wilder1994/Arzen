@@ -26,6 +26,10 @@ class WeaponClientAssignmentController extends Controller
             return back()->withErrors(['client_id' => $msg])->withInput();
         }
 
+        if ($msg = $weapon->forMaintenanceBlockMessage()) {
+            return back()->withErrors(['client_id' => $msg])->withInput();
+        }
+
         $data = $request->validate([
             'client_id' => ['required', 'exists:clients,id'],
             'reason' => ['nullable', 'string'],

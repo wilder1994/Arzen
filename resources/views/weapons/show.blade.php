@@ -8,7 +8,7 @@
                 @can('update', $weapon)
                     <a href="{{ route('weapons.edit', $weapon) }}" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">{{ __('Editar') }}</a>
                 @endcan
-                <a href="{{ route('weapons.index') }}" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">{{ __('Volver al listado') }}</a>
+                <a href="{{ $backUrl }}" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">{{ $backLabel }}</a>
             </div>
         </div>
     </x-slot>
@@ -37,7 +37,7 @@
                             {{ __('Esta arma tiene una transferencia pendiente de aceptación. No puede modificar su destino ni sus asignaciones hasta que se resuelva.') }}
                         @endif
                     </p>
-                    <a href="{{ route('transfers.index') }}" class="mt-3 inline-block font-medium text-amber-900 underline hover:no-underline">{{ __('Ir a transferencias') }}</a>
+                    <a href="{{ route('transfers.index', request()->filled('return') ? ['return' => request('return')] : []) }}" class="mt-3 inline-block font-medium text-amber-900 underline hover:no-underline">{{ __('Ir a transferencias') }}</a>
                 </div>
             @endif
 
@@ -62,14 +62,27 @@
                     @if (Auth::user()->isAdmin() || Auth::user()->isResponsible())
                         <section class="sj-ui-card sj-weapon-detail-section p-4">
                             <h4 class="sj-weapon-detail-section__title">{{ __('Destino operativo') }}</h4>
-                            @include('weapons.partials.assignment_client')
+                            @if ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
+                                <x-weapon-detail-field :label="__('Cliente actual')" class="md:col-span-12">
+                                    <span class="font-semibold text-gray-900">
+                                        {{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}
+                                    </span>
+                                </x-weapon-detail-field>
+                                <p class="mt-2 text-sm text-amber-800">{{ __('Sin cambio de destino mientras esté para mantenimiento o con solicitud pendiente.') }}</p>
+                            @else
+                                @include('weapons.partials.assignment_client')
+                            @endif
                         </section>
 
                         <section class="sj-ui-card sj-weapon-detail-section p-4">
-                            <h4 class="sj-weapon-detail-section__title">{{ __('Asignación interna') }}</h4>
+                            <h4 class="sj-weapon-detail-section__title">
+                                {{ $weapon->isForMaintenance() ? __('Para mantenimiento') : __('Asignación interna') }}
+                            </h4>
                             <div class="space-y-4">
                                 @include('weapons.partials.assignment_custody')
-                                @include('weapons.partials.assignment_internal')
+                                @unless ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
+                                    @include('weapons.partials.assignment_internal')
+                                @endunless
                             </div>
                         </section>
                     @endif

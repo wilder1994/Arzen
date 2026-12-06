@@ -114,10 +114,10 @@
                                         <td>
                                             <div class="sj-user-list__actions">
                                                 <a href="{{ route('users.edit', $user) }}" class="sj-ui-link">{{ __('Editar') }}</a>
-                                                <form method="POST" action="{{ route('users.destroy', $user) }}">
+                                                <form method="POST" action="{{ route('users.destroy', $user) }}" data-confirm="{{ __('¿Eliminar usuario?') }}" data-confirm-tone="danger">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button class="sj-ui-link sj-ui-link--danger" onclick="return confirm(@js(__('¿Eliminar usuario?')))">{{ __('Eliminar') }}</button>
+                                                    <button class="sj-ui-link sj-ui-link--danger">{{ __('Eliminar') }}</button>
                                                 </form>
                                             </div>
                                         </td>
