@@ -45,26 +45,26 @@
                 {{ __('Última actualización:') }} {{ $weapon->updated_at->format('Y-m-d') }}
             </p>
 
-            <div class="sj-weapon-detail-layout grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-stretch">
-                <div class="sj-weapon-detail-col-left flex min-h-0 flex-col gap-5 lg:h-full">
-                    <div class="sj-weapon-detail-col-left__meta shrink-0 space-y-5">
+            <div class="sj-weapon-detail-layout grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-stretch">
+                <div class="sj-weapon-detail-col-left flex min-h-0 flex-col gap-4 xl:h-full">
+                    <div class="sj-weapon-detail-col-left__meta shrink-0 space-y-4">
                         @include('weapons.partials.show.characteristics')
                         @include('weapons.partials.show.permits')
                         @include('weapons.partials.show.ownership')
                     </div>
-                    <div class="sj-weapon-detail-col-left__panels flex min-h-0 flex-col gap-5 lg:flex-1">
+                    <div class="sj-weapon-detail-col-left__panels flex min-h-0 flex-col gap-4 xl:flex-1">
                         @include('weapons.partials.show.notes')
                         @include('weapons.partials.documents', ['embedded' => true])
                     </div>
                 </div>
 
-                <div class="sj-weapon-detail-col-right flex flex-col gap-5">
+                <div class="sj-weapon-detail-col-right flex flex-col gap-4">
                     @if (Auth::user()->isAdmin() || Auth::user()->isResponsible())
-                        <section class="sj-ui-card sj-weapon-detail-section p-4">
+                        <section class="sj-ui-card sj-weapon-detail-section p-3 sm:p-4">
                             <h4 class="sj-weapon-detail-section__title">{{ __('Destino operativo') }}</h4>
                             @if ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
-                                <x-weapon-detail-field :label="__('Cliente actual')" class="md:col-span-12">
-                                    <span class="font-semibold text-gray-900">
+                                <x-weapon-detail-field :label="__('Cliente actual')">
+                                    <span class="font-medium text-gray-900">
                                         {{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}
                                     </span>
                                 </x-weapon-detail-field>
@@ -74,11 +74,11 @@
                             @endif
                         </section>
 
-                        <section class="sj-ui-card sj-weapon-detail-section p-4">
+                        <section class="sj-ui-card sj-weapon-detail-section p-3 sm:p-4">
                             <h4 class="sj-weapon-detail-section__title">
                                 {{ $weapon->isForMaintenance() ? __('Para mantenimiento') : __('Asignación interna') }}
                             </h4>
-                            <div class="space-y-4">
+                            <div class="space-y-3">
                                 @include('weapons.partials.assignment_custody')
                                 @unless ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
                                     @include('weapons.partials.assignment_internal')
@@ -89,7 +89,7 @@
                 </div>
             </div>
 
-            <div class="mt-6">
+            <div class="mt-4">
                 @include('weapons.partials.photos', ['compact' => true])
             </div>
         </div>

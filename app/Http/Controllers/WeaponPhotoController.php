@@ -16,6 +16,29 @@ use Throwable;
 
 class WeaponPhotoController extends Controller
 {
+    public function show(Weapon $weapon, WeaponPhoto $photo)
+    {
+        $this->authorize('view', $weapon);
+
+        if ((int) $photo->weapon_id !== (int) $weapon->id) {
+            abort(404);
+        }
+
+        $file = $photo->file;
+        if (! $file || ! Storage::disk($file->disk)->exists($file->path)) {
+            abort(404);
+        }
+
+        return Storage::disk($file->disk)->response(
+            $file->path,
+            $file->original_name,
+            [
+                'Content-Type' => $file->mime_type ?: 'image/jpeg',
+                'Cache-Control' => 'private, max-age=3600',
+            ],
+        );
+    }
+
     public function store(Request $request, Weapon $weapon, WeaponDocumentService $documentService)
     {
         $this->authorize('updatePhotos', $weapon);

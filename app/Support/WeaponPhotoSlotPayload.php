@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Weapon;
 use App\Models\WeaponPhoto;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Storage;
 
 class WeaponPhotoSlotPayload
 {
@@ -21,13 +20,14 @@ class WeaponPhotoSlotPayload
     {
         $photo->loadMissing('file');
         $label = WeaponPhoto::DESCRIPTIONS[$photo->description] ?? $photo->description;
+        $version = $photo->file?->updated_at?->timestamp ?? $photo->updated_at?->timestamp ?? time();
 
         return [
             'id' => $photo->id,
             'type' => 'weapon',
             'description' => $photo->description,
             'label' => $label,
-            'url' => self::fileUrl($photo->file),
+            'url' => route('weapons.photos.show', [$photo->weapon_id, $photo->id]).'?v='.$version,
             'created_at' => $photo->created_at?->format('Y-m-d'),
             'empty' => false,
             'destroy_url' => route('weapons.photos.destroy', [$photo->weapon_id, $photo->id]),
@@ -64,16 +64,5 @@ class WeaponPhotoSlotPayload
             'empty' => ! $weapon->permitFile,
             'destroy_url' => null,
         ];
-    }
-
-    private static function fileUrl(?\App\Models\File $file): ?string
-    {
-        if (! $file) {
-            return null;
-        }
-
-        $version = $file->updated_at?->timestamp ?? time();
-
-        return Storage::disk($file->disk)->url($file->path).'?v='.$version;
     }
 }

@@ -1,6 +1,6 @@
 <div class="space-y-3">
-    <x-weapon-detail-field :label="__('Cliente actual')" class="md:col-span-12">
-        <span class="font-semibold text-gray-900">
+    <x-weapon-detail-field :label="__('Cliente actual')">
+        <span class="font-medium text-gray-900">
             {{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}
         </span>
     </x-weapon-detail-field>
@@ -8,9 +8,9 @@
     <form method="POST" action="{{ route('weapons.client_assignments.store', $weapon) }}" class="space-y-3" id="destination-operational-form">
         @csrf
 
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-            <div class="md:col-span-5">
-                <label class="text-xs font-medium text-gray-500 mb-1 block">{{ __('Cliente') }}</label>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="min-w-0">
+                <label class="sj-weapon-detail-field-label block">{{ __('Cliente') }}</label>
 
                 <div
                     class="relative"
@@ -66,7 +66,7 @@
                     <div
                         id="destination-client-options"
                         data-combobox-panel
-                        class="absolute left-0 right-0 z-20 mt-2 hidden max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl"
+                        class="absolute left-0 right-0 z-20 mt-1 hidden max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl"
                         role="listbox"
                     ></div>
                 </div>
@@ -74,19 +74,19 @@
                 <x-input-error :messages="$errors->get('client_id')" class="mt-2" />
             </div>
 
-            <div class="md:col-span-4">
-                <label class="text-xs font-medium text-gray-500 mb-1 block">{{ __('Responsable') }}</label>
+            <div class="min-w-0">
+                <label class="sj-weapon-detail-field-label block">{{ __('Responsable') }}</label>
                 <div id="destination-responsible-display" class="sj-weapon-detail-field text-gray-700">
                     {{ $weapon->activeClientAssignment?->responsible?->name ?? __('Sin responsable asignado') }}
                 </div>
                 <input type="hidden" id="destination-responsible-id" name="responsible_user_id" value="{{ $weapon->activeClientAssignment?->responsible_user_id }}">
             </div>
+        </div>
 
-            <div class="md:col-span-3 flex md:justify-end">
-                <button type="submit" class="sj-ui-btn sj-ui-btn--primary w-full md:w-auto">
-                    {{ __('Actualizar destino') }}
-                </button>
-            </div>
+        <div>
+            <button type="submit" class="sj-ui-btn sj-ui-btn--primary w-full sm:w-auto">
+                {{ __('Actualizar destino') }}
+            </button>
         </div>
 
         <div>

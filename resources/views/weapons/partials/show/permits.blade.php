@@ -3,9 +3,9 @@
     $isExpired = $weapon->permit_expires_at && $weapon->permit_expires_at->isPast();
 @endphp
 
-<section class="sj-ui-card sj-weapon-detail-section p-4">
+<section class="sj-ui-card sj-weapon-detail-section p-3 sm:p-4">
     <h4 class="sj-weapon-detail-section__title">{{ __('Permisos') }}</h4>
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <x-weapon-detail-field :label="__('Tipo de permiso')">
             @if ($weapon->permit_type === 'porte')
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 border border-indigo-200">

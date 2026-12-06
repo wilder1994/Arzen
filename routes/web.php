@@ -206,6 +206,8 @@ Route::middleware('auth')->group(function () {
         ->whereIn('permit_kind', ['porte', 'tenencia'])
         ->name('authenticated-permit-images.show');
 
+    Route::get('/weapons/{weapon}/photos/{photo}', [WeaponPhotoController::class, 'show'])
+        ->name('weapons.photos.show');
     Route::post('/weapons/{weapon}/photos', [WeaponPhotoController::class, 'store'])
         ->name('weapons.photos.store');
     Route::patch('/weapons/{weapon}/photos/{photo}', [WeaponPhotoController::class, 'update'])

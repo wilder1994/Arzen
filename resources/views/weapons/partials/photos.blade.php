@@ -99,7 +99,7 @@
         @endphp
 
         <div @class([
-            'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4',
+            'mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4',
             'xl:grid-cols-7' => $compact,
             'xl:grid-cols-6' => ! $compact,
             'mt-0' => $compact,
@@ -107,7 +107,9 @@
             @foreach ($photoDescriptions as $description => $label)
                 @php
                     $photo = $photosByDescription->get($description);
-                    $photoUrl = $photo?->file ? Storage::disk($photo->file->disk)->url($photo->file->path) : null;
+                    $photoUrl = $photo
+                        ? route('weapons.photos.show', [$weapon, $photo]).'?v='.($photo->file?->updated_at?->timestamp ?? $photo->updated_at?->timestamp ?? time())
+                        : null;
                 @endphp
                 <div
                     class="relative border rounded-lg {{ $photoCardPadding }} weapon-photo-card"
@@ -130,7 +132,19 @@
                         @endcan
                         <div data-photo-surface-host>
                             @if ($photoUrl)
-                                <img src="{{ $photoUrl }}" alt="{{ $label }}" class="{{ $photoSurfaceClass }} w-full rounded object-contain bg-gray-50" data-drop-surface>
+                                <img
+                                    src="{{ $photoUrl }}"
+                                    alt="{{ $label }}"
+                                    class="{{ $photoSurfaceClass }} w-full rounded object-contain bg-gray-50"
+                                    data-drop-surface
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                                >
+                                <div class="hidden flex {{ $photoSurfaceClass }} w-full items-center justify-center rounded border border-dashed border-amber-300 bg-amber-50 text-center text-sm text-amber-800" data-drop-surface>
+                                    <div>
+                                        <div class="font-medium">{{ __('No se pudo cargar') }}</div>
+                                        <div class="mt-1 text-xs">{{ $label }}</div>
+                                    </div>
+                                </div>
                             @else
                                 <div class="flex {{ $photoSurfaceClass }} w-full items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 text-center text-sm text-gray-400 transition" data-drop-surface>
                                     <div>
@@ -144,9 +158,9 @@
 
                     <div class="mt-2 flex items-center justify-between {{ $photoMetaClass }}">
                         <div class="text-gray-600 min-w-0">
-                            <div class="flex flex-col gap-0.5 xl:flex-row xl:items-center xl:gap-2">
-                                <span class="truncate">{{ $label }}</span>
-                                <span class="text-xs text-gray-500" data-photo-date>{{ $photo?->created_at?->format('Y-m-d') ?? __('Pendiente') }}</span>
+                            <div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+                                <span class="leading-snug break-words" title="{{ $label }}">{{ $label }}</span>
+                                <span class="text-xs text-gray-500 shrink-0" data-photo-date>{{ $photo?->created_at?->format('Y-m-d') ?? __('Pendiente') }}</span>
                             </div>
                         </div>
 

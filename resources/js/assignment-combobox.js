@@ -43,7 +43,15 @@ export function initAssignmentCombobox(root) {
     const emptyMessage = root.dataset.emptyMessage || 'No se encontraron resultados.';
     const selectedBadge = root.dataset.selectedBadge || '';
     const clearOnMismatch = root.dataset.comboboxClearOnMismatch !== 'false';
-    const availableOptions = Array.from(select.options).filter((option) => option.value !== '');
+    const remoteUrl = root.dataset.comboboxRemoteUrl || '';
+    const remoteCentralLabel = root.dataset.comboboxRemoteCentralLabel || '';
+    let availableOptions = Array.from(select.options).filter((option) => option.value !== '');
+    let remoteTimer = null;
+    let remoteRequestId = 0;
+
+    const refreshAvailableOptions = () => {
+        availableOptions = Array.from(select.options).filter((option) => option.value !== '');
+    };
 
     const dispatchChange = () => {
         root.dispatchEvent(new CustomEvent('assignment-combobox:change', {
@@ -70,6 +78,51 @@ export function initAssignmentCombobox(root) {
         search.value = option?.value ? getOptionLabel(option) : '';
     };
 
+    const ensureEmptyOption = () => {
+        let empty = select.querySelector('option[value=""]');
+        if (!empty) {
+            empty = document.createElement('option');
+            empty.value = '';
+            empty.textContent = select.dataset.emptyLabel || '';
+            select.insertBefore(empty, select.firstChild);
+        }
+
+        return empty;
+    };
+
+    const replaceRemoteOptions = (rows) => {
+        const current = select.value;
+        const empty = ensureEmptyOption();
+        const emptyLabel = empty.textContent;
+        select.innerHTML = '';
+        empty.textContent = emptyLabel;
+        select.appendChild(empty);
+
+        rows.forEach((row) => {
+            const option = document.createElement('option');
+            const subtitleParts = [
+                row.installation || '',
+                row.client || '',
+                row.is_central ? remoteCentralLabel : '',
+            ].filter(Boolean);
+            const label = row.name || String(row.id);
+            option.value = String(row.id);
+            option.textContent = subtitleParts.length ? `${label} · ${subtitleParts.join(' · ')}` : label;
+            option.dataset.label = label;
+            option.dataset.subtitle = subtitleParts.join(' · ');
+            option.dataset.searchText = `${label} ${subtitleParts.join(' ')}`;
+            select.appendChild(option);
+        });
+
+        if ([...select.options].some((option) => option.value === current)) {
+            select.value = current;
+        } else {
+            select.value = '';
+        }
+
+        refreshAvailableOptions();
+    };
+
     const renderOptions = (term = '') => {
         const normalizedTerm = normalizeAssignmentSearchText(term);
         const filtered = normalizedTerm === ''
@@ -87,7 +140,7 @@ export function initAssignmentCombobox(root) {
             const label = escapeAssignmentHtml(getOptionLabel(option));
             const subtitle = getOptionSubtitle(option);
             const selectedMarkup = isSelected && selectedBadge
-                ? `<span class="shrink-0 text-xs font-semibold uppercase tracking-wide text-indigo-600">${escapeAssignmentHtml(selectedBadge)}</span>`
+                ? `<span class="shrink-0 text-xs font-medium uppercase tracking-wide text-indigo-600">${escapeAssignmentHtml(selectedBadge)}</span>`
                 : '';
 
             const subtitleMarkup = subtitle
@@ -114,6 +167,52 @@ export function initAssignmentCombobox(root) {
         openPanel();
     };
 
+    const loadRemoteOptions = (term = '', { open = true } = {}) => {
+        if (!remoteUrl) {
+            if (open) {
+                renderOptions(term);
+            }
+            return;
+        }
+
+        const requestId = ++remoteRequestId;
+        if (open) {
+            panel.innerHTML = `<div class="px-3 py-2 text-sm text-slate-500">${escapeAssignmentHtml('…')}</div>`;
+            openPanel();
+        }
+
+        fetch(`${remoteUrl}?q=${encodeURIComponent(term)}`, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error('remote_failed');
+                }
+
+                return response.json();
+            })
+            .then((rows) => {
+                if (requestId !== remoteRequestId) {
+                    return;
+                }
+                replaceRemoteOptions(Array.isArray(rows) ? rows : []);
+                if (select.value) {
+                    syncSearchFromSelection();
+                }
+                if (open) {
+                    renderOptions('');
+                }
+            })
+            .catch(() => {
+                if (requestId !== remoteRequestId || !open) {
+                    return;
+                }
+                panel.innerHTML = `<div class="px-3 py-2 text-sm text-slate-500">${escapeAssignmentHtml(emptyMessage)}</div>`;
+                openPanel();
+            });
+    };
+
     const applySelection = (value) => {
         select.value = value;
         syncSearchFromSelection();
@@ -135,17 +234,30 @@ export function initAssignmentCombobox(root) {
     };
 
     search.addEventListener('focus', () => {
+        if (remoteUrl) {
+            loadRemoteOptions(search.value);
+            return;
+        }
         renderOptions(search.value);
     });
 
     search.addEventListener('input', () => {
+        if (remoteUrl) {
+            clearTimeout(remoteTimer);
+            remoteTimer = setTimeout(() => loadRemoteOptions(search.value), 200);
+            return;
+        }
         syncSelectionFromSearchInput();
         renderOptions(search.value);
     });
 
     toggle.addEventListener('click', () => {
         if (panel.classList.contains('hidden')) {
-            renderOptions(search.value);
+            if (remoteUrl) {
+                loadRemoteOptions(search.value);
+            } else {
+                renderOptions(search.value);
+            }
             search.focus();
             return;
         }
@@ -175,12 +287,17 @@ export function initAssignmentCombobox(root) {
 
     syncSearchFromSelection();
 
+    if (remoteUrl) {
+        loadRemoteOptions('', { open: false });
+    }
+
     return {
         select,
         search,
         syncSearchFromSelection,
         destroy() {
             document.removeEventListener('click', onDocumentClick);
+            clearTimeout(remoteTimer);
         },
     };
 }
