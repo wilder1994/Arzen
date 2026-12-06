@@ -5,6 +5,7 @@ const t = {
     viewWeapon: locale === 'en' ? 'View weapon' : 'Ver arma',
     weapons: locale === 'en' ? 'weapons' : 'armas',
     weapon: locale === 'en' ? 'weapon' : 'arma',
+    unassigned: locale === 'en' ? 'No post or worker' : 'Sin puesto o trabajador',
     noResults: locale === 'en' ? 'No matches found.' : 'No se encontraron coincidencias.',
     writeSerial: locale === 'en' ? 'Type at least 2 characters.' : 'Escribe al menos 2 caracteres.',
     missingKey: locale === 'en'
@@ -231,14 +232,22 @@ const initMap = async () => {
     card.hidden = true;
     mapElement.parentElement?.appendChild(card);
 
+    let activeCardPlaces = null;
+    let cardPanDone = false;
+
     const closeCard = () => {
+        activeCardPlaces = null;
+        cardPanDone = false;
         card.hidden = true;
         card.innerHTML = '';
+        card.style.left = '';
+        card.style.top = '';
+        card.style.transform = '';
     };
 
     const countLabel = (count) => `${count} ${count === 1 ? t.weapon : t.weapons}`;
 
-    const rowPlace = (weapon) => weapon.worker || weapon.post || '';
+    const rowPlace = (weapon) => weapon.worker || weapon.post || t.unassigned;
 
     const weaponDetailUrl = (link) => {
         const url = new URL(link, window.location.origin);
@@ -246,7 +255,7 @@ const initMap = async () => {
         return url.toString();
     };
 
-    const openCard = (placeList) => {
+    const fillCard = (placeList) => {
         const weapons = placeList.flatMap((place) => place.weapons);
         const clientNames = [...new Set(weapons.map((weapon) => weapon.client || ''))];
         card.innerHTML = clientNames.map((clientName) => {
@@ -257,7 +266,7 @@ const initMap = async () => {
                 return `
                     <li class="sj-weapon-card__row">
                         <span>
-                            ${place ? `<span class="sj-weapon-card__place-name">${escapeHtml(place)}</span><span class="sj-weapon-card__type"> · </span>` : ''}
+                            <span class="sj-weapon-card__place-name">${escapeHtml(place)}</span><span class="sj-weapon-card__type"> · </span>
                             <span class="sj-weapon-card__serial">${escapeHtml(weapon.serial_number || '-')}</span>
                             ${weapon.weapon_type ? `<span class="sj-weapon-card__type"> · ${escapeHtml(weapon.weapon_type)}</span>` : ''}
                         </span>
@@ -273,13 +282,76 @@ const initMap = async () => {
                 <ul class="sj-weapon-card__list">${rows}</ul>
             `;
         }).join('');
-        const anchor = placeList[0];
-        const point = projector.getProjection().fromLatLngToContainerPixel(new maps.LatLng(anchor.lat, anchor.lng));
-        if (point) {
-            card.style.left = `${point.x}px`;
-            card.style.top = `${point.y}px`;
+    };
+
+    const positionCard = (anchor) => {
+        const stage = card.parentElement;
+        const projection = projector?.getProjection();
+        if (!stage || !projection) {
+            return;
         }
+
+        const point = projection.fromLatLngToContainerPixel(new maps.LatLng(anchor.lat, anchor.lng));
+        if (!point) {
+            return;
+        }
+
+        card.style.transform = 'none';
         card.hidden = false;
+
+        const margin = 12;
+        const pinClearance = 52;
+        const belowOffset = 28;
+        const width = card.offsetWidth || 244;
+        const height = card.offsetHeight || 160;
+        const stageWidth = stage.clientWidth;
+        const stageHeight = stage.clientHeight;
+
+        const aboveTop = point.y - height - pinClearance;
+        const belowTop = point.y + belowOffset;
+        const preferAbove = aboveTop >= margin;
+        let top = preferAbove ? aboveTop : belowTop;
+        let left = point.x - width / 2;
+
+        if (!cardPanDone) {
+            let panX = 0;
+            let panY = 0;
+
+            if (point.x - width / 2 < margin) {
+                panX = point.x - (margin + width / 2);
+            } else if (point.x + width / 2 > stageWidth - margin) {
+                panX = point.x - (stageWidth - margin - width / 2);
+            }
+
+            if (aboveTop < margin && belowTop + height > stageHeight - margin) {
+                panY = point.y - (margin + height + pinClearance);
+            }
+
+            if (panX !== 0 || panY !== 0) {
+                cardPanDone = true;
+                map.panBy(panX, panY);
+
+                return;
+            }
+        }
+
+        if (top + height > stageHeight - margin) {
+            top = Math.max(margin, stageHeight - height - margin);
+        }
+        top = Math.max(margin, top);
+        left = Math.min(Math.max(margin, left), Math.max(margin, stageWidth - width - margin));
+
+        card.style.left = `${Math.round(left)}px`;
+        card.style.top = `${Math.round(top)}px`;
+    };
+
+    const openCard = (placeList, { fromIdle = false } = {}) => {
+        activeCardPlaces = placeList;
+        if (!fromIdle) {
+            cardPanDone = false;
+        }
+        fillCard(placeList);
+        positionCard(placeList[0]);
     };
 
     const clearPins = () => {
@@ -345,7 +417,8 @@ const initMap = async () => {
         if (!projection) {
             return;
         }
-        closeCard();
+        const reopenPlaces = activeCardPlaces;
+        card.hidden = true;
         clearPins();
         const groups = clusterPlaces(projection);
         let opened = null;
@@ -397,6 +470,8 @@ const initMap = async () => {
         if (opened) {
             pendingPlaceKey = null;
             openCard(opened);
+        } else if (reopenPlaces) {
+            openCard(reopenPlaces, { fromIdle: true });
         }
     };
 
