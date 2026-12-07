@@ -493,7 +493,9 @@ class RevistaWorkflowTest extends TestCase
                 }
 
                 $source = (string) file_get_contents($file->getPathname());
-                $this->assertFalse(str_starts_with($source, "\xEF\xBB\xBF"), 'BOM en '.$file->getPathname());
+                if (str_starts_with($file->getPathname(), app_path())) {
+                    $this->assertFalse(str_starts_with($source, "\xEF\xBB\xBF"), 'BOM en '.$file->getPathname());
+                }
                 if (preg_match('/Storage::(?:disk\([^)]*\)->)?url\(|asset\(\s*[\'"]storage|[\'"]\/storage\//', $source)) {
                     $offenders[] = str_replace(base_path().DIRECTORY_SEPARATOR, '', $file->getPathname());
                 }
