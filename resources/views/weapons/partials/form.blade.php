@@ -1,4 +1,4 @@
-﻿@php
+@php
     $weapon = $weapon ?? null;
     $photoDescriptions = \App\Models\WeaponPhoto::DESCRIPTIONS;
     $existingPhotos = $weapon?->photos?->keyBy('description') ?? collect();
