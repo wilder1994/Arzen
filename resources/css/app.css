@@ -9684,32 +9684,30 @@ html[data-theme="dark"] .tr-pick-table .pf-row--head { background: #0f2a31; }
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.55rem;
     min-height: 0;
-    flex: 1 1 auto;
 }
 .ni-chart-card {
     border: 1px solid var(--pf-line);
     border-radius: 0.375rem;
-    padding: 0.5rem 0.65rem 0.4rem;
+    padding: 0.55rem 0.65rem 0.5rem;
     background: var(--pf-surface, #fff);
     min-width: 0;
-    min-height: 0;
     display: flex;
     flex-direction: column;
-    height: 100%;
+    gap: 0.35rem;
 }
 .ni-chart-card__head {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
-    margin-bottom: 0.25rem;
     flex: none;
 }
 .ni-chart-card__head strong { font-size: 0.78125rem; color: var(--pf-text); }
+.ni-chart-card__head .pf-cell-muted { font-size: 0.6875rem; }
 .ni-chart {
     width: 100%;
-    flex: 1 1 auto;
-    min-height: 8.5rem;
-    height: 100%;
+    flex: none;
+    height: 13.125rem;
+    min-height: 13.125rem;
 }
 .ni-period {
     display: flex;
@@ -9736,38 +9734,73 @@ html[data-theme="dark"] .tr-pick-table .pf-row--head { background: #0f2a31; }
 .ni-overdue { color: var(--wd-danger, #b42318); }
 .ni-pager { margin-top: 0; flex: none; }
 
+/* PC: orden toolbar → tabla → gráficos; altos mínimos; scroll de página si no cabe */
 @media (min-width: 861px) {
     .ni-viewport {
-        height: calc(100dvh - var(--sj-topbar-height, 2.75rem) - 3.35rem - 1.1rem);
-        max-height: calc(100vh - var(--sj-topbar-height, 2.75rem) - 3.35rem - 1.1rem);
-        overflow: hidden;
+        height: auto;
+        max-height: none;
+        overflow: visible;
     }
     .ni-viewport__split {
-        flex: 1 1 auto;
-        min-height: 0;
+        flex: none;
     }
     .ni-viewport__list {
-        flex: 6 1 0;
         display: flex;
         flex-direction: column;
+        min-height: 17.5rem;
+        max-height: min(42vh, 26rem);
         overflow: hidden;
         border: 1px solid var(--pf-line);
         border-radius: 0.375rem;
         padding: 0.35rem 0.45rem 0.4rem;
         background: var(--pf-surface, #fff);
     }
+    .ni-list { min-height: 0; }
     .ni-list__scroll { flex: 1 1 auto; }
     .ni-viewport__charts {
-        flex: 4 1 0;
         display: flex;
         flex-direction: column;
-        overflow: hidden;
+        flex: none;
+        overflow: visible;
         border: 1px solid var(--pf-line-strong, var(--pf-line));
         border-radius: 0.375rem;
-        padding: 0.4rem 0.5rem 0.45rem;
+        padding: 0.45rem 0.55rem 0.55rem;
         background: var(--pf-fill, transparent);
     }
-    .ni-chart { min-height: 0; }
+    .ni-chart {
+        height: 13.75rem;
+        min-height: 13.75rem;
+    }
+}
+
+/* Monitores altos: reparten espacio extra 60/40 sin aplastar los mínimos */
+@media (min-width: 861px) and (min-height: 960px) {
+    .ni-viewport {
+        min-height: calc(100dvh - var(--sj-topbar-height, 2.75rem) - 3.35rem - 1.1rem);
+    }
+    .ni-viewport__split {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-height: 0;
+    }
+    .ni-viewport__list {
+        flex: 6 1 0;
+        max-height: none;
+        min-height: 20rem;
+    }
+    .ni-viewport__charts {
+        flex: 4 1 0;
+        min-height: 18.5rem;
+    }
+    .ni-charts { flex: 1 1 auto; min-height: 0; }
+    .ni-chart-card { height: 100%; min-height: 0; }
+    .ni-chart {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 13.75rem;
+    }
 }
 .ni-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .ni-form__col { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
@@ -9890,7 +9923,15 @@ html[data-theme="dark"] .tr-pick-table .pf-row--head { background: #0f2a31; }
         max-height: none;
         overflow: visible;
     }
-    .ni-chart { min-height: 11rem; height: 11rem; }
+    .ni-viewport__list {
+        border: 1px solid var(--pf-line);
+        border-radius: 0.375rem;
+        padding: 0.35rem 0.45rem 0.4rem;
+        background: var(--pf-surface, #fff);
+        max-height: none;
+    }
+    .ni-list__scroll { max-height: 22rem; }
+    .ni-chart { min-height: 13.125rem; height: 13.125rem; }
     .ni-row.pf-row--head { display: none; }
     .ni-row {
         grid-template-columns: minmax(0, 1fr) auto;

@@ -112,9 +112,9 @@ const renderTypes = (el, items, muted) => {
 
     chart.setOption({
         tooltip: { trigger: 'axis' },
-        grid: { left: 8, right: 8, top: 20, bottom: 4, containLabel: true },
+        grid: { left: 8, right: 10, top: 28, bottom: 8, containLabel: true },
         xAxis: { type: 'category', data: labels, ...baseAxis(muted), splitLine: { show: false } },
-        yAxis: { type: 'value', name: 'Casos', nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
+        yAxis: { type: 'value', name: 'Casos', nameGap: 8, nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
         series: standingCylinders(values, colors),
     });
 
@@ -132,14 +132,14 @@ const renderTimeline = (el, timeline, i18n, muted, accent, secondary) => {
             textStyle: { color: muted, fontSize: 11 },
             data: [i18n.reported || 'Reportadas', i18n.closed || 'Cerradas'],
         },
-        grid: { left: 8, right: 8, top: 26, bottom: 4, containLabel: true },
+        grid: { left: 8, right: 10, top: 36, bottom: 8, containLabel: true },
         xAxis: {
             type: 'category',
             data: timeline.labels || [],
             ...baseAxis(muted),
             splitLine: { show: false },
         },
-        yAxis: { type: 'value', name: 'Casos', nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
+        yAxis: { type: 'value', name: 'Casos', nameGap: 8, nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
         series: [
             {
                 name: i18n.reported || 'Reportadas',
@@ -175,9 +175,9 @@ const renderAging = (el, items, muted, accent, danger) => {
 
     chart.setOption({
         tooltip: { trigger: 'axis' },
-        grid: { left: 8, right: 8, top: 20, bottom: 4, containLabel: true },
+        grid: { left: 8, right: 10, top: 28, bottom: 8, containLabel: true },
         xAxis: { type: 'category', data: labels, ...baseAxis(muted), splitLine: { show: false } },
-        yAxis: { type: 'value', name: 'Casos', nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
+        yAxis: { type: 'value', name: 'Casos', nameGap: 8, nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
         series: standingCylinders(values, colors),
     });
 
@@ -235,6 +235,9 @@ export function initIncidentCharts(config = {}) {
         host.__niChartsRo = observer;
     }
 
-    requestAnimationFrame(resize);
+    requestAnimationFrame(() => {
+        resize();
+        requestAnimationFrame(resize);
+    });
     host.__niCharts = charts;
 }
