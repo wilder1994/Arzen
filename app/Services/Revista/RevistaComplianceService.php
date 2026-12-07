@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Revista;
 
 use App\Models\RevistaDelivery;
-use App\Models\RevistaReport;
+use App\Models\RevistaAcceptance;
 use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponPhotoStaging;
@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
 /**
  * Cumplimiento de revistas por periodo.
  *
- * Una arma "cumple" cuando sus fotos fueron aceptadas en el periodo (queda en un informe de revista del periodo).
+ * Una arma "cumple" cuando sus fotos fueron aceptadas en el periodo (registro de aceptación, independiente del informe).
  * Un usuario de campo cumple cuando todas sus armas cumplen; si el periodo no le corresponde según su programador,
  * no se le exige. Un puesto cumple cuando todas sus armas de campo cumplen.
  */
@@ -68,22 +68,19 @@ final class RevistaComplianceService
 
         $ids = $fieldUsers->pluck('id');
 
-        $accepted = RevistaReport::query()
-            ->whereIn('field_user_id', $ids)
+        $accepted = RevistaAcceptance::query()
             ->where('period', $period)
-            ->get(['field_user_id', 'weapon_ids'])
+            ->whereIn('weapon_id', $fieldUsers->flatMap(fn (User $user) => $user->fieldWeapons->pluck('id'))->unique())
+            ->get(['field_user_id', 'weapon_id'])
             ->groupBy('field_user_id')
-            ->map(fn (Collection $reports): array => $reports
-                ->flatMap(fn (RevistaReport $report): array => array_map('intval', (array) $report->weapon_ids))
-                ->unique()
-                ->all());
+            ->map(fn (Collection $rows): array => $rows->pluck('weapon_id')->map(fn ($id): int => (int) $id)->unique()->all());
 
         $inReview = WeaponPhotoStaging::query()
+            ->pending()
             ->whereIn('user_id', $ids)
             ->get(['user_id', 'weapon_id'])
             ->groupBy('user_id')
-            ->map(fn (Collection $rows): array => $rows->pluck('weapon_id')->map(fn ($id) => (int) $id)->unique()->all());
-
+            ->map(fn (Collection $rows): array => $rows->pluck('weapon_id')->map(fn ($id): int => (int) $id)->unique()->all());
         $deliveries = RevistaDelivery::query()
             ->where('period', $period)
             ->whereIn('field_user_id', $ids)

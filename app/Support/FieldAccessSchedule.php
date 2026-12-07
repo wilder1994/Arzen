@@ -81,6 +81,52 @@ final class FieldAccessSchedule
     }
 
     /**
+     * Inicio de la ventana más reciente que ya comenzó (el periodo en curso), o null si aún no empieza ninguna.
+     */
+    public static function currentPeriodStart(User $user, ?CarbonInterface $at = null): ?CarbonImmutable
+    {
+        $at = self::at($at);
+        $cursor = $at->startOfMonth();
+
+        for ($step = 0; $step <= self::MAX_PERIOD_MONTHS; $step++) {
+            $month = $cursor->subMonthsNoOverflow($step);
+            if (! self::monthIsDue($user, $month)) {
+                continue;
+            }
+
+            $start = self::windowFor($user, $month)['start'];
+            if ($start->lessThanOrEqualTo($at)) {
+                return $start;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Inicio de la próxima ventana que todavía no comienza.
+     */
+    public static function nextPeriodStart(User $user, ?CarbonInterface $at = null): CarbonImmutable
+    {
+        $at = self::at($at);
+        $cursor = $at->startOfMonth();
+
+        for ($step = 0; $step <= self::MAX_PERIOD_MONTHS * 2; $step++) {
+            $month = $cursor->addMonthsNoOverflow($step);
+            if (! self::monthIsDue($user, $month)) {
+                continue;
+            }
+
+            $start = self::windowFor($user, $month)['start'];
+            if ($start->greaterThan($at)) {
+                return $start;
+            }
+        }
+
+        return self::windowFor($user, $cursor->addMonthsNoOverflow(self::periodMonths($user)))['start'];
+    }
+
+    /**
      * Último mes (Y-m) cubierto por el ciclo vigente: desde el último mes que le tocó, más (periodo - 1) meses.
      */
     public static function cycleEndMonth(User $user, ?CarbonInterface $at = null): string

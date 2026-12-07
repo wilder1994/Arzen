@@ -34,6 +34,7 @@ class RevistaGuestWeaponController extends Controller
         $rows = $weapons->map(fn (Weapon $weapon) => [
             'weapon' => $weapon,
             'is_complete' => $this->stagingService->isStagingComplete($fieldUser, $weapon),
+            'is_locked' => $this->stagingService->isLocked($fieldUser, $weapon),
         ]);
 
         return view('revista-armas.guest.weapons', [
@@ -66,6 +67,7 @@ class RevistaGuestWeaponController extends Controller
                 ];
             })->values(),
             'is_complete' => $this->stagingService->isStagingComplete($fieldUser, $weapon),
+            'locked' => $this->stagingService->isLocked($fieldUser, $weapon),
         ]);
     }
 }

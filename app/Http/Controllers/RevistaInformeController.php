@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\RevistaReport;
 use App\Models\User;
+use App\Services\Revista\RevistaReportBatchService;
 use App\Services\Revista\RevistaReportService;
 use App\Services\RevistaArmasScopeService;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,7 @@ class RevistaInformeController extends Controller
 
     public function __construct(
         private readonly RevistaReportService $reports,
+        private readonly RevistaReportBatchService $batch,
         private readonly RevistaArmasScopeService $scopeService,
     ) {
         $this->middleware(['auth', 'revista.staff']);
@@ -62,6 +64,55 @@ class RevistaInformeController extends Controller
             $this->reports->fileName($report, $format === 'pdf' ? 'pdf' : 'docx'),
             ['Content-Type' => $file->mime_type],
         );
+    }
+
+    public function generate(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'weapon_ids' => ['required', 'array', 'min:1'],
+            'weapon_ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $staff = $request->user();
+        $weaponIds = array_map('intval', $data['weapon_ids']);
+        $decision = $this->batch->resolveDecision($staff, $weaponIds, $request->input('report_decision'));
+
+        if ($decision['blocked']) {
+            return back()->with('revista_warning', __('No tiene permiso para reemplazar alguno de los informes existentes. Cree un informe nuevo o pida a un administrador.'));
+        }
+
+        if ($this->batch->eligibleGroups($staff, $weaponIds)->isEmpty()) {
+            return back()->with('revista_warning', __('Ninguna de las armas seleccionadas tiene las fotos aceptadas en este periodo. Acepte primero las fotos.'));
+        }
+
+        if ($decision['needs_decision']) {
+            return back()->with('revista_conflict', [
+                'action' => route('revista-armas.informes.generate'),
+                'weapon_ids' => $weaponIds,
+                'filters' => $request->only(['q', 'estado', 'usuario', 'impronta']),
+                'reports' => $decision['conflicts'],
+            ]);
+        }
+
+        $result = $this->batch->generate($staff, $weaponIds, $decision['replace']);
+
+        $redirect = back()
+            ->with('status', trans_choice(
+                '{1} Informe generado con 1 arma.|[2,*] Informe generado con :count armas.',
+                $result['generated'],
+                ['count' => $result['generated']]
+            ))
+            ->with('revista_reports', $result['reports']->pluck('id')->all());
+
+        if ($result['skipped'] > 0) {
+            $redirect->with('revista_warning', trans_choice(
+                '{1} 1 arma se omitió por no tener fotos aceptadas en este periodo.|[2,*] :count armas se omitieron por no tener fotos aceptadas en este periodo.',
+                $result['skipped'],
+                ['count' => $result['skipped']]
+            ));
+        }
+
+        return $redirect;
     }
 
     public function destroy(Request $request, RevistaReport $report): RedirectResponse

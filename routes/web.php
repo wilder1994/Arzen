@@ -331,6 +331,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/cumplimiento', [\App\Http\Controllers\RevistaCumplimientoController::class, 'index'])->name('cumplimiento.index');
         Route::get('/cumplimiento/exportar', [\App\Http\Controllers\RevistaCumplimientoController::class, 'export'])->name('cumplimiento.export');
         Route::get('/informes', [\App\Http\Controllers\RevistaInformeController::class, 'index'])->name('informes.index');
+        Route::post('/informes/generar', [\App\Http\Controllers\RevistaInformeController::class, 'generate'])->name('informes.generate');
         Route::delete('/informes/{report}', [\App\Http\Controllers\RevistaInformeController::class, 'destroy'])->whereNumber('report')->name('informes.destroy');
         Route::get('/informes/{report}/{format}', [\App\Http\Controllers\RevistaInformeController::class, 'download'])
             ->whereIn('format', ['pdf', 'word'])

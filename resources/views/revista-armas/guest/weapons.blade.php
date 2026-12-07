@@ -20,8 +20,10 @@
                         @endif
                         <p class="mt-1 text-sm text-slate-600">{{ $weapon->weapon_type ?? '—' }} · {{ $weapon->brand ?? '—' }} · {{ $weapon->caliber ?? '—' }}</p>
                     </div>
-                    <span data-revista-guest-status>
-                        @if ($row['is_complete'])
+                    <span data-revista-guest-status data-locked="{{ $row['is_locked'] ? 1 : 0 }}">
+                        @if ($row['is_locked'])
+                            <span class="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-semibold text-emerald-600">{{ __('Aceptadas') }}</span>
+                        @elseif ($row['is_complete'])
                             <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">✓</span>
                         @else
                             <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-500/15 text-red-500">✕</span>
@@ -68,6 +70,7 @@
                 const row = document.querySelector(`[data-revista-weapon-id="${weaponId}"]`);
                 const cell = row?.querySelector('[data-revista-guest-status]');
                 if (!cell) return;
+                if (cell.dataset.locked === '1') return;
                 cell.innerHTML = isComplete
                     ? '<span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.55)]">✓</span>'
                     : '<span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-500/15 text-red-500 shadow-[0_0_10px_rgba(239,68,68,0.45)]">✕</span>';
@@ -77,6 +80,8 @@
             const txtRefreshing = @json(__('Actualizando fotos…'));
             const txtRetake = @json(__('✓ Guardada · toque para retomar'));
             const txtTake = @json(__('Toque para tomar la foto'));
+            const txtLocked = @json(__('Estas fotos ya fueron aceptadas: se pueden ver, pero ya no se pueden cambiar.'));
+            const txtAccepted = @json(__('✓ Aceptada'));
             const txtGridError = @json(__('No se pudieron actualizar las miniaturas. Cierre y vuelva a abrir.'));
 
             const setGridBusy = (busy) => {
@@ -127,6 +132,11 @@
             const renderSlots = (data) => {
                 if (!slotGrid) return;
                 slotGrid.innerHTML = '';
+                const locked = Boolean(data.locked);
+                if (gridHint) {
+                    gridHint.textContent = locked ? txtLocked : '';
+                    gridHint.classList.toggle('hidden', !locked);
+                }
                 (data.slots || []).forEach((slot) => {
                     const cell = document.createElement('button');
                     cell.type = 'button';
@@ -136,9 +146,13 @@
                         ? `${slot.url}${slot.url.includes('?') ? '&' : '?'}t=${Date.now()}`
                         : '';
                     const camera = '<span class="revista-slot-camera" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/></svg></span>';
-                    cell.innerHTML = `<div class="revista-slot-frame">${slot.url ? `<img src="${thumbUrl}" alt="" onerror="this.remove()">` : ''}${camera}</div><div class="mt-1 text-xs font-semibold">${label}</div><div class="text-xs ${slot.url ? 'text-emerald-700' : 'text-slate-500'}">${slot.url ? txtRetake : txtTake}</div>`;
+                    cell.innerHTML = `<div class="revista-slot-frame">${slot.url ? `<img src="${thumbUrl}" alt="" onerror="this.remove()">` : ''}${camera}</div><div class="mt-1 text-xs font-semibold">${label}</div><div class="text-xs ${slot.url ? 'text-emerald-700' : 'text-slate-500'}">${locked ? txtAccepted : (slot.url ? txtRetake : txtTake)}</div>`;
+                    if (locked) {
+                        cell.classList.add('revista-slot-card--locked');
+                        cell.querySelector('.revista-slot-camera')?.remove();
+                    }
                     cell.addEventListener('click', () => {
-                        if (capture.isUploading?.()) return;
+                        if (locked || capture.isUploading?.()) return;
                         capture.openSlot(activeStoreUrl, slot.description);
                     });
                     slotGrid.appendChild(cell);

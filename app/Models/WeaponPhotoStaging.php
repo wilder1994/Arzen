@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,7 +15,28 @@ class WeaponPhotoStaging extends Model
         'weapon_id',
         'description',
         'file_id',
+        'accepted_at',
+        'accepted_by',
     ];
+
+    protected $casts = [
+        'accepted_at' => 'datetime',
+    ];
+
+    public function scopePending(Builder $query): Builder
+    {
+        return $query->whereNull('accepted_at');
+    }
+
+    public function scopeAccepted(Builder $query): Builder
+    {
+        return $query->whereNotNull('accepted_at');
+    }
+
+    public function isAccepted(): bool
+    {
+        return $this->accepted_at !== null;
+    }
 
     public function fieldUser(): BelongsTo
     {

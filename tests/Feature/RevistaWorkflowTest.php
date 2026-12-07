@@ -103,7 +103,7 @@ class RevistaWorkflowTest extends TestCase
             ->assertOk()->assertSee('FLT-A')->assertSee('FLT-B');
     }
 
-    public function test_bulk_accept_promotes_photos_marks_imprint_and_generates_both_reports(): void
+    public function test_bulk_accept_promotes_photos_marks_imprint_and_does_not_generate_reports_until_asked(): void
     {
         [$responsible, $weaponA] = $this->responsibleWithWeapon('ACC-A');
         $weaponB = $this->extraWeapon($responsible, 'ACC-B');
@@ -115,7 +115,10 @@ class RevistaWorkflowTest extends TestCase
         $this->actingAs($responsible)
             ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])
             ->assertRedirect()
-            ->assertSessionHas('revista_reports');
+            ->assertSessionHas('status')
+            ->assertSessionMissing('revista_reports');
+
+        $this->assertSame(0, RevistaReport::query()->count());
 
         foreach ([$weaponA, $weaponB] as $weapon) {
             $weapon->refresh();
@@ -123,7 +126,12 @@ class RevistaWorkflowTest extends TestCase
             $this->assertSame($responsible->id, (int) $weapon->imprint_received_by);
             $this->assertSame(5, WeaponPhoto::query()->where('weapon_id', $weapon->id)->count());
         }
-        $this->assertSame(0, WeaponPhotoStaging::query()->count());
+        $this->assertSame(10, WeaponPhotoStaging::query()->whereNotNull('accepted_at')->count());
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])
+            ->assertRedirect()
+            ->assertSessionHas('revista_reports');
 
         $report = RevistaReport::query()->firstOrFail();
         $this->assertSame(2, $report->weapons_count);
@@ -553,30 +561,29 @@ class RevistaWorkflowTest extends TestCase
         }
     }
 
-    public function test_accepting_weapons_already_in_a_period_report_asks_for_a_decision(): void
+    public function test_generating_a_report_for_weapons_already_in_a_period_report_asks_for_a_decision(): void
     {
         [$responsible, $weaponA] = $this->responsibleWithWeapon('DUP-A');
         $weaponB = $this->extraWeapon($responsible, 'DUP-B');
         $field = $this->fieldUser($responsible);
         $field->fieldWeapons()->attach([$weaponA->id, $weaponB->id], ['assigned_by_user_id' => $responsible->id]);
-
         $this->stageComplete($field, $weaponA);
         $this->stageComplete($field, $weaponB);
-        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])->assertRedirect();
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]]);
+
+        $this->actingAs($responsible)->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])->assertSessionHas('revista_reports');
         $first = RevistaReport::query()->firstOrFail();
 
-        $this->stageComplete($field, $weaponA);
-
         $this->actingAs($responsible)
-            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id]])
+            ->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weaponA->id]])
             ->assertSessionHas('revista_conflict', fn (array $conflict) => $conflict['reports'][0]['id'] === $first->id
-                && $conflict['reports'][0]['serials'] === ['DUP-A']);
+                && $conflict['reports'][0]['serials'] === ['DUP-A']
+                && $conflict['action'] === route('revista-armas.informes.generate'));
 
         $this->assertSame(1, RevistaReport::query()->count());
-        $this->assertSame(5, WeaponPhotoStaging::query()->where('weapon_id', $weaponA->id)->count());
 
         $this->actingAs($responsible)
-            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id], 'report_decision' => 'replace'])
+            ->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weaponA->id], 'report_decision' => 'replace'])
             ->assertSessionHas('status');
 
         $this->assertNull(RevistaReport::query()->find($first->id));
@@ -591,32 +598,168 @@ class RevistaWorkflowTest extends TestCase
         [$responsible, $weapon] = $this->responsibleWithWeapon('DUP-C');
         $field = $this->fieldUser($responsible);
         $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
-
         $this->stageComplete($field, $weapon);
         $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
-        $this->stageComplete($field, $weapon);
-        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id], 'report_decision' => 'new'])
+
+        $this->actingAs($responsible)->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weapon->id]]);
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weapon->id], 'report_decision' => 'new'])
             ->assertSessionHas('status');
 
         $this->assertSame(2, RevistaReport::query()->count());
     }
 
-    public function test_single_approval_returns_conflict_json_before_accepting(): void
+    public function test_report_requires_accepted_photos_in_the_period(): void
     {
-        [$responsible, $weapon] = $this->responsibleWithWeapon('DUP-D');
+        [$responsible, $weapon] = $this->responsibleWithWeapon('RPT-A');
         $field = $this->fieldUser($responsible);
         $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
-
-        $this->stageComplete($field, $weapon);
-        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
         $this->stageComplete($field, $weapon);
 
         $this->actingAs($responsible)
-            ->postJson(route('revista-armas.review.approve', ['weapon' => $weapon->id, 'fieldUser' => $field->id]))
-            ->assertStatus(409)
-            ->assertJsonPath('conflict.reports.0.serials.0', 'DUP-D');
+            ->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weapon->id]])
+            ->assertSessionHas('revista_warning');
+
+        $this->assertSame(0, RevistaReport::query()->count());
+    }
+
+    public function test_bulk_accept_asks_for_confirmation_when_some_weapons_were_already_accepted(): void
+    {
+        [$responsible, $weaponA] = $this->responsibleWithWeapon('CNF-A');
+        $weaponB = $this->extraWeapon($responsible, 'CNF-B');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach([$weaponA->id, $weaponB->id], ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weaponA);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id]]);
+        $this->stageComplete($field, $weaponB);
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])
+            ->assertSessionHas('revista_accept_confirm', fn (array $c) => $c['to_accept'] === 1 && $c['already'] === 1);
+
+        $this->assertSame(5, WeaponPhotoStaging::query()->where('weapon_id', $weaponB->id)->whereNull('accepted_at')->count());
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id], 'confirm_accept' => 1])
+            ->assertSessionHas('status');
+
+        $this->assertSame(0, WeaponPhotoStaging::query()->whereNull('accepted_at')->count());
+        $this->assertSame(0, RevistaReport::query()->count());
+    }
+
+    public function test_accepted_photos_stay_visible_but_locked_for_the_field_user(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('LCK-A');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+
+        $beforeAccept = $this->withSession(['revista_field_user_id' => $field->id])
+            ->getJson(route('revista-armas.guest.weapons.staging-state', $weapon))->assertOk()->json();
+        $this->assertFalse($beforeAccept['locked']);
+
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
+        auth()->logout();
+
+        $state = $this->withSession(['revista_field_user_id' => $field->id])
+            ->getJson(route('revista-armas.guest.weapons.staging-state', $weapon))->assertOk()->json();
+        $this->assertTrue($state['locked']);
+        $this->assertNotNull($state['slots'][0]['url']);
+
+        $this->withSession(['revista_field_user_id' => $field->id])
+            ->post(route('revista-armas.guest.weapons.photos.store', $weapon), [
+                'photo' => UploadedFile::fake()->image('nueva.jpg'),
+                'description' => RevistaWeaponPhotoSlots::keys()[0],
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(422);
 
         $this->assertSame(5, WeaponPhotoStaging::query()->where('weapon_id', $weapon->id)->count());
+    }
+
+    public function test_field_user_can_still_change_photos_before_they_are_accepted(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('CHG-A');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+        $slot = RevistaWeaponPhotoSlots::keys()[0];
+        $oldFileId = WeaponPhotoStaging::query()->where('description', $slot)->value('file_id');
+
+        $this->withSession(['revista_field_user_id' => $field->id])
+            ->post(route('revista-armas.guest.weapons.photos.store', $weapon), [
+                'photo' => UploadedFile::fake()->image('retoma.jpg'),
+                'description' => $slot,
+            ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $this->assertNotSame($oldFileId, WeaponPhotoStaging::query()->where('description', $slot)->value('file_id'));
+        $this->assertSame(5, WeaponPhotoStaging::query()->where('weapon_id', $weapon->id)->count());
+    }
+
+    public function test_staging_photos_are_cleaned_only_when_the_next_period_starts(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('CLN-A');
+        $field = $this->fieldUser($responsible);
+        $field->update(['field_day_start' => 1, 'field_day_end' => 5, 'field_period_months' => 1, 'field_period_start' => '2026-01-01']);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+        WeaponPhotoStaging::query()->update(['created_at' => '2026-03-02 09:00:00']);
+
+        $cleanup = app(\App\Services\Revista\RevistaStagingCleanupService::class);
+
+        $this->assertSame(0, $cleanup->clearStaleFor($field->fresh(), \Carbon\Carbon::parse('2026-03-20')));
+        $this->assertSame(5, WeaponPhotoStaging::query()->count());
+
+        $this->assertSame(5, $cleanup->clearStaleFor($field->fresh(), \Carbon\Carbon::parse('2026-04-01 08:00')));
+        $this->assertSame(0, WeaponPhotoStaging::query()->count());
+        $this->assertSame(0, File::query()->where('path', 'like', '%/staging/%')->count());
+    }
+
+    public function test_pending_photos_trigger_a_daily_email_in_the_five_days_before_the_next_period(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        [$responsible, $weapon] = $this->responsibleWithWeapon('NTF-A');
+        $field = $this->fieldUser($responsible);
+        $field->update(['field_day_start' => 1, 'field_day_end' => 5, 'field_period_months' => 1, 'field_period_start' => '2026-01-01']);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+
+        $notifier = app(\App\Services\Revista\RevistaPendingAcceptanceNotifier::class);
+
+        \Carbon\Carbon::setTestNow('2026-03-10 07:00');
+        $this->assertSame(0, $notifier->notifyDaily());
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        \Carbon\Carbon::setTestNow('2026-03-28 07:00');
+        $this->assertSame(1, $notifier->notifyDaily());
+        \Carbon\Carbon::setTestNow('2026-03-28 18:00');
+        $this->assertSame(0, $notifier->notifyDaily());
+        \Carbon\Carbon::setTestNow('2026-03-29 07:00');
+        $this->assertSame(1, $notifier->notifyDaily());
+        \Carbon\Carbon::setTestNow();
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaPendingAcceptanceMail::class, function ($mail) use ($responsible) {
+            return $mail->hasTo($responsible->email)
+                && $mail->serials === ['NTF-A']
+                && $mail->cleanupOn === '01/04/2026'
+                && str_contains($mail->render(), '01/04/2026');
+        });
+    }
+
+    public function test_accepted_photos_do_not_trigger_pending_emails(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        [$responsible, $weapon] = $this->responsibleWithWeapon('NTF-B');
+        $field = $this->fieldUser($responsible);
+        $field->update(['field_day_start' => 1, 'field_day_end' => 5, 'field_period_months' => 1, 'field_period_start' => '2026-01-01']);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
+
+        \Carbon\Carbon::setTestNow('2026-03-29 07:00');
+        $this->assertSame(0, app(\App\Services\Revista\RevistaPendingAcceptanceNotifier::class)->notifyDaily());
+        \Carbon\Carbon::setTestNow();
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
     }
 
     public function test_only_admin_can_delete_reports_and_files_are_removed(): void
@@ -626,6 +769,7 @@ class RevistaWorkflowTest extends TestCase
         $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
         $this->stageComplete($field, $weapon);
         $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
+        $this->actingAs($responsible)->post(route('revista-armas.informes.generate'), ['weapon_ids' => [$weapon->id]]);
 
         $report = RevistaReport::query()->with(['pdfFile', 'docxFile'])->firstOrFail();
         $pdfPath = $report->pdfFile->path;
@@ -643,7 +787,6 @@ class RevistaWorkflowTest extends TestCase
         $this->assertSame(0, File::query()->whereIn('id', [$report->pdf_file_id, $report->docx_file_id])->count());
         $this->assertDatabaseHas('audit_logs', ['action' => 'delete_revista_report', 'auditable_id' => $report->id]);
     }
-
     private function responsibleWithWeapon(string $serial): array
     {
         $responsible = User::factory()->create([

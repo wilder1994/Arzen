@@ -6,10 +6,11 @@ use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponPhotoStaging;
 use App\Services\FieldRevistaAssignmentService;
-use App\Services\Revista\RevistaAccessNotifier;
 use App\Services\Revista\RevistaAcceptanceService;
+use App\Services\Revista\RevistaDailySweep;
 use App\Services\Revista\RevistaWeaponListQuery;
 use App\Services\RevistaArmasScopeService;
+use App\Models\RevistaAcceptance;
 use App\Models\RevistaReport;
 use Illuminate\Http\RedirectResponse;
 use App\Support\RevistaWeaponPhotoSlots;
@@ -29,7 +30,7 @@ class RevistaArmasController extends Controller
         private readonly FieldRevistaAssignmentService $assignmentService,
         private readonly RevistaWeaponListQuery $listQuery,
         private readonly RevistaAcceptanceService $acceptance,
-        private readonly RevistaAccessNotifier $accessNotifier,
+        private readonly RevistaDailySweep $dailySweep,
     ) {
         $this->middleware(['auth', 'revista.staff']);
     }
@@ -37,7 +38,7 @@ class RevistaArmasController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $this->accessNotifier->sweepOncePerDay();
+        $this->dailySweep->runOncePerDay();
         $filters = $this->listQuery->filtersFrom($request);
 
         $weapons = $this->listQuery
@@ -53,8 +54,14 @@ class RevistaArmasController extends Controller
 
         $weaponIds = $weapons->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
         $stagingByWeapon = $this->stagingProgress($weaponIds);
+        $acceptedIds = RevistaAcceptance::query()
+            ->where('period', now()->format('Y-m'))
+            ->whereIn('weapon_id', $weaponIds)
+            ->pluck('weapon_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
 
-        $rows = $weapons->getCollection()->map(function (Weapon $weapon) use ($stagingByWeapon) {
+        $rows = $weapons->getCollection()->map(function (Weapon $weapon) use ($stagingByWeapon, $acceptedIds) {
             $official = $weapon->photos
                 ->whereIn('description', RevistaWeaponPhotoSlots::keys())
                 ->pluck('description')
@@ -70,6 +77,7 @@ class RevistaArmasController extends Controller
                     ? RevistaWeaponListQuery::STATUS_REVIEW
                     : ($official >= RevistaWeaponPhotoSlots::requiredCount() ? RevistaWeaponListQuery::STATUS_DONE : RevistaWeaponListQuery::STATUS_PENDING),
                 'imprint' => $weapon->imprintIsCurrent(),
+                'accepted' => in_array($weapon->id, $acceptedIds, true),
             ];
         });
 
@@ -92,44 +100,43 @@ class RevistaArmasController extends Controller
         ]);
 
         $weaponIds = array_map('intval', $data['weapon_ids']);
-        $decision = $this->acceptance->resolveDecision($request->user(), $weaponIds, $request->input('report_decision'));
+        $preview = $this->acceptance->preview($request->user(), $weaponIds);
 
-        if ($decision['blocked']) {
-            return back()->with('revista_warning', __('No tiene permiso para reemplazar alguno de los informes existentes. Cree un informe nuevo o pida a un administrador.'));
+        if ($preview['to_accept'] === 0) {
+            return back()->with('revista_warning', $preview['already'] > 0
+                ? __('Las armas seleccionadas ya fueron aceptadas en este periodo.')
+                : __('Ninguna de las armas seleccionadas tiene las cinco fotos completas para aceptar.'));
         }
 
-        if ($decision['needs_decision']) {
-            return back()->with('revista_conflict', [
+        if ($preview['already'] > 0 && ! $request->boolean('confirm_accept')) {
+            return back()->with('revista_accept_confirm', [
                 'action' => route('revista-armas.accept'),
                 'weapon_ids' => $weaponIds,
                 'filters' => $request->only(['q', 'estado', 'usuario', 'impronta']),
-                'reports' => $decision['conflicts'],
+                'to_accept' => $preview['to_accept'],
+                'already' => $preview['already'],
             ]);
         }
 
-        $result = $this->acceptance->acceptMany($request->user(), $weaponIds, $decision['replace']);
-
-        if ($result['accepted'] === 0) {
-            return back()->with('revista_warning', __('Ninguna de las armas seleccionadas tiene las cinco fotos completas para aceptar.'));
-        }
+        $result = $this->acceptance->acceptMany($request->user(), $weaponIds);
 
         $redirect = back()->with('status', trans_choice(
-            '{1} 1 arma aceptada. Se generó el informe.|[2,*] :count armas aceptadas. Se generó el informe.',
+            '{1} 1 arma aceptada. Se actualizaron sus imágenes y su impronta.|[2,*] :count armas aceptadas. Se actualizaron sus imágenes y su impronta.',
             $result['accepted'],
             ['count' => $result['accepted']]
-        ))->with('revista_reports', $result['reports']->pluck('id')->all());
+        ));
 
-        if ($result['skipped'] > 0) {
-            $redirect->with('revista_warning', trans_choice(
-                '{1} 1 arma se omitió por no tener las cinco fotos completas.|[2,*] :count armas se omitieron por no tener las cinco fotos completas.',
-                $result['skipped'],
-                ['count' => $result['skipped']]
-            ));
+        $notes = array_filter([
+            $result['already'] > 0 ? trans_choice('{1} 1 arma ya estaba aceptada.|[2,*] :count armas ya estaban aceptadas.', $result['already'], ['count' => $result['already']]) : null,
+            $result['skipped'] > 0 ? trans_choice('{1} 1 arma se omitió por no tener las cinco fotos completas.|[2,*] :count armas se omitieron por no tener las cinco fotos completas.', $result['skipped'], ['count' => $result['skipped']]) : null,
+        ]);
+
+        if ($notes !== []) {
+            $redirect->with('revista_warning', implode(' ', $notes));
         }
 
         return $redirect;
     }
-
     /**
      * @param  list<int>  $weaponIds
      * @return array<int, array{count: int, complete: bool, users: list<string>}>
@@ -141,6 +148,7 @@ class RevistaArmasController extends Controller
         }
 
         $rows = WeaponPhotoStaging::query()
+            ->pending()
             ->with('fieldUser:id,name')
             ->whereIn('weapon_id', $weaponIds)
             ->whereIn('description', RevistaWeaponPhotoSlots::keys())
@@ -267,6 +275,7 @@ class RevistaArmasController extends Controller
         $official = $weapon->photos->keyBy('description');
 
         $staging = WeaponPhotoStaging::query()
+            ->pending()
             ->with(['file', 'fieldUser:id,name'])
             ->where('weapon_id', $weapon->id)
             ->whereIn('description', RevistaWeaponPhotoSlots::keys())

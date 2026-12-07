@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\File;
+use App\Models\RevistaAcceptance;
 use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponPhoto;
@@ -133,6 +134,19 @@ class WeaponPhotoStagingService
             ->all();
     }
 
+    /**
+     * Las fotos ya aceptadas quedan visibles pero el usuario de campo no puede cambiarlas
+     * hasta que el sistema las limpie al iniciar el siguiente periodo.
+     */
+    public function isLocked(User $fieldUser, Weapon $weapon): bool
+    {
+        return WeaponPhotoStaging::query()
+            ->where('user_id', $fieldUser->id)
+            ->where('weapon_id', $weapon->id)
+            ->accepted()
+            ->exists();
+    }
+
     public function isStagingComplete(User $fieldUser, Weapon $weapon): bool
     {
         return $this->stagingCount($fieldUser, $weapon) >= RevistaWeaponPhotoSlots::requiredCount();
@@ -173,6 +187,12 @@ class WeaponPhotoStagingService
 
         if (! $fieldUser->fieldWeapons()->where('weapons.id', $weapon->id)->exists()) {
             abort(403);
+        }
+
+        if ($this->isLocked($fieldUser, $weapon)) {
+            throw ValidationException::withMessages([
+                'photo' => __('Las fotos de esta arma ya fueron aceptadas y no se pueden cambiar.'),
+            ]);
         }
 
         $path = $file->store(
@@ -221,6 +241,7 @@ class WeaponPhotoStagingService
     {
         $stagingRows = WeaponPhotoStaging::query()
             ->with('file')
+            ->pending()
             ->where('user_id', $fieldUser->id)
             ->where('weapon_id', $weapon->id)
             ->whereIn('description', RevistaWeaponPhotoSlots::keys())
@@ -237,11 +258,18 @@ class WeaponPhotoStagingService
                 $this->promoteStagingRowToOfficial($reviewer, $weapon, $staging);
             }
 
+            // Las fotos aceptadas siguen visibles (bloqueadas) hasta que inicie el siguiente periodo.
             WeaponPhotoStaging::query()
+                ->pending()
                 ->where('user_id', $fieldUser->id)
                 ->where('weapon_id', $weapon->id)
                 ->whereIn('description', RevistaWeaponPhotoSlots::keys())
-                ->delete();
+                ->update(['accepted_at' => now(), 'accepted_by' => $reviewer->id]);
+
+            RevistaAcceptance::query()->updateOrCreate(
+                ['weapon_id' => $weapon->id, 'period' => now()->format('Y-m')],
+                ['field_user_id' => $fieldUser->id, 'accepted_by' => $reviewer->id, 'accepted_at' => now()],
+            );
 
             AuditLog::create([
                 'user_id' => $reviewer->id,
@@ -286,6 +314,7 @@ class WeaponPhotoStagingService
     {
         $stagingRows = WeaponPhotoStaging::query()
             ->with('file')
+            ->pending()
             ->where('user_id', $fieldUser->id)
             ->where('weapon_id', $weapon->id)
             ->whereIn('description', RevistaWeaponPhotoSlots::keys())
@@ -352,9 +381,6 @@ class WeaponPhotoStagingService
             'file_id' => $officialFile->id,
             'description' => $staging->description,
         ]);
-
-        Storage::disk($stagingFile->disk)->delete($stagingFile->path);
-        $stagingFile->delete();
 
         AuditLog::create([
             'user_id' => $reviewer->id,

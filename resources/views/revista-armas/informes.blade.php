@@ -3,7 +3,7 @@
         <div class="pf pf-head">
             <div class="pf-head__title">
                 <h2>{{ __('Revista armas') }}</h2>
-                <span class="pf-head__sub">{{ __('Informes con membrete generados al aceptar fotos') }}</span>
+                <span class="pf-head__sub">{{ __('Informes con membrete generados desde el listado de armas') }}</span>
             </div>
         </div>
     </x-slot>
@@ -47,7 +47,7 @@
                             </span>
                         </div>
                     @empty
-                        <div class="pf-empty">{{ __('Aún no hay informes. Se generan al aceptar las fotos de un arma.') }}</div>
+                        <div class="pf-empty">{{ __('Aún no hay informes. Se generan desde Armas, marcando armas con fotos aceptadas.') }}</div>
                     @endforelse
                 </div>
 

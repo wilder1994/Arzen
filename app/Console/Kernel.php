@@ -12,7 +12,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        $schedule->command('revista:notify-windows')->dailyAt('06:00')->withoutOverlapping();
+        $schedule->command('revista:sweep')->dailyAt('06:00')->withoutOverlapping();
     }
 
     /**

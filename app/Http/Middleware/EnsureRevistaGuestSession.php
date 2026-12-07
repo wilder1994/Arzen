@@ -24,6 +24,8 @@ final class EnsureRevistaGuestSession
                 ->withErrors(['email' => __('El ingreso de campo no está vigente.')]);
         }
 
+        app(\App\Services\Revista\RevistaStagingCleanupService::class)->clearStaleForOncePerDay($fieldUser);
+
         $request->attributes->set('revista_field_user', $fieldUser);
 
         return $next($request);

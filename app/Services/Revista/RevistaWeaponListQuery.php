@@ -112,6 +112,7 @@ final class RevistaWeaponListQuery
             ->selectRaw('1')
             ->from($table)
             ->whereColumn($table.'.weapon_id', 'weapons.id')
+            ->whereNull($table.'.accepted_at')
             ->whereIn($table.'.description', $keys);
     }
 

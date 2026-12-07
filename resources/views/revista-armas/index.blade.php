@@ -117,7 +117,8 @@
                         <span class="pf-toolbar__meta" data-bulk-hint></span>
                         <span class="pf-toolbar__spacer"></span>
                         <button type="button" class="pf-link" data-bulk-clear>{{ __('Quitar selección') }}</button>
-                        <button type="submit" class="pf-btn pf-btn--primary" data-bulk-accept disabled>{{ __('Aceptar fotos y generar informe') }}</button>
+                        <button type="submit" class="pf-btn" data-bulk-report formaction="{{ route('revista-armas.informes.generate') }}" disabled title="{{ __('Genera el informe con las armas marcadas que ya tienen las fotos aceptadas en este periodo.') }}">{{ __('Generar informe') }}</button>
+                        <button type="submit" class="pf-btn pf-btn--primary" data-bulk-accept disabled title="{{ __('Pasa las fotos a la ficha del arma y marca la impronta. No genera informe.') }}">{{ __('Aceptar fotos') }}</button>
                     </div>
 
                     <div class="pf-table">
@@ -139,7 +140,7 @@
                                 $weapon = $row['weapon'];
                                 $staging = $row['staging'];
                             @endphp
-                            <div class="pf-row rv-row rv-row--weapons" data-weapon-row data-complete="{{ $staging && $staging['complete'] ? 1 : 0 }}">
+                            <div class="pf-row rv-row rv-row--weapons" data-weapon-row data-complete="{{ $staging && $staging['complete'] ? 1 : 0 }}" data-accepted="{{ $row['accepted'] ? 1 : 0 }}">
                                 <span>
                                     <input type="checkbox" name="weapon_ids[]" value="{{ $weapon->id }}" data-select aria-label="{{ $weapon->serial_number }}">
                                 </span>
@@ -164,7 +165,7 @@
                                         <i class="pf-dot pf-dot--warn"></i>
                                         {{ __('En revisión') }} · <span class="pf-num">{{ $staging['count'] }}/{{ $required }}</span>
                                     @elseif ($row['status'] === $Status::STATUS_DONE)
-                                        <i class="pf-dot pf-dot--ok"></i> {{ __('Al día') }}
+                                        <i class="pf-dot pf-dot--ok"></i> {{ __('Al día') }}@if ($row['accepted']) · <span class="pf-tag">{{ __('Aceptada') }}</span>@endif
                                     @else
                                         <i class="pf-dot"></i> {{ __('Pendiente') }} · <span class="pf-num">{{ $row['official'] }}/{{ $required }}</span>
                                     @endif
@@ -245,7 +246,7 @@
             </div>
             <div id="revista-photos-body" class="pf-modal__body"></div>
             <div class="pf-modal__footer">
-                <span class="pf-modal__note">{{ __('Al aceptar, las fotos pasan a la ficha del arma, se marca la impronta y se genera el informe.') }}</span>
+                <span class="pf-modal__note">{{ __('Al aceptar, las fotos pasan a la ficha del arma y se marca la impronta. El informe se genera aparte desde el listado.') }}</span>
                 <span class="pf-modal__actions">
                     <button type="button" class="pf-btn" data-revista-close>{{ __('Cerrar') }}</button>
                 </span>
@@ -253,6 +254,30 @@
         </div>
     </div>
 
+    <div id="revista-accept-confirm" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-accept-confirm-title">
+        <div class="pf-modal__backdrop" data-revista-close></div>
+        <div class="pf pf-modal__dialog pf-modal__dialog--md">
+            <div class="pf-modal__header">
+                <h3 class="pf-modal__title" id="revista-accept-confirm-title">{{ __('Confirmar aceptación') }}</h3>
+                <button type="button" class="pf-modal__close" data-revista-close aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+            <form method="POST" id="revista-accept-confirm-form" action="#">
+                @csrf
+                <input type="hidden" name="confirm_accept" value="1">
+                <div class="pf-modal__body">
+                    <p class="pf-modal__note" id="revista-accept-confirm-text" style="font-size: .75rem; color: var(--pf-text);"></p>
+                    <div id="revista-accept-confirm-fields"></div>
+                </div>
+                <div class="pf-modal__footer">
+                    <span class="pf-modal__note">{{ __('Las ya aceptadas no se modifican.') }}</span>
+                    <span class="pf-modal__actions">
+                        <button type="button" class="pf-btn" data-revista-close>{{ __('Cancelar') }}</button>
+                        <button type="submit" class="pf-btn pf-btn--primary">{{ __('Continuar') }}</button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    </div>
     <div id="revista-conflict" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-conflict-title">
         <div class="pf-modal__backdrop" data-revista-close></div>
         <div class="pf pf-modal__dialog pf-modal__dialog--md">
@@ -312,6 +337,7 @@
                     noPhoto: @json(__('Sin foto')),
                     unavailable: @json(__('Foto no disponible')),
                     report: @json(__('Informe')),
+                    acceptConfirm: @json(__('Se aceptarán :n armas. :a armas ya fueron aceptadas y no se modificarán. ¿Desea continuar o cancelar?')),
                     serials: @json(__('Armas en común')),
                     replaceReport: @json(__('Reemplazar informe')),
                     replaceReports: @json(__('Reemplazar informes')),
@@ -323,7 +349,7 @@
                     incomplete: @json(__('Incompleto')),
                     complete: @json(__('Completo')),
                     marked: @json(__(':n armas marcadas')),
-                    selectHint: @json(__(':n con las cinco fotos listas')),
+                    selectHint: @json(__(':n por aceptar · :a ya aceptadas')),
                     client: @json(__('Cliente')),
                     place: @json(__('Puesto o trabajador')),
                     type: @json(__('Tipo')),
@@ -355,16 +381,19 @@
                 const bulkCount = document.querySelector('[data-bulk-count]');
                 const bulkHint = document.querySelector('[data-bulk-hint]');
                 const bulkAccept = document.querySelector('[data-bulk-accept]');
+                const bulkReport = document.querySelector('[data-bulk-report]');
                 const checks = () => rows.map((row) => row.querySelector('[data-select]'));
 
                 const syncBulk = () => {
                     const selected = rows.filter((row) => row.querySelector('[data-select]').checked);
                     const ready = selected.filter((row) => row.dataset.complete === '1').length;
+                    const accepted = selected.filter((row) => row.dataset.accepted === '1').length;
                     rows.forEach((row) => row.classList.toggle('is-selected', row.querySelector('[data-select]').checked));
                     bulk.hidden = selected.length === 0;
                     bulkCount.textContent = selected.length;
-                    bulkHint.textContent = i18n.selectHint.replace(':n', ready);
-                    bulkAccept.disabled = ready === 0;
+                    bulkHint.textContent = i18n.selectHint.replace(':n', ready).replace(':a', accepted);
+                    bulkAccept.disabled = ready === 0 && accepted === 0;
+                    bulkReport.disabled = accepted === 0;
                     if (selectAll) {
                         selectAll.checked = selected.length > 0 && selected.length === rows.length;
                         selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
@@ -434,6 +463,20 @@
                     loadWeapons();
                 });
 
+                // Aceptación masiva con armas que ya estaban aceptadas
+                const acceptConfirm = @json(session('revista_accept_confirm'));
+                if (acceptConfirm) {
+                    const form = document.getElementById('revista-accept-confirm-form');
+                    form.action = acceptConfirm.action;
+                    const fields = [];
+                    (acceptConfirm.weapon_ids || []).forEach((id) => fields.push(['weapon_ids[]', id]));
+                    Object.entries(acceptConfirm.filters || {}).forEach(([name, value]) => fields.push([name, value]));
+                    document.getElementById('revista-accept-confirm-fields').innerHTML = fields
+                        .map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`).join('');
+                    document.getElementById('revista-accept-confirm-text').textContent = i18n.acceptConfirm
+                        .replace(':n', acceptConfirm.to_accept).replace(':a', acceptConfirm.already);
+                    open('revista-accept-confirm');
+                }
                 // Informes ya existentes con las mismas armas en el periodo
                 const conflictForm = document.getElementById('revista-conflict-form');
                 const showConflict = (conflict) => {
