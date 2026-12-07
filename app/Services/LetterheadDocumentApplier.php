@@ -85,11 +85,12 @@ class LetterheadDocumentApplier
 
         $nextRelationId = $this->nextRelationId($documentRels);
         $relationMap = [];
+        $mediaExtensions = [];
 
         foreach ($parts as $part) {
             $relationMap[$part['id']] = 'rId'.$nextRelationId;
             $nextRelationId++;
-            $this->copyStory($source, $target, $part['target']);
+            $this->copyStory($source, $target, $part['target'], $mediaExtensions);
             $documentRels = $this->appendRelationship(
                 $documentRels,
                 $relationMap[$part['id']],
@@ -107,7 +108,7 @@ class LetterheadDocumentApplier
 
         $this->put($target, 'word/_rels/document.xml.rels', $documentRels);
         $this->put($target, 'word/document.xml', $document);
-        $this->ensureContentTypes($target, $parts);
+        $this->ensureContentTypes($target, $parts, $mediaExtensions);
         $this->copyEvenAndOddHeaders($source, $target);
 
         $source->close();
@@ -251,7 +252,10 @@ class LetterheadDocumentApplier
         $this->put($target, 'word/styles.xml', str_replace('</w:styles>', $insert.'</w:styles>', $targetStyles));
     }
 
-    private function copyStory(ZipArchive $source, ZipArchive $target, string $targetName): void
+    /**
+     * @param  list<string>  $mediaExtensions
+     */
+    private function copyStory(ZipArchive $source, ZipArchive $target, string $targetName, array &$mediaExtensions): void
     {
         $xml = $source->getFromName('word/'.$targetName);
         if (! is_string($xml)) {
@@ -261,18 +265,21 @@ class LetterheadDocumentApplier
         $relsName = 'word/_rels/'.basename($targetName).'.rels';
         $rels = $source->getFromName($relsName);
         if (is_string($rels)) {
-            $rels = $this->copyRelatedMedia($source, $target, $rels);
+            $rels = $this->copyRelatedMedia($source, $target, $rels, $mediaExtensions);
             $this->put($target, $relsName, $rels);
         }
 
         $this->put($target, 'word/'.$targetName, $xml);
     }
 
-    private function copyRelatedMedia(ZipArchive $source, ZipArchive $target, string $rels): string
+    /**
+     * @param  list<string>  $mediaExtensions
+     */
+    private function copyRelatedMedia(ZipArchive $source, ZipArchive $target, string $rels, array &$mediaExtensions): string
     {
         $index = 1;
 
-        return preg_replace_callback('/Target="([^"]+)"/', function (array $match) use ($source, $target, &$index): string {
+        return preg_replace_callback('/Target="([^"]+)"/', function (array $match) use ($source, $target, &$index, &$mediaExtensions): string {
             $targetName = str_replace('\\', '/', $match[1]);
             if (! str_contains($targetName, 'media/')) {
                 return $match[0];
@@ -291,7 +298,7 @@ class LetterheadDocumentApplier
             } while ($target->locateName($stored) !== false);
 
             $this->put($target, $stored, $contents);
-            $this->ensureDefaultContentType($target, $extension);
+            $mediaExtensions[] = $extension;
 
             return 'Target="media/'.basename($stored).'"';
         }, $rels) ?? $rels;
@@ -352,13 +359,24 @@ class LetterheadDocumentApplier
     }
 
     /**
+     * Declara en una sola escritura los encabezados/pies y los tipos de imagen nuevos:
+     * ZipArchive no devuelve los cambios pendientes al releer, así que dos escrituras se pisarían.
+     *
      * @param  list<array{id: string, type: string, target: string}>  $parts
+     * @param  list<string>  $mediaExtensions
      */
-    private function ensureContentTypes(ZipArchive $target, array $parts): void
+    private function ensureContentTypes(ZipArchive $target, array $parts, array $mediaExtensions): void
     {
         $types = $target->getFromName('[Content_Types].xml');
         if (! is_string($types)) {
             return;
+        }
+
+        $additions = '';
+        foreach (array_unique($mediaExtensions) as $extension) {
+            if (! str_contains($types, 'Extension="'.$extension.'"')) {
+                $additions .= '<Default Extension="'.$extension.'" ContentType="'.$this->mimeFor($extension).'"/>';
+            }
         }
 
         foreach ($parts as $part) {
@@ -367,24 +385,19 @@ class LetterheadDocumentApplier
                 continue;
             }
             $kind = str_contains($part['type'], '/footer') ? 'footer' : 'header';
-            $types = str_replace(
-                '</Types>',
-                '<Override PartName="'.$name.'" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'.$kind.'+xml"/></Types>',
-                $types
-            );
+            $additions .= '<Override PartName="'.$name.'" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'.$kind.'+xml"/>';
         }
 
-        $this->put($target, '[Content_Types].xml', $types);
-    }
-
-    private function ensureDefaultContentType(ZipArchive $target, string $extension): void
-    {
-        $types = $target->getFromName('[Content_Types].xml');
-        if (! is_string($types) || str_contains($types, 'Extension="'.$extension.'"')) {
+        if ($additions === '') {
             return;
         }
 
-        $mime = match ($extension) {
+        $this->put($target, '[Content_Types].xml', str_replace('</Types>', $additions.'</Types>', $types));
+    }
+
+    private function mimeFor(string $extension): string
+    {
+        return match ($extension) {
             'jpg', 'jpeg' => 'image/jpeg',
             'gif' => 'image/gif',
             'bmp' => 'image/bmp',
@@ -395,14 +408,7 @@ class LetterheadDocumentApplier
             'wmf' => 'image/x-wmf',
             default => 'image/png',
         };
-
-        $this->put(
-            $target,
-            '[Content_Types].xml',
-            str_replace('</Types>', '<Default Extension="'.$extension.'" ContentType="'.$mime.'"/></Types>', $types)
-        );
     }
-
     private function appendRelationship(string $rels, string $id, string $type, string $target): string
     {
         $node = '<Relationship Id="'.$id.'" Type="'.$type.'" Target="'.$target.'"/>';

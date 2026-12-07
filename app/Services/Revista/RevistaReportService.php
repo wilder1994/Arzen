@@ -143,7 +143,7 @@ final class RevistaReportService
         $pages = array_chunk(array_map(fn (array $row) => $this->withDataUris($row), $rows), self::WEAPONS_PER_PAGE);
 
         $html = View::make('revista-armas.report-pdf', [
-            'branding' => $this->branding->html(),
+            'brandings' => $this->branding->htmlForPages(count($pages)),
             'periodLabel' => $this->periodLabel($report),
             'fieldUser' => $report->fieldUser,
             'generatedAt' => $report->created_at ?? now(),

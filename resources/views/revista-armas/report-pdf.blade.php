@@ -6,13 +6,13 @@
     <style>
         @page { margin: 128px 36px 92px; }
         body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #000; line-height: 1.25; }
-        .branding-top, .branding-bottom { position: fixed; left: 0; right: 0; }
+        .branding-top, .branding-bottom { position: absolute; left: 0; right: 0; }
         .branding-top { top: -116px; }
-        .branding-bottom { bottom: -78px; }
+        .branding-bottom { bottom: -125pt; }
         .branding-top img, .branding-bottom img { max-width: 100%; height: auto; }
         .heading { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 0 0 2px; }
         .meta { font-size: 8pt; color: #444; margin: 0 0 8px; }
-        .page { page-break-after: always; }
+        .page { position: relative; height: 540pt; page-break-after: always; }
         .page:last-child { page-break-after: auto; }
         .weapon { margin-bottom: 10px; page-break-inside: avoid; }
         .weapon-who { font-weight: bold; font-size: 9pt; margin: 0; }
@@ -25,15 +25,9 @@
     </style>
 </head>
 <body>
-    @if (! empty($branding['header']))
-        <div class="branding-top">{!! $branding['header'] !!}</div>
-    @endif
-    @if (! empty($branding['footer']))
-        <div class="branding-bottom">{!! $branding['footer'] !!}</div>
-    @endif
-
     @forelse ($pages as $pageIndex => $page)
         <div class="page">
+            @include('revista-armas.partials.report-pdf-branding', ['branding' => $brandings[$pageIndex] ?? []])
             @if ($pageIndex === 0)
                 <p class="heading">{{ __('Revista de armamento') }} — {{ $periodLabel }}</p>
                 <p class="meta">
@@ -64,6 +58,7 @@
             @endforeach
         </div>
     @empty
+        @include('revista-armas.partials.report-pdf-branding', ['branding' => $brandings[0] ?? []])
         <p class="heading">{{ __('Revista de armamento') }} — {{ $periodLabel }}</p>
     @endforelse
 </body>

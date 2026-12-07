@@ -94,9 +94,64 @@ final class LetterheadBranding
     }
 
     /**
+     * Membrete en HTML para vista previa o documentos de una sola página.
+     *
      * @return array{header: string, footer: string}
      */
     public function html(): array
+    {
+        return $this->htmlForPage(1, 1);
+    }
+
+    /**
+     * Membrete en HTML con los campos de paginación del Word ya resueltos para la página indicada.
+     * dompdf no evalúa los campos PAGE/NUMPAGES de Word, por eso se sustituyen aquí.
+     *
+     * @return array{header: string, footer: string}
+     */
+    public function htmlForPage(int $page, int $totalPages): array
+    {
+        return $this->paginate($this->rawHtml(), $page, $totalPages);
+    }
+
+    /**
+     * Un membrete por página (índice 0 = página 1) con "Página X de N" resuelto.
+     *
+     * @return list<array{header: string, footer: string}>
+     */
+    public function htmlForPages(int $totalPages): array
+    {
+        $markup = $this->rawHtml();
+        $total = max(1, $totalPages);
+
+        return array_map(fn (int $page): array => $this->paginate($markup, $page, $total), range(1, $total));
+    }
+
+    /**
+     * @param  array{header: string, footer: string}  $markup
+     * @return array{header: string, footer: string}
+     */
+    private function paginate(array $markup, int $page, int $totalPages): array
+    {
+        return [
+            'header' => $this->resolvePagination($markup['header'], $page, $totalPages),
+            'footer' => $this->resolvePagination($markup['footer'], $page, $totalPages),
+        ];
+    }
+
+    private function resolvePagination(string $markup, int $page, int $totalPages): string
+    {
+        return str_replace(
+            [LetterheadHtmlRenderer::PAGE_NUMBER_TOKEN, LetterheadHtmlRenderer::PAGE_COUNT_TOKEN],
+            [(string) max(1, $page), (string) max(1, $totalPages)],
+            $markup
+        );
+    }
+
+    /**
+     * @return array{header: string, footer: string}
+     */
+    private function rawHtml(): array
     {
         $markup = $this->htmlRenderer->render($this->documentPath());
         if ($markup['header'] !== '' || $markup['footer'] !== '') {

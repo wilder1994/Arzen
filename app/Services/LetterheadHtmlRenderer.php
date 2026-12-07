@@ -9,6 +9,10 @@ use ZipArchive;
 
 class LetterheadHtmlRenderer
 {
+    public const PAGE_NUMBER_TOKEN = '{PAGE_NUM}';
+
+    public const PAGE_COUNT_TOKEN = '{PAGE_COUNT}';
+
     /**
      * @return array{header: string, footer: string}
      */
@@ -297,10 +301,10 @@ class LetterheadHtmlRenderer
     {
         $instruction = strtoupper(trim($instruction));
         if (str_contains($instruction, 'NUMPAGES')) {
-            return '{PAGE_COUNT}';
+            return self::PAGE_COUNT_TOKEN;
         }
         if (str_contains($instruction, 'PAGE')) {
-            return '{PAGE_NUM}';
+            return self::PAGE_NUMBER_TOKEN;
         }
 
         return null;
