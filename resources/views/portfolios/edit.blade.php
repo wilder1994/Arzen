@@ -1,38 +1,47 @@
+@php
+    $stateLabels = [
+        'blocked' => __('Bloqueado'),
+        'assigned' => __('Asignado'),
+        'available' => __('Disponible'),
+    ];
+
+    $stateCounts = $clients
+        ->map(fn ($client): string => (int) ($blockedClientCounts[$client->id] ?? 0) > 0
+            ? 'blocked'
+            : (in_array($client->id, $assigned, true) ? 'assigned' : 'available'))
+        ->countBy();
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
-        <div class="sj-section-header portfolio-edit-header">
-            <div class="sj-section-header__main">
-                <p class="sj-section-header__eyebrow">{{ __('Cartera del responsable') }}</p>
-                <h2 class="sj-section-header__title">{{ __('Asignaciones de') }} {{ $user->name }}</h2>
-                <p class="sj-section-header__subtitle">
-                    {{ __('Selecciona los clientes que estarán bajo su responsabilidad y gestiona transferencias sin perder visibilidad de los bloqueos operativos.') }}
-                </p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <a href="{{ route('portfolios.index') }}" class="pf-head__back">&larr; {{ __('Asignaciones') }}</a>
+                <h2>{{ $user->name }}</h2>
+                <span class="pf-tag">{{ $user->isAdmin() ? __('Administrador') : __('Responsable') }}</span>
             </div>
 
-            <div class="portfolio-edit-header__stats">
-                <span class="portfolio-edit-header__stat">
-                    <strong>{{ $assignedCount }}</strong>
-                    {{ __('asignados') }}
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $assignedCount }}</span>
+                    <span class="pf-keystats__label">{{ __('asignados') }}</span>
                 </span>
-                <span class="portfolio-edit-header__stat">
-                    <strong>{{ $blockedCount }}</strong>
-                    {{ __('bloqueados') }}
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $blockedCount }}</span>
+                    <span class="pf-keystats__label">{{ __('bloqueados') }}</span>
                 </span>
-                <span class="portfolio-edit-header__stat">
-                    <strong>{{ $availableCount }}</strong>
-                    {{ __('disponibles') }}
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $availableCount }}</span>
+                    <span class="pf-keystats__label">{{ __('disponibles') }}</span>
                 </span>
-                <a href="{{ route('portfolios.index') }}" class="sj-ui-btn sj-ui-btn--ghost portfolio-edit-header__back">
-                    {{ __('Volver al tablero') }}
-                </a>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide">
+    <div class="py-4">
+        <div class="sj-page-shell sj-page-shell--wide pf">
             @if ($errors->any())
-                <div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <div class="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                     <ul class="space-y-1">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -41,53 +50,42 @@
                 </div>
             @endif
 
-            <div class="portfolio-edit-layout">
-                <section class="portfolio-edit-panel">
-                    <div class="portfolio-edit-panel__head">
-                        <div>
-                            <p class="portfolio-edit-panel__eyebrow">{{ __('Clientes del responsable') }}</p>
-                            <h3 class="portfolio-edit-panel__title">{{ __('Gestión de cartera') }}</h3>
-                            <p class="portfolio-edit-panel__subtitle">
-                                {{ __('Usa el buscador y los filtros rápidos para revisar solo los clientes que te interesan antes de guardar cambios.') }}
-                            </p>
+            <div class="pf-layout">
+                <form method="POST" action="{{ route('portfolios.update', $user) }}" id="portfolio-update-form" class="min-w-0">
+                    @csrf
+                    @method('PUT')
+
+                    <div class="pf-toolbar">
+                        <label class="pf-search">
+                            <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                                <circle cx="4.7" cy="4.7" r="3.2" fill="none" stroke="currentColor"/>
+                                <path d="m7.2 7.2 2.6 2.6" stroke="currentColor"/>
+                            </svg>
+                            <input id="portfolio-search" type="search" placeholder="{{ __('Buscar cliente...') }}" autocomplete="off">
+                        </label>
+
+                        <div class="pf-segmented" role="tablist" aria-label="{{ __('Filtro de clientes') }}">
+                            <button type="button" class="portfolio-filter is-active" data-filter="all">{{ __('Todos') }} <span>{{ $clients->count() }}</span></button>
+                            <button type="button" class="portfolio-filter" data-filter="assigned">{{ __('Asignados') }} <span>{{ $stateCounts['assigned'] ?? 0 }}</span></button>
+                            <button type="button" class="portfolio-filter" data-filter="available">{{ __('Disponibles') }} <span>{{ $stateCounts['available'] ?? 0 }}</span></button>
+                            <button type="button" class="portfolio-filter" data-filter="blocked">{{ __('Bloqueados') }} <span>{{ $stateCounts['blocked'] ?? 0 }}</span></button>
                         </div>
+
+                        <span class="pf-toolbar__spacer"></span>
+                        <span id="portfolio-visible-count" class="pf-toolbar__meta"></span>
+                        <button type="button" id="portfolio-select-visible" class="pf-btn">{{ __('Seleccionar visibles') }}</button>
+                        <button type="button" id="portfolio-clear-visible" class="pf-btn">{{ __('Limpiar visibles') }}</button>
                     </div>
 
-                    <form method="POST" action="{{ route('portfolios.update', $user) }}" id="portfolio-update-form">
-                        @csrf
-                        @method('PUT')
-
-                        <div class="portfolio-toolbar">
-                            <div class="portfolio-toolbar__top">
-                                <div class="portfolio-toolbar__search">
-                                    <input
-                                        id="portfolio-search"
-                                        type="search"
-                                        class="portfolio-search-input"
-                                        placeholder="{{ __('Buscar cliente...') }}"
-                                    >
-                                </div>
-
-                                <div class="portfolio-toolbar__meta">
-                                    <span id="portfolio-visible-count" class="portfolio-toolbar__counter"></span>
-                                    <button type="button" id="portfolio-select-visible" class="portfolio-toolbar__button portfolio-toolbar__button--primary">
-                                        {{ __('Seleccionar visibles') }}
-                                    </button>
-                                    <button type="button" id="portfolio-clear-visible" class="portfolio-toolbar__button">
-                                        {{ __('Limpiar visibles') }}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="portfolio-toolbar__filters" role="tablist" aria-label="{{ __('Filtro de clientes') }}">
-                                <button type="button" class="portfolio-filter is-active" data-filter="all">{{ __('Todos') }}</button>
-                                <button type="button" class="portfolio-filter" data-filter="assigned">{{ __('Asignados') }}</button>
-                                <button type="button" class="portfolio-filter" data-filter="available">{{ __('Disponibles') }}</button>
-                                <button type="button" class="portfolio-filter" data-filter="blocked">{{ __('Bloqueados') }}</button>
-                            </div>
+                    <div class="pf-table">
+                        <div class="pf-row pf-row--clients pf-row--head">
+                            <span></span>
+                            <span>{{ __('Cliente') }}</span>
+                            <span>{{ __('Estado') }}</span>
+                            <span class="pf-cell-r">{{ __('Armas') }}</span>
                         </div>
 
-                        <div class="portfolio-cards" id="portfolio-cards">
+                        <div class="pf-list" id="portfolio-cards">
                             @foreach ($clients as $client)
                                 @php
                                     $isAssigned = in_array($client->id, $assigned, true);
@@ -95,669 +93,210 @@
                                     $state = $blockedWeapons > 0 ? 'blocked' : ($isAssigned ? 'assigned' : 'available');
                                 @endphp
                                 <label
-                                    class="portfolio-card"
+                                    class="pf-row pf-row--clients pf-client"
                                     data-client-card
                                     data-state="{{ $state }}"
+                                    data-state-label="{{ $stateLabels[$state] }}"
+                                    data-weapons="{{ $blockedWeapons }}"
+                                    data-label="{{ $client->name }}"
                                     data-name="{{ \Illuminate\Support\Str::lower($client->name) }}"
+                                    @if ($state === 'blocked') title="{{ __('Tiene armas asignadas') }} ({{ $blockedWeapons }})" @endif
                                 >
-                                    <span class="portfolio-card__checkbox">
-                                        <input
-                                            type="checkbox"
-                                            name="clients[]"
-                                            value="{{ $client->id }}"
-                                            @checked($isAssigned)
-                                            data-client-checkbox
-                                        >
+                                    <input
+                                        type="checkbox"
+                                        name="clients[]"
+                                        value="{{ $client->id }}"
+                                        @checked($isAssigned)
+                                        data-client-checkbox
+                                    >
+                                    <span class="pf-client__name pf-cell-trunc">{{ $client->name }}</span>
+                                    <span @class(['pf-state', 'pf-state--available' => $state === 'available'])>
+                                        <i @class(['pf-dot', 'pf-dot--lock' => $state === 'blocked', 'pf-dot--ok' => $state === 'assigned'])></i>
+                                        {{ $stateLabels[$state] }}
+                                        @if ($state === 'blocked')
+                                            <svg width="9" height="10" viewBox="0 0 9 10" aria-hidden="true">
+                                                <rect x="0.5" y="4.5" width="8" height="5" rx="1" fill="none" stroke="currentColor"/>
+                                                <path d="M2.5 4.5V3a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor"/>
+                                            </svg>
+                                        @endif
                                     </span>
-
-                                    <span class="portfolio-card__body">
-                                        <span class="portfolio-card__name">{{ $client->name }}</span>
-                                        <span class="portfolio-card__meta">
-                                            @if ($blockedWeapons > 0)
-                                                <span class="portfolio-card__badge portfolio-card__badge--blocked">
-                                                    {{ __('Tiene armas asignadas') }} ({{ $blockedWeapons }})
-                                                </span>
-                                            @elseif ($isAssigned)
-                                                <span class="portfolio-card__badge portfolio-card__badge--assigned">
-                                                    {{ __('Asignado') }}
-                                                </span>
-                                            @else
-                                                <span class="portfolio-card__badge">
-                                                    {{ __('Disponible') }}
-                                                </span>
-                                            @endif
-                                        </span>
-                                    </span>
+                                    <span @class(['pf-weapons', 'pf-weapons--none' => $blockedWeapons === 0])>{{ $blockedWeapons > 0 ? $blockedWeapons : '—' }}</span>
                                 </label>
                             @endforeach
                         </div>
-
-                        <div class="portfolio-savebar">
-                            <span id="portfolio-selected-count" class="portfolio-savebar__count"></span>
-                            <div class="portfolio-savebar__actions">
-                                <a href="{{ route('portfolios.index') }}" class="portfolio-savebar__link">
-                                    {{ __('Cancelar') }}
-                                </a>
-                                <button type="submit" class="portfolio-savebar__primary">
-                                    {{ __('Guardar asignaciones') }}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </section>
-
-                <aside class="portfolio-side-panel">
-                    <div class="portfolio-side-panel__head">
-                        <p class="portfolio-edit-panel__eyebrow">{{ __('Movimiento de cartera') }}</p>
-                        <h3 class="portfolio-edit-panel__title">{{ __('Transferir asignaciones') }}</h3>
-                        <p class="portfolio-edit-panel__subtitle">
-                            {{ __('Transfiere los clientes seleccionados a otro responsable sin perder el detalle de cuántos van a salir de esta cartera.') }}
-                        </p>
                     </div>
 
-                    <form method="POST" action="{{ route('portfolios.transfer', $user) }}" class="portfolio-transfer-form" id="portfolio-transfer-form">
+                    <div class="pf-savebar">
+                        <span id="portfolio-selected-count" class="pf-savebar__note"></span>
+                        <div class="pf-savebar__actions">
+                            <a href="{{ route('portfolios.index') }}" class="pf-btn">{{ __('Cancelar') }}</a>
+                            <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar asignaciones') }}</button>
+                        </div>
+                    </div>
+                </form>
+
+                <aside class="pf-rail">
+                    <div class="pf-rail__sel">
+                        <span class="pf-eyebrow">{{ __('Selección') }}</span>
+                        <span class="pf-rail__big">
+                            <strong id="portfolio-rail-clients">0</strong>
+                            <span>{{ __('clientes') }}</span>
+                            <em>·</em>
+                            <strong id="portfolio-rail-weapons" class="is-sm">0</strong>
+                            <span>{{ __('armas') }}</span>
+                        </span>
+                    </div>
+
+                    <div class="pf-rail__rule"></div>
+
+                    <form method="POST" action="{{ route('portfolios.transfer', $user) }}" class="pf-transfer" id="portfolio-transfer-form">
                         @csrf
 
-                        <div>
-                            <label for="portfolio-transfer-user" class="portfolio-transfer-form__label">{{ __('Usuario destino') }}</label>
-                            <select id="portfolio-transfer-user" name="to_user_id" class="portfolio-transfer-form__select" required>
-                                <option value="">{{ __('Seleccione') }}</option>
+                        <label for="portfolio-transfer-user" class="pf-eyebrow">{{ __('Transferir cartera') }}</label>
+                        <div class="pf-transfer__row">
+                            <select id="portfolio-transfer-user" name="to_user_id" class="pf-select" required>
+                                <option value="">{{ __('Usuario destino') }}</option>
                                 @foreach ($responsibles as $responsible)
                                     @if ($responsible->id !== $user->id)
-                                        <option value="{{ $responsible->id }}">{{ $responsible->name }}</option>
+                                        <option value="{{ $responsible->id }}" data-email="{{ $responsible->email }}">{{ $responsible->name }}</option>
                                     @endif
                                 @endforeach
                             </select>
+                            <button type="submit" class="pf-btn pf-btn--primary">
+                                {{ __('Transferir') }} <span id="portfolio-transfer-count" class="pf-num">0</span>
+                            </button>
                         </div>
-
-                        <div class="portfolio-transfer-summary">
-                            <span class="portfolio-transfer-summary__label">{{ __('Clientes seleccionados para transferir') }}</span>
-                            <strong id="portfolio-transfer-count">{{ __('0 clientes') }}</strong>
-                        </div>
-
-                        <button type="submit" class="portfolio-transfer-form__submit">
-                            {{ __('Transferir asignaciones') }}
-                        </button>
+                        <span class="pf-transfer__hint">{{ __('Las armas activas de los clientes seleccionados pasan al destino.') }}</span>
                     </form>
                 </aside>
             </div>
         </div>
     </div>
 
-    <div id="portfolio-transfer-modal" class="portfolio-modal hidden" aria-hidden="true">
-        <div class="portfolio-modal__backdrop"></div>
-        <div class="portfolio-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="portfolio-transfer-modal-title">
-            <div class="portfolio-modal__header">
-                <div>
-                    <h3 id="portfolio-transfer-modal-title" class="portfolio-modal__title">{{ __('Confirmar transferencia') }}</h3>
-                    <p id="portfolio-transfer-modal-description" class="portfolio-modal__description"></p>
+    <div id="portfolio-transfer-modal" class="pf pf-modal hidden" aria-hidden="true">
+        <div class="pf-modal__backdrop"></div>
+        <div class="pf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="portfolio-transfer-modal-title">
+            <div class="pf-modal__header">
+                <h3 id="portfolio-transfer-modal-title" class="pf-modal__title">{{ __('Confirmar transferencia') }}</h3>
+                <button type="button" id="portfolio-transfer-modal-close" class="pf-modal__close" aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+
+            <div class="pf-modal__body">
+                <div class="pf-modal__flow">
+                    <span class="pf-modal__party">
+                        <x-portfolio-avatar :name="$user->name" size="lg" />
+                        <div>
+                            <strong>{{ $user->name }}</strong>
+                            <span>{{ __('Origen') }}</span>
+                        </div>
+                    </span>
+                    <svg class="pf-modal__arrow" width="46" height="8" viewBox="0 0 46 8" aria-hidden="true">
+                        <path d="M0 4h44M40 1l4 3-4 3" fill="none" stroke="currentColor"/>
+                    </svg>
+                    <span class="pf-modal__party">
+                        <span id="portfolio-transfer-modal-avatar" class="pf-avatar pf-avatar--lg" aria-hidden="true"></span>
+                        <div>
+                            <strong id="portfolio-transfer-modal-destination"></strong>
+                            <span>{{ __('Destino') }}</span>
+                        </div>
+                    </span>
+                    <span class="pf-keystats pf-modal__stats">
+                        <span class="pf-keystats__item">
+                            <span class="pf-keystats__value" id="portfolio-transfer-modal-clients">0</span>
+                            <span class="pf-keystats__label">{{ __('clientes') }}</span>
+                        </span>
+                        <span class="pf-keystats__item">
+                            <span class="pf-keystats__value" id="portfolio-transfer-modal-weapons">0</span>
+                            <span class="pf-keystats__label">{{ __('armas') }}</span>
+                        </span>
+                    </span>
                 </div>
-                <button type="button" id="portfolio-transfer-modal-close" class="portfolio-modal__close" aria-label="{{ __('Cerrar') }}">
-                    &times;
-                </button>
+
+                <div class="pf-table">
+                    <div class="pf-row pf-row--modal pf-row--head">
+                        <span>{{ __('Cliente') }}</span>
+                        <span>{{ __('Estado') }}</span>
+                        <span class="pf-cell-r">{{ __('Armas') }}</span>
+                    </div>
+                    <div class="pf-modal__list" id="portfolio-transfer-modal-list"></div>
+                </div>
+
+                <p id="portfolio-transfer-modal-description" class="pf-modal__note"></p>
+                <p id="portfolio-transfer-modal-summary" class="pf-modal__note"></p>
             </div>
 
-            <div class="portfolio-modal__body">
-                <p id="portfolio-transfer-modal-summary" class="portfolio-modal__summary"></p>
-            </div>
-
-            <div class="portfolio-modal__footer">
-                <button type="button" id="portfolio-transfer-modal-cancel" class="portfolio-modal__button portfolio-modal__button--ghost">
-                    {{ __('Cancelar') }}
-                </button>
-                <button type="button" id="portfolio-transfer-modal-edit" class="portfolio-modal__button portfolio-modal__button--secondary">
-                    {{ __('Editar selección') }}
-                </button>
-                <button type="button" id="portfolio-transfer-modal-confirm" class="portfolio-modal__button portfolio-modal__button--primary">
-                    {{ __('Confirmar transferencia') }}
-                </button>
+            <div class="pf-modal__footer">
+                <button type="button" id="portfolio-transfer-modal-edit" class="pf-link">&larr; {{ __('Editar selección') }}</button>
+                <div class="pf-modal__actions">
+                    <button type="button" id="portfolio-transfer-modal-cancel" class="pf-btn">{{ __('Cancelar') }}</button>
+                    <button type="button" id="portfolio-transfer-modal-confirm" class="pf-btn pf-btn--primary">{{ __('Confirmar transferencia') }}</button>
+                </div>
             </div>
         </div>
     </div>
 </x-app-layout>
 
-<style>
-    .portfolio-edit-header {
-        align-items: flex-start;
-    }
-
-    .portfolio-edit-header__stats {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        justify-content: flex-end;
-    }
-
-    .portfolio-edit-header__stat,
-    .portfolio-edit-header__back {
-        align-items: center;
-        background: #fff;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 9999px;
-        color: rgb(51 65 85);
-        display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 600;
-        gap: 0.45rem;
-        min-height: var(--sj-ui-control-height);
-        padding: 0 1rem;
-    }
-
-    .portfolio-edit-header__stat strong {
-        color: rgb(15 23 42);
-        font-size: var(--sj-fs-lg);
-    }
-
-    .portfolio-edit-header__back:hover {
-        background: rgb(248 250 252);
-    }
-
-    .portfolio-edit-layout {
-        display: grid;
-        gap: 1.25rem;
-        grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 0.95fr);
-    }
-
-    .portfolio-edit-panel,
-    .portfolio-side-panel {
-        background: #fff;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 1.5rem;
-        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
-    }
-
-    .portfolio-edit-panel__head,
-    .portfolio-side-panel__head {
-        border-bottom: 1px solid rgb(226 232 240);
-        padding: 1.5rem 1.6rem 1.1rem;
-    }
-
-    .portfolio-edit-panel__eyebrow {
-        color: #4b6280;
-        font-size: var(--sj-fs-xs);
-        font-weight: 800;
-        letter-spacing: 0.16em;
-        margin: 0 0 0.4rem;
-        text-transform: uppercase;
-    }
-
-    .portfolio-edit-panel__title {
-        color: rgb(15 23 42);
-        font-size: var(--sj-fs-xl);
-        font-weight: 800;
-        margin: 0;
-    }
-
-    .portfolio-edit-panel__subtitle {
-        color: rgb(82 99 122);
-        font-size: var(--sj-fs-lg);
-        line-height: 1.5;
-        margin: 0.45rem 0 0;
-    }
-
-    #portfolio-update-form {
-        padding: 1.35rem 1.4rem 1.4rem;
-    }
-
-    .portfolio-toolbar {
-        display: grid;
-        gap: 0.9rem;
-        margin-bottom: 1.15rem;
-    }
-
-    .portfolio-toolbar__top {
-        align-items: center;
-        display: grid;
-        gap: 1rem;
-        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    }
-
-    .portfolio-search-input,
-    .portfolio-transfer-form__select {
-        border: 1px solid rgb(203 213 225);
-        border-radius: 0.95rem;
-        color: rgb(30 41 59);
-        font-size: var(--sj-fs-lg);
-        min-height: var(--sj-ui-control-height);
-        padding: 0 0.95rem;
-        width: 100%;
-    }
-
-    .portfolio-toolbar__filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.55rem;
-    }
-
-    .portfolio-filter {
-        align-items: center;
-        background: #fff;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 9999px;
-        color: rgb(51 65 85);
-        display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-        min-height: var(--sj-ui-control-height);
-        padding: 0 0.95rem;
-    }
-
-    .portfolio-filter.is-active {
-        background: rgb(37 99 235);
-        border-color: rgb(37 99 235);
-        color: #fff;
-    }
-
-    .portfolio-toolbar__meta {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.55rem;
-        justify-content: flex-end;
-    }
-
-    .portfolio-toolbar__counter,
-    .portfolio-toolbar__button {
-        align-items: center;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 9999px;
-        display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-        min-height: var(--sj-ui-control-height);
-        padding: 0 0.95rem;
-    }
-
-    .portfolio-toolbar__counter {
-        background: rgb(248 250 252);
-        color: rgb(71 85 105);
-    }
-
-    .portfolio-toolbar__button {
-        background: #fff;
-        color: rgb(51 65 85);
-    }
-
-    .portfolio-toolbar__button:hover {
-        background: rgb(248 250 252);
-    }
-
-    .portfolio-toolbar__button--primary {
-        background: rgb(239 246 255);
-        border-color: rgb(191 219 254);
-        color: rgb(29 78 216);
-    }
-
-    .portfolio-toolbar__button--primary:hover {
-        background: rgb(219 234 254);
-    }
-
-    .portfolio-cards {
-        display: grid;
-        gap: 0.8rem;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        max-height: calc(100vh - 26rem);
-        overflow: auto;
-        padding-right: 0.2rem;
-    }
-
-    .portfolio-card {
-        align-items: flex-start;
-        background: #fff;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 1rem;
-        cursor: pointer;
-        display: flex;
-        gap: 0.8rem;
-        min-height: 5.2rem;
-        padding: 0.9rem 1rem;
-        transition: 150ms ease;
-    }
-
-    .portfolio-card:hover {
-        border-color: rgb(148 163 184);
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-    }
-
-    .portfolio-card.is-hidden {
-        display: none;
-    }
-
-    .portfolio-card__checkbox {
-        align-items: center;
-        display: inline-flex;
-        min-height: 1.5rem;
-        padding-top: 0.1rem;
-    }
-
-    .portfolio-card__body {
-        display: grid;
-        gap: 0.45rem;
-        min-width: 0;
-    }
-
-    .portfolio-card__name {
-        color: rgb(15 23 42);
-        font-size: var(--sj-fs-lg);
-        font-weight: 700;
-        line-height: 1.35;
-    }
-
-    .portfolio-card__meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-    }
-
-    .portfolio-card__badge {
-        align-items: center;
-        background: rgb(248 250 252);
-        border: 1px solid rgb(203 213 225);
-        border-radius: 9999px;
-        color: rgb(71 85 105);
-        display: inline-flex;
-        font-size: var(--sj-fs-sm);
-        font-weight: 700;
-        min-height: 2rem;
-        padding: 0 0.75rem;
-    }
-
-    .portfolio-card__badge--assigned {
-        background: rgb(239 246 255);
-        border-color: rgb(191 219 254);
-        color: rgb(29 78 216);
-    }
-
-    .portfolio-card__badge--blocked {
-        background: rgb(254 242 242);
-        border-color: rgb(254 202 202);
-        color: rgb(185 28 28);
-    }
-
-    .portfolio-savebar {
-        align-items: center;
-        background: rgb(248 250 252);
-        border: 1px solid rgb(226 232 240);
-        border-radius: 1rem;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.85rem;
-        justify-content: space-between;
-        margin-top: 1rem;
-        padding: 0.9rem 1rem;
-    }
-
-    .portfolio-savebar__count {
-        color: rgb(51 65 85);
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-    }
-
-    .portfolio-savebar__actions {
-        align-items: center;
-        display: flex;
-        gap: 0.7rem;
-    }
-
-    .portfolio-savebar__link {
-        color: rgb(71 85 105);
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-    }
-
-    .portfolio-savebar__primary,
-    .portfolio-transfer-form__submit {
-        align-items: center;
-        background: rgb(37 99 235);
-        border-radius: 0.95rem;
-        color: #fff;
-        display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-        justify-content: center;
-        min-height: var(--sj-ui-control-height);
-        padding: 0 1.1rem;
-        transition: 150ms ease;
-    }
-
-    .portfolio-savebar__primary:hover,
-    .portfolio-transfer-form__submit:hover {
-        background: rgb(29 78 216);
-    }
-
-    .portfolio-transfer-form {
-        display: grid;
-        gap: 1rem;
-        padding: 1.35rem 1.35rem 1.45rem;
-    }
-
-    .portfolio-transfer-form__label {
-        color: rgb(71 85 105);
-        display: block;
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-        margin-bottom: 0.45rem;
-        text-transform: uppercase;
-    }
-
-    .portfolio-transfer-summary {
-        background: rgb(248 250 252);
-        border: 1px solid rgb(226 232 240);
-        border-radius: 1rem;
-        display: grid;
-        gap: 0.2rem;
-        padding: 0.9rem 1rem;
-    }
-
-    .portfolio-transfer-summary__label {
-        color: rgb(82 99 122);
-        font-size: var(--sj-fs-sm);
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-    }
-
-    .portfolio-transfer-summary strong {
-        color: rgb(15 23 42);
-        font-size: var(--sj-fs-lg);
-        font-weight: 800;
-    }
-
-    .portfolio-modal {
-        inset: 0;
-        position: fixed;
-        z-index: 180;
-    }
-
-    .portfolio-modal.hidden {
-        display: none;
-    }
-
-    .portfolio-modal__backdrop {
-        background: rgba(15, 23, 42, 0.48);
-        inset: 0;
-        position: absolute;
-    }
-
-    .portfolio-modal__dialog {
-        background: #fff;
-        border: 1px solid rgb(226 232 240);
-        border-radius: 1.25rem;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
-        inset: 50% auto auto 50%;
-        max-width: 34rem;
-        position: absolute;
-        transform: translate(-50%, -50%);
-        width: calc(100vw - 2rem);
-    }
-
-    .portfolio-modal__header {
-        align-items: flex-start;
-        border-bottom: 1px solid rgb(226 232 240);
-        display: flex;
-        gap: 1rem;
-        justify-content: space-between;
-        padding: 1.2rem 1.35rem 1rem;
-    }
-
-    .portfolio-modal__title {
-        color: rgb(15 23 42);
-        font-size: var(--sj-fs-lg);
-        font-weight: 800;
-        margin: 0;
-    }
-
-    .portfolio-modal__description,
-    .portfolio-modal__summary {
-        color: rgb(71 85 105);
-        font-size: var(--sj-fs-lg);
-        line-height: 1.55;
-        margin: 0;
-    }
-
-    .portfolio-modal__body {
-        padding: 1rem 1.35rem 0.4rem;
-    }
-
-    .portfolio-modal__close {
-        align-items: center;
-        background: transparent;
-        border: 0;
-        color: rgb(100 116 139);
-        cursor: pointer;
-        display: inline-flex;
-        font-size: 1.75rem;
-        height: var(--sj-ui-control-height-sm);
-        justify-content: center;
-        line-height: 1;
-        width: 2.15rem;
-    }
-
-    .portfolio-modal__footer {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        justify-content: flex-end;
-        padding: 1rem 1.35rem 1.25rem;
-    }
-
-    .portfolio-modal__button {
-        align-items: center;
-        border-radius: 0.9rem;
-        display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
-        justify-content: center;
-        min-height: var(--sj-ui-control-height);
-        padding: 0 1rem;
-    }
-
-    .portfolio-modal__button--ghost,
-    .portfolio-modal__button--secondary {
-        background: #fff;
-        border: 1px solid rgb(203 213 225);
-        color: rgb(51 65 85);
-    }
-
-    .portfolio-modal__button--primary {
-        background: rgb(15 23 42);
-        border: 1px solid rgb(15 23 42);
-        color: #fff;
-    }
-
-    @media (max-width: 1100px) {
-        .portfolio-edit-header__stats {
-            justify-content: flex-start;
-        }
-
-        .portfolio-edit-layout {
-            grid-template-columns: 1fr;
-        }
-
-        .portfolio-toolbar__top {
-            grid-template-columns: 1fr;
-        }
-
-        .portfolio-toolbar__meta {
-            justify-content: flex-start;
-        }
-
-        .portfolio-cards {
-            grid-template-columns: 1fr;
-            max-height: none;
-        }
-
-        .portfolio-savebar,
-        .portfolio-savebar__actions,
-        .portfolio-modal__footer {
-            align-items: stretch;
-            flex-direction: column;
-        }
-
-        .portfolio-savebar__primary,
-        .portfolio-transfer-form__submit,
-        .portfolio-modal__button {
-            width: 100%;
-        }
-    }
-</style>
-
 <script>
     (() => {
-        const searchInput = document.getElementById('portfolio-search');
+        const $ = (id) => document.getElementById(id);
+
+        const searchInput = $('portfolio-search');
         const cards = Array.from(document.querySelectorAll('[data-client-card]'));
         const filterButtons = Array.from(document.querySelectorAll('.portfolio-filter'));
-        const visibleCount = document.getElementById('portfolio-visible-count');
-        const selectedCount = document.getElementById('portfolio-selected-count');
-        const transferCount = document.getElementById('portfolio-transfer-count');
-        const selectVisible = document.getElementById('portfolio-select-visible');
-        const clearVisible = document.getElementById('portfolio-clear-visible');
-        const transferForm = document.getElementById('portfolio-transfer-form');
-        const destinationSelect = document.getElementById('portfolio-transfer-user');
-        const transferModal = document.getElementById('portfolio-transfer-modal');
-        const transferModalSummary = document.getElementById('portfolio-transfer-modal-summary');
-        const transferModalDescription = document.getElementById('portfolio-transfer-modal-description');
-        const transferModalConfirm = document.getElementById('portfolio-transfer-modal-confirm');
-        const transferModalCancel = document.getElementById('portfolio-transfer-modal-cancel');
-        const transferModalEdit = document.getElementById('portfolio-transfer-modal-edit');
-        const transferModalClose = document.getElementById('portfolio-transfer-modal-close');
-        const transferModalBackdrop = transferModal?.querySelector('.portfolio-modal__backdrop');
+        const visibleCount = $('portfolio-visible-count');
+        const selectedCount = $('portfolio-selected-count');
+        const transferCount = $('portfolio-transfer-count');
+        const railClients = $('portfolio-rail-clients');
+        const railWeapons = $('portfolio-rail-weapons');
+        const selectVisible = $('portfolio-select-visible');
+        const clearVisible = $('portfolio-clear-visible');
+        const transferForm = $('portfolio-transfer-form');
+        const destinationSelect = $('portfolio-transfer-user');
+        const transferModal = $('portfolio-transfer-modal');
+        const modalSummary = $('portfolio-transfer-modal-summary');
+        const modalDescription = $('portfolio-transfer-modal-description');
+        const modalDestination = $('portfolio-transfer-modal-destination');
+        const modalAvatar = $('portfolio-transfer-modal-avatar');
+        const modalClients = $('portfolio-transfer-modal-clients');
+        const modalWeapons = $('portfolio-transfer-modal-weapons');
+        const modalList = $('portfolio-transfer-modal-list');
+        const modalConfirm = $('portfolio-transfer-modal-confirm');
+        const modalCancel = $('portfolio-transfer-modal-cancel');
+        const modalEdit = $('portfolio-transfer-modal-edit');
+        const modalClose = $('portfolio-transfer-modal-close');
+        const modalBackdrop = transferModal?.querySelector('.pf-modal__backdrop');
 
-        if (!searchInput || !cards.length || !visibleCount || !selectedCount || !transferCount || !selectVisible || !clearVisible || !transferForm || !destinationSelect || !transferModal || !transferModalSummary || !transferModalDescription || !transferModalConfirm || !transferModalCancel || !transferModalEdit || !transferModalClose || !transferModalBackdrop) {
+        const required = [searchInput, visibleCount, selectedCount, transferCount, railClients, railWeapons, selectVisible, clearVisible, transferForm, destinationSelect, transferModal, modalSummary, modalDescription, modalDestination, modalAvatar, modalClients, modalWeapons, modalList, modalConfirm, modalCancel, modalEdit, modalClose, modalBackdrop];
+        if (!cards.length || required.some((element) => !element)) {
             return;
         }
 
         let activeFilter = 'all';
 
         const checkboxForCard = (card) => card.querySelector('[data-client-checkbox]');
+        const selectedCards = () => cards.filter((card) => checkboxForCard(card)?.checked);
+        const weaponsOf = (card) => Number.parseInt(card.dataset.weapons || '0', 10) || 0;
 
-        const selectedCheckboxes = () => cards
-            .map((card) => checkboxForCard(card))
-            .filter((checkbox) => checkbox && checkbox.checked);
+        const initials = (name) => name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part.charAt(0).toUpperCase())
+            .join('');
 
         const selectedCountLabel = (count) => count === 1
             ? '{{ __('1 cliente seleccionado') }}'
             : `${count} {{ __('clientes seleccionados') }}`;
 
-        const transferCountLabel = (count) => count === 1
-            ? '{{ __('1 cliente') }}'
-            : `${count} {{ __('clientes') }}`;
-
         const applyFilters = () => {
-            const searchTerm = searchInput.value.trim().toLowerCase();
+            const term = searchInput.value.trim().toLowerCase();
             let visible = 0;
 
             cards.forEach((card) => {
-                const matchesSearch = card.dataset.name.includes(searchTerm);
-                const matchesFilter = activeFilter === 'all' || card.dataset.state === activeFilter;
-                const shouldShow = matchesSearch && matchesFilter;
-                card.classList.toggle('is-hidden', !shouldShow);
-
-                if (shouldShow) {
-                    visible += 1;
-                }
+                const show = card.dataset.name.includes(term)
+                    && (activeFilter === 'all' || card.dataset.state === activeFilter);
+                card.classList.toggle('is-hidden', !show);
+                visible += show ? 1 : 0;
             });
 
             visibleCount.textContent = visible === 1
@@ -765,15 +304,74 @@
                 : `${visible} {{ __('clientes visibles') }}`;
         };
 
-        const syncSelectionCounters = () => {
-            const count = selectedCheckboxes().length;
-            selectedCount.textContent = selectedCountLabel(count);
-            transferCount.textContent = transferCountLabel(count);
+        const syncSelection = () => {
+            const chosen = selectedCards();
+            const weapons = chosen.reduce((total, card) => total + weaponsOf(card), 0);
+
+            selectedCount.textContent = selectedCountLabel(chosen.length);
+            transferCount.textContent = String(chosen.length);
+            railClients.textContent = String(chosen.length);
+            railWeapons.textContent = String(weapons);
         };
 
-        const closeTransferModal = () => {
+        const setVisibleChecked = (checked) => {
+            cards
+                .filter((card) => !card.classList.contains('is-hidden'))
+                .forEach((card) => {
+                    const checkbox = checkboxForCard(card);
+                    if (checkbox) {
+                        checkbox.checked = checked;
+                    }
+                });
+            syncSelection();
+        };
+
+        const buildModalRow = (card) => {
+            const row = document.createElement('div');
+            row.className = 'pf-row pf-row--modal';
+
+            const name = document.createElement('span');
+            name.className = 'pf-cell-trunc';
+            name.textContent = card.dataset.label || '';
+
+            const state = document.createElement('span');
+            state.className = 'pf-state' + (card.dataset.state === 'available' ? ' pf-state--available' : '');
+            const dot = document.createElement('i');
+            dot.className = 'pf-dot' + (card.dataset.state === 'blocked' ? ' pf-dot--lock' : (card.dataset.state === 'assigned' ? ' pf-dot--ok' : ''));
+            state.append(dot, document.createTextNode(card.dataset.stateLabel || ''));
+
+            const weapons = document.createElement('span');
+            const count = weaponsOf(card);
+            weapons.className = 'pf-weapons' + (count === 0 ? ' pf-weapons--none' : '');
+            weapons.textContent = count > 0 ? String(count) : '—';
+
+            row.append(name, state, weapons);
+
+            return row;
+        };
+
+        const closeModal = () => {
             transferModal.classList.add('hidden');
             transferModal.setAttribute('aria-hidden', 'true');
+        };
+
+        const openModal = (chosen, destinationName) => {
+            const weapons = chosen.reduce((total, card) => total + weaponsOf(card), 0);
+
+            modalDestination.textContent = destinationName;
+            modalAvatar.textContent = initials(destinationName);
+            modalClients.textContent = String(chosen.length);
+            modalWeapons.textContent = String(weapons);
+            modalList.replaceChildren(...chosen.map(buildModalRow));
+
+            modalDescription.textContent = @json(__('Se transferirán los clientes seleccionados desde :user hacia :destination.'))
+                .replace(':user', @json($user->name))
+                .replace(':destination', destinationName);
+            modalSummary.textContent = @json(__('¿Confirmas la transferencia de :count cliente(s)?'))
+                .replace(':count', chosen.length);
+
+            transferModal.classList.remove('hidden');
+            transferModal.setAttribute('aria-hidden', 'false');
         };
 
         searchInput.addEventListener('input', applyFilters);
@@ -786,39 +384,15 @@
             });
         });
 
-        cards.forEach((card) => {
-            checkboxForCard(card)?.addEventListener('change', syncSelectionCounters);
-        });
-
-        selectVisible.addEventListener('click', () => {
-            cards
-                .filter((card) => !card.classList.contains('is-hidden'))
-                .forEach((card) => {
-                    const checkbox = checkboxForCard(card);
-                    if (checkbox) {
-                        checkbox.checked = true;
-                    }
-                });
-            syncSelectionCounters();
-        });
-
-        clearVisible.addEventListener('click', () => {
-            cards
-                .filter((card) => !card.classList.contains('is-hidden'))
-                .forEach((card) => {
-                    const checkbox = checkboxForCard(card);
-                    if (checkbox) {
-                        checkbox.checked = false;
-                    }
-                });
-            syncSelectionCounters();
-        });
+        cards.forEach((card) => checkboxForCard(card)?.addEventListener('change', syncSelection));
+        selectVisible.addEventListener('click', () => setVisibleChecked(true));
+        clearVisible.addEventListener('click', () => setVisibleChecked(false));
 
         transferForm.addEventListener('submit', (event) => {
             event.preventDefault();
 
-            const selected = selectedCheckboxes();
-            if (selected.length === 0) {
+            const chosen = selectedCards();
+            if (chosen.length === 0) {
                 alert(@json(__('Seleccione al menos un cliente para transferir.')));
                 return;
             }
@@ -829,43 +403,33 @@
             }
 
             const destinationName = destinationSelect.selectedOptions?.[0]?.textContent?.trim() || @json(__('el nuevo usuario'));
-            transferModalDescription.textContent = @json(__('Se transferirán los clientes seleccionados desde :user hacia :destination.'))
-                .replace(':user', @json($user->name))
-                .replace(':destination', destinationName);
-            transferModalSummary.textContent = @json(__('¿Confirmas la transferencia de :count cliente(s)?'))
-                .replace(':count', selected.length);
-
-            transferModal.classList.remove('hidden');
-            transferModal.setAttribute('aria-hidden', 'false');
+            openModal(chosen, destinationName);
         });
 
-        transferModalConfirm.addEventListener('click', () => {
+        modalConfirm.addEventListener('click', () => {
             transferForm.querySelectorAll('input[name="clients[]"]').forEach((input) => input.remove());
 
-            selectedCheckboxes().forEach((checkbox) => {
+            selectedCards().forEach((card) => {
                 const hidden = document.createElement('input');
                 hidden.type = 'hidden';
                 hidden.name = 'clients[]';
-                hidden.value = checkbox.value;
+                hidden.value = checkboxForCard(card).value;
                 transferForm.appendChild(hidden);
             });
 
-            closeTransferModal();
+            closeModal();
             HTMLFormElement.prototype.submit.call(transferForm);
         });
 
-        transferModalCancel.addEventListener('click', closeTransferModal);
-        transferModalEdit.addEventListener('click', closeTransferModal);
-        transferModalClose.addEventListener('click', closeTransferModal);
-        transferModalBackdrop.addEventListener('click', closeTransferModal);
+        [modalCancel, modalEdit, modalClose, modalBackdrop].forEach((element) => element.addEventListener('click', closeModal));
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !transferModal.classList.contains('hidden')) {
-                closeTransferModal();
+                closeModal();
             }
         });
 
         applyFilters();
-        syncSelectionCounters();
+        syncSelection();
     })();
 </script>
