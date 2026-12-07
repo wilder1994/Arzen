@@ -39,7 +39,7 @@ La empresa contaba con el registro del armamento en **hojas de cálculo (Excel)*
 
 | Área | Descripción breve |
 |------|-------------------|
-| **Armas** | Alta, consulta, edición de datos; **ficha de detalle** reorganizada (datos y documentos a la izquierda; destino y asignación a la derecha; fotos abajo en una fila); fotos técnicas y de permiso (**modo edición**: subir, **recortar o mover**, reemplazar); documentos; exportación; sin borrado físico de armas; **historial de notas** en la ficha (cronológico: asignaciones, novedades, documentos, transferencias, cambios de datos y actualización de fotos vía Revista armas). |
+| **Armas** | Alta, consulta, edición de datos; **ficha de detalle** en dos columnas (`xl`): **Datos del arma** unificados a la izquierda con **Notas** (altura fija + scroll) y **Documentos**; **Operación** a la derecha (destino horizontal + asignación/custodia); fotos abajo; fotos técnicas y de permiso (**modo edición**: subir, **recortar o mover**, reemplazar); documentos; exportación; sin borrado físico de armas; **historial de notas** en la ficha (cronológico: asignaciones, novedades, documentos, transferencias, cambios de datos y actualización de fotos vía Revista armas). |
 | **Asignaciones** | Operativa (arma–cliente–responsable) e interna (arma–puesto y/o trabajador). |
 | **Transferencias** | Envío, aceptación, cancelación; historial; campos opcionales de munición/proveedores según reglas del sistema. |
 | **Clientes, puestos, trabajadores** | Gestión con archivo/historial donde aplica; políticas por rol. |
@@ -120,7 +120,7 @@ Use las figuras siguientes para ilustrar el informe. Sustituya cada bloque por l
 > *Listado de **armas** (vista índice) con filtros o columnas principales visibles.*
 
 > **Figura 10 — [Insertar imagen]**  
-> *Ficha de un **arma** (detalle `/weapons/{id}`): columnas izquierda (características, permisos, propiedad, notas, documentos) y derecha (destino operativo, asignación interna); franja inferior de **Fotos**.*
+> *Ficha de un **arma** (detalle `/weapons/{id}`): columnas izquierda (**Datos del arma**, notas, documentos) y derecha (**Operación**: destino + asignación/custodia); franja inferior de **Fotos**.*
 
 ### 7.4 Operación en campo
 
@@ -222,7 +222,7 @@ La tarjeta **Notas** del detalle del arma (`/weapons/{id}`) es un **historial cr
 | Documento | Carga manual de documentos |
 | Fotografías | Aprobación de las fotos de **Revista armas** (fecha, cantidad, usuario de campo) |
 
-El listado tiene **desplazamiento vertical** dentro del recuadro de Notas. En pantallas anchas el bloque **Notas crece en altura** para que el pie de la columna izquierda (borde inferior de **Documentos**) quede alineado con el de **Asignación interna** en la columna derecha. Si existía texto antiguo en `weapons.notes` antes del historial, puede mostrarse como **nota heredada** hasta que haya registros nuevos.
+El contenedor de **Notas** tiene **altura fija** (18rem). Si el historial supera ese alto, el listado hace **scroll interno**. Si existía texto antiguo en `weapons.notes` antes del historial, puede mostrarse como **nota heredada** hasta que haya registros nuevos.
 
 > **Figura 25 — [Insertar imagen]**  
 > *Tarjeta **Notas** en ficha de arma con varias entradas del historial (etiqueta de tipo, fecha, usuario, texto).*
@@ -247,18 +247,18 @@ Usuarios autorizados (**ADMIN** o **responsable nivel 1** sobre esa arma) pueden
 > **Figura 26 — [Insertar imagen]**  
 > *Ficha del arma — franja **Fotos** con las siete casillas en una fila (opcional: **Modo edición** o modal **Recortar o mover**).*
 
-### 7.13 Organización de la ficha de detalle (mayo 2026)
+### 7.13 Organización de la ficha de detalle (diciembre 2026)
 
-La pantalla **Detalle de arma** dejó de usar un único bloque grande “Información y gestión” y se organizó para operación diaria:
+La pantalla **Detalle de arma** se organiza para lectura rápida y operación en pantallas anchas (`xl` y superior):
 
 | Zona | Contenido |
 |------|-----------|
-| Encabezado | Título, **Editar arma**, **Volver al listado** (más compacto que otras pantallas) |
-| Columna izquierda | Características, permisos y propiedad en **filas de campos** (solo lectura); **Notas** (historial); **Documentos** (cargar y tabla) |
-| Columna derecha | **Destino operativo** y **Asignación interna** (incluye custodia: armerillo, para mantenimiento, armero) |
-| Pie de página | **Fotos** a ancho completo |
+| Encabezado | Código/serie, **Editar**, **Volver al listado** (compacto) |
+| Columna izquierda | **Datos del arma** (características, permiso, titular — solo lectura, sin campos editables falsos); **Notas** (altura fija + scroll); **Documentos** (tabla completa) |
+| Columna derecha | Card **Operación**: destino operativo en filas horizontales; asignación interna y custodia (armerillo, para mantenimiento, armero) cuando el responsable del destino puede operar custodia |
+| Pie de página | **Fotos** a ancho completo (fallback si falta el archivo en disco) |
 
-**Beneficio para el usuario:** consulta y acciones en un solo vistazo; más espacio para el historial de notas; documentos alineados con la gestión de la derecha sin hueco vacío bajo la tabla.
+**Beneficio para el usuario:** datos maestros claros; destino sin apilar innecesariamente; notas con scroll predecible; documentos visibles sin recorte.
 
 > **Figura 27 — [Insertar imagen]**  
 > *Captura completa de la ficha mostrando las dos columnas y la franja de fotos (recomendada para el informe).*
@@ -318,6 +318,7 @@ La pantalla **Detalle de arma** dejó de usar un único bloque grande “Informa
 | 0.5 | mayo 2026 | Wilder Rivera | Revista staff: listado por último acceso aunque el código haya vencido; revisión de fotos en staging sin reasignar obligatoria |
 | 0.6 | mayo 2026 | Wilder Rivera | Ficha de detalle: layout en dos columnas, notas/documentos alineados, fotos en franja de 7 casillas; §7.13; README §5.9.0 |
 | 0.7 | mayo 2026 | Wilder Rivera | KPI y alertas documentales: conteo solo armas revalidables (excl. hurtada/pérdida/baja e incautación definitiva; incautada en trámite incluida) |
+| 0.8 | diciembre 2026 | Wilder Rivera | Ficha de arma: Datos/Operación unificados, notas con altura fija, destino horizontal, documentos sin clip, fotos/permiso con exists+fallback; README §5.9.0 |
 
 ---
 

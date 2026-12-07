@@ -151,7 +151,7 @@
                     </button>
                     <div data-combobox-panel class="absolute left-0 right-0 z-20 mt-1 hidden max-h-60 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl" role="listbox"></div>
                 </div>
-                <button type="submit" class="sj-custody-maint-btn w-full rounded-lg px-3 py-2 text-xs font-semibold shadow-sm">{{ __('Para mantenimiento') }}</button>
+                <button type="submit" class="sj-ui-btn sj-ui-btn--sm w-full sj-custody-maint-btn">{{ __('Para mantenimiento') }}</button>
             </form>
         </div>
 

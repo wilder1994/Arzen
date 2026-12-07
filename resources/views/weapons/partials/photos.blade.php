@@ -201,7 +201,22 @@
                     @endcan
                     <div data-photo-surface-host>
                         @if ($weapon->permitFile)
-                            <img src="{{ route('weapons.permit', $weapon) }}" alt="Permiso" class="{{ $photoSurfaceClass }} w-full rounded object-contain bg-gray-50" data-drop-surface>
+                            @php
+                                $permitUrl = route('weapons.permit', $weapon).'?v='.($weapon->permitFile->updated_at?->timestamp ?? time());
+                            @endphp
+                            <img
+                                src="{{ $permitUrl }}"
+                                alt="Permiso"
+                                class="{{ $photoSurfaceClass }} w-full rounded object-contain bg-gray-50"
+                                data-drop-surface
+                                onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                            >
+                            <div class="hidden flex {{ $photoSurfaceClass }} w-full items-center justify-center rounded border border-dashed border-amber-300 bg-amber-50 text-center text-sm text-amber-800" data-drop-surface>
+                                <div>
+                                    <div class="font-medium">{{ __('No se pudo cargar') }}</div>
+                                    <div class="mt-1 text-xs">{{ __('Permiso (frente)') }}</div>
+                                </div>
+                            </div>
                         @else
                             <div class="flex {{ $photoSurfaceClass }} w-full items-center justify-center rounded border border-dashed border-gray-300 bg-gray-50 text-center text-sm text-gray-400 transition" data-drop-surface>
                                 <div>
@@ -213,21 +228,33 @@
                     </div>
                 </div>
                 <div class="mt-2 {{ $photoMetaClass }} text-gray-600">
-                    <div class="flex flex-col gap-0.5 xl:flex-row xl:items-center xl:gap-2 min-w-0">
-                        <span class="truncate">{{ __('Permiso (frente)') }}</span>
-                        <span class="text-xs text-gray-500" data-photo-date>{{ $weapon->permitFile?->created_at?->format('Y-m-d') ?? __('Pendiente') }}</span>
+                    <div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2 min-w-0">
+                        <span class="leading-snug break-words">{{ __('Permiso (frente)') }}</span>
+                        <span class="text-xs text-gray-500 shrink-0" data-photo-date>{{ $weapon->permitFile?->created_at?->format('Y-m-d') ?? __('Pendiente') }}</span>
                     </div>
                 </div>
             </div>
 
             @php
-                $globalAuthPermitUrl = ($weaponPermitAuthTemplate?->file && in_array($weapon->permit_type, ['porte', 'tenencia'], true))
-                    ? route('authenticated-permit-images.show', ['permit_kind' => $weapon->permit_type])
+                $authTemplateFile = $weaponPermitAuthTemplate?->file;
+                $globalAuthPermitUrl = ($authTemplateFile && in_array($weapon->permit_type, ['porte', 'tenencia'], true))
+                    ? route('authenticated-permit-images.show', ['permit_kind' => $weapon->permit_type]).'?v='.($authTemplateFile->updated_at?->timestamp ?? time())
                     : '';
             @endphp
             <div class="relative rounded-lg border border-slate-200 bg-slate-50/50 {{ $photoCardPadding }}" title="{{ __('Imagen de referencia global (no editable desde esta ficha)') }}">
                 @if ($globalAuthPermitUrl !== '')
-                    <img src="{{ $globalAuthPermitUrl }}" alt="{{ __('Permiso autenticado (referencia)') }}" class="{{ $photoSurfaceClass }} w-full rounded object-contain bg-white">
+                    <img
+                        src="{{ $globalAuthPermitUrl }}"
+                        alt="{{ __('Permiso autenticado (referencia)') }}"
+                        class="{{ $photoSurfaceClass }} w-full rounded object-contain bg-white"
+                        onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                    >
+                    <div class="hidden flex {{ $photoSurfaceClass }} w-full items-center justify-center rounded border border-dashed border-amber-300 bg-amber-50 text-center text-sm text-amber-800">
+                        <div>
+                            <div class="font-medium">{{ __('No se pudo cargar') }}</div>
+                            <div class="mt-1 text-xs">{{ __('Permiso autenticado') }}</div>
+                        </div>
+                    </div>
                 @else
                     <div class="flex {{ $photoSurfaceClass }} w-full items-center justify-center rounded border border-dashed border-gray-300 bg-white text-center text-sm text-gray-400">
                         <div>
@@ -237,7 +264,7 @@
                     </div>
                 @endif
                 <div class="mt-2 {{ $photoMetaClass }} text-gray-600">
-                    <span class="truncate block">{{ __('Permiso autenticado') }}</span>
+                    <span class="leading-snug break-words block">{{ __('Permiso autenticado') }}</span>
                 </div>
             </div>
         </div>

@@ -1,17 +1,21 @@
 <div class="space-y-3">
-    <x-weapon-detail-field :label="__('Cliente actual')">
-        <span class="font-medium text-gray-900">
-            {{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}
-        </span>
-    </x-weapon-detail-field>
+    <dl class="sj-weapon-detail-dl sj-weapon-detail-dl--pair">
+        <div class="sj-weapon-detail-dl__item">
+            <dt>{{ __('Cliente actual') }}</dt>
+            <dd>{{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}</dd>
+        </div>
+        <div class="sj-weapon-detail-dl__item">
+            <dt>{{ __('Responsable actual') }}</dt>
+            <dd>{{ $weapon->activeClientAssignment?->responsible?->name ?? __('Sin responsable asignado') }}</dd>
+        </div>
+    </dl>
 
     <form method="POST" action="{{ route('weapons.client_assignments.store', $weapon) }}" class="space-y-3" id="destination-operational-form">
         @csrf
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="min-w-0">
-                <label class="sj-weapon-detail-field-label block">{{ __('Cliente') }}</label>
-
+                <label class="sj-weapon-detail-field-label block" for="destination-client-search">{{ __('Cambiar cliente') }}</label>
                 <div
                     class="relative"
                     data-assignment-combobox
@@ -70,29 +74,29 @@
                         role="listbox"
                     ></div>
                 </div>
-
                 <x-input-error :messages="$errors->get('client_id')" class="mt-2" />
             </div>
 
             <div class="min-w-0">
-                <label class="sj-weapon-detail-field-label block">{{ __('Responsable') }}</label>
-                <div id="destination-responsible-display" class="sj-weapon-detail-field text-gray-700">
+                <p class="sj-weapon-detail-field-label">{{ __('Responsable del nuevo destino') }}</p>
+                <p id="destination-responsible-display" class="sj-weapon-detail-field text-sm text-gray-800">
                     {{ $weapon->activeClientAssignment?->responsible?->name ?? __('Sin responsable asignado') }}
-                </div>
+                </p>
                 <input type="hidden" id="destination-responsible-id" name="responsible_user_id" value="{{ $weapon->activeClientAssignment?->responsible_user_id }}">
             </div>
         </div>
 
-        <div>
-            <button type="submit" class="sj-ui-btn sj-ui-btn--primary w-full sm:w-auto">
-                {{ __('Actualizar destino') }}
-            </button>
-        </div>
-
-        <div>
-            <label class="text-xs font-medium text-gray-500 mb-1 block">{{ __('Observaciones') }}</label>
-            <input type="text" name="reason" class="sj-ui-field__control block w-full" />
-            <x-input-error :messages="$errors->get('reason')" class="mt-2" />
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div class="min-w-0">
+                <label class="sj-weapon-detail-field-label block" for="destination-reason">{{ __('Observaciones') }}</label>
+                <input id="destination-reason" type="text" name="reason" class="sj-ui-field__control block w-full" />
+                <x-input-error :messages="$errors->get('reason')" class="mt-2" />
+            </div>
+            <div class="shrink-0">
+                <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm w-full sm:w-auto">
+                    {{ __('Actualizar destino') }}
+                </button>
+            </div>
         </div>
     </form>
 </div>
@@ -102,7 +106,7 @@
         <h4 class="sj-type-section text-gray-900">{{ __('Atención') }}</h4>
         <p class="mt-2 text-sm text-gray-700">{{ __('Primero debe realizar la asignación del responsable.') }}</p>
         <div class="mt-4 flex justify-end">
-            <button type="button" id="missing-responsible-modal-close" class="sj-ui-btn sj-ui-btn--primary">
+            <button type="button" id="missing-responsible-modal-close" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">
                 {{ __('Aceptar') }}
             </button>
         </div>

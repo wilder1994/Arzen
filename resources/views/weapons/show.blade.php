@@ -47,10 +47,8 @@
 
             <div class="sj-weapon-detail-layout grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-stretch">
                 <div class="sj-weapon-detail-col-left flex min-h-0 flex-col gap-4 xl:h-full">
-                    <div class="sj-weapon-detail-col-left__meta shrink-0 space-y-4">
-                        @include('weapons.partials.show.characteristics')
-                        @include('weapons.partials.show.permits')
-                        @include('weapons.partials.show.ownership')
+                    <div class="sj-weapon-detail-col-left__meta shrink-0">
+                        @include('weapons.partials.show.datos')
                     </div>
                     <div class="sj-weapon-detail-col-left__panels flex min-h-0 flex-col gap-4 xl:flex-1">
                         @include('weapons.partials.show.notes')
@@ -60,25 +58,34 @@
 
                 <div class="sj-weapon-detail-col-right flex flex-col gap-4">
                     @if (Auth::user()->isAdmin() || Auth::user()->isResponsible())
-                        <section class="sj-ui-card sj-weapon-detail-section p-3 sm:p-4">
-                            <h4 class="sj-weapon-detail-section__title">{{ __('Destino operativo') }}</h4>
-                            @if ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
-                                <x-weapon-detail-field :label="__('Cliente actual')">
-                                    <span class="font-medium text-gray-900">
-                                        {{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}
-                                    </span>
-                                </x-weapon-detail-field>
-                                <p class="mt-2 text-sm text-amber-800">{{ __('Sin cambio de destino mientras esté para mantenimiento o con solicitud pendiente.') }}</p>
-                            @else
-                                @include('weapons.partials.assignment_client')
-                            @endif
-                        </section>
+                        <section class="sj-ui-card sj-weapon-detail-section sj-weapon-detail-ops">
+                            <h4 class="sj-weapon-detail-section__title">{{ __('Operación') }}</h4>
 
-                        <section class="sj-ui-card sj-weapon-detail-section p-3 sm:p-4">
-                            <h4 class="sj-weapon-detail-section__title">
-                                {{ $weapon->isForMaintenance() ? __('Para mantenimiento') : __('Asignación interna') }}
-                            </h4>
-                            <div class="space-y-3">
+                            <div class="sj-weapon-detail-facts__block">
+                                <p class="sj-weapon-detail-facts__eyebrow">{{ __('Destino operativo') }}</p>
+                                @if ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
+                                    <dl class="sj-weapon-detail-dl sj-weapon-detail-dl--pair">
+                                        <div class="sj-weapon-detail-dl__item">
+                                            <dt>{{ __('Cliente') }}</dt>
+                                            <dd>{{ $weapon->activeClientAssignment?->client?->name ?? __('Sin destino') }}</dd>
+                                        </div>
+                                        <div class="sj-weapon-detail-dl__item">
+                                            <dt>{{ __('Responsable') }}</dt>
+                                            <dd>{{ $weapon->activeClientAssignment?->responsible?->name ?? __('Sin responsable asignado') }}</dd>
+                                        </div>
+                                    </dl>
+                                    <p class="sj-weapon-detail-facts__note">{{ __('Sin cambio de destino mientras esté para mantenimiento o con solicitud pendiente.') }}</p>
+                                @else
+                                    @include('weapons.partials.assignment_client')
+                                @endif
+                            </div>
+
+                            <div class="sj-weapon-detail-facts__rule" aria-hidden="true"></div>
+
+                            <div class="sj-weapon-detail-facts__block space-y-3">
+                                <p class="sj-weapon-detail-facts__eyebrow">
+                                    {{ $weapon->isForMaintenance() ? __('Para mantenimiento') : __('Asignación y custodia') }}
+                                </p>
                                 @include('weapons.partials.assignment_custody')
                                 @unless ($weapon->isForMaintenance() || ($pendingTransferForWeapon?->isForMaintenance()))
                                     @include('weapons.partials.assignment_internal')

@@ -3,7 +3,7 @@
 **Empresa:** WCodex  
 **Sistema:** Arzen  
 **Perfil:** rol **ADMIN**  
-**Versión del manual:** 3.4  
+**Versión del manual:** 3.6  
 **Fecha:** [Completar]
 
 ---
@@ -830,10 +830,11 @@ Arma registrada; puede cargar documentos y fotos en la ficha.
 #### Qué hacer
 
 1. Abra la ficha desde el listado.
-2. Recorra **datos** (izquierda), **documentos**, bloque **Notas** (historial cronológico).
-3. Recorra **destino** y **asignación interna** (derecha).
-4. Baje a franja **Fotos**.
-5. Si hay transferencia pendiente, lea el **aviso** (ADMIN ve remitente y destinatario).
+2. En pantallas anchas verá **dos columnas**; en móvil/tablet, una columna apilada.
+3. Columna izquierda: card **Datos del arma** (características, permiso, titular), **Notas** (altura fija; scroll si hay muchas entradas) y **Documentos**.
+4. Columna derecha: card **Operación** — **Destino operativo** (filas horizontales) y **Asignación y custodia**.
+5. Baje a la franja **Fotos**.
+6. Si hay transferencia pendiente, lea el **aviso** (ADMIN ve remitente y destinatario).
 
 #### Resultado esperado
 
@@ -843,8 +844,8 @@ Visión completa del arma para decidir acciones siguientes.
 
 | Ref. | Qué señalar |
 |------|-------------|
-| **①** | Notas |
-| **②** | Destino |
+| **①** | Datos del arma / Notas (scroll interno) |
+| **②** | Operación — Destino |
 | **③** | Fotos |
 
 **[Insertar imagen: fig-07-03-weapon-show.png]**
@@ -952,15 +953,16 @@ Fotos oficiales actualizadas en inventario.
 
 | | |
 |---|---|
-| **Pantalla** | Ficha — columna derecha **Destino** |
+| **Pantalla** | Ficha — **Operación** → **Destino operativo** |
 | **Objetivo** | Asignación operativa |
 
 #### Qué hacer
 
 1. Verifique que no haya **transferencia pendiente** (aviso en ficha si aplica).
-2. En bloque destino, clic **Asignar a cliente** o equivalente.
-3. Seleccione **cliente** y **responsable** según formulario.
-4. Confirme **Guardar** / **Asignar**.
+2. Revise **Cliente actual** y **Responsable actual** (fila superior).
+3. En **Cambiar cliente**, busque y elija el cliente; el **Responsable del nuevo destino** se completa solo.
+4. Opcional: escriba **Observaciones**.
+5. Pulse **Actualizar destino**.
 
 #### Resultado esperado
 
@@ -1007,15 +1009,16 @@ Asignación interna vigente; mapa prioriza puesto si existe.
 
 | | |
 |---|---|
-| **Pantalla** | Ficha — botones custodia |
+| **Pantalla** | Ficha — **Operación** → custodia |
 | **Objetivo** | Mover arma a custodia |
 
 #### Qué hacer
 
 1. Revise el estado actual en la ficha.
-2. En **Enviar a mi armerillo** o **Para mantenimiento**, busque y seleccione un armerillo que ya exista. Para mantenimiento queda en esa misma caja, fuera de operación.
-3. En **Enviar a armero**, elija un proveedor tipo Armero asignado al responsable y escriba la descripción de lo que se envía. La munición y la cantidad de proveedores viajan con el arma.
-4. Confirme. El armero no se crea desde esta ficha: se administra en **Proveedores**.
+2. Los formularios **Enviar a mi armerillo**, **Para mantenimiento** y **Enviar a armero** solo aparecen si el **responsable del destino** puede operar custodia para ese cliente (responsable nivel 1 o ADMIN **con ese cliente en cartera**). Si no, verá un aviso en ámbar.
+3. En **Enviar a mi armerillo** o **Para mantenimiento**, busque y seleccione un armerillo que ya exista. Para mantenimiento queda en esa misma caja, fuera de operación.
+4. En **Enviar a armero**, elija un proveedor tipo Armero asignado al responsable y escriba la descripción de lo que se envía. La munición y la cantidad de proveedores viajan con el arma.
+5. Confirme. El armero no se crea desde esta ficha: se administra en **Proveedores**.
 
 #### Resultado esperado
 
@@ -1727,6 +1730,7 @@ Las **marcas** creadas se usan en el alta del arma y en el stock de proveedores 
 | 3.3 | 2026-11-06 | [nombre] | [nombre] | Usuario de campo en Revista, armerillo en la sede, marcas y calibres de catálogo |
 | 3.4 | 2026-11-08 | [nombre] | [nombre] | Inventario de munición en el armerillo, envío a una caja existente y módulo Proveedores |
 | 3.5 | 2026-12-06 | [nombre] | [nombre] | Proveedores tipados en armerillo, historial de instalación, catálogos compartidos y custodia para mantenimiento |
+| 3.6 | 2026-12-06 | [nombre] | [nombre] | Ficha: Datos/Operación, notas con altura fija, destino horizontal y custodia condicionada a cartera |
 
 ---
 

@@ -482,6 +482,8 @@ class WeaponController extends Controller
 
         [$backUrl, $backLabel] = $this->weaponDetailBackLink(request());
 
+        $companyName = trim((string) CompanySetting::current()->legal_name);
+
         return view('weapons.show', compact(
             'weapon',
             'weaponPermitAuthTemplate',
@@ -497,6 +499,7 @@ class WeaponController extends Controller
             'custodyResponsibleMessage',
             'backUrl',
             'backLabel',
+            'companyName',
         ));
     }
 
@@ -518,13 +521,17 @@ class WeaponController extends Controller
         $this->authorize('view', $weapon);
 
         $permitFile = $weapon->permitFile;
-        if (! $permitFile) {
+        if (! $permitFile || ! Storage::disk($permitFile->disk)->exists($permitFile->path)) {
             abort(404);
         }
 
         return Storage::disk($permitFile->disk)->response(
             $permitFile->path,
-            $permitFile->original_name ?? 'permiso'
+            $permitFile->original_name ?? 'permiso',
+            [
+                'Content-Type' => $permitFile->mime_type ?: 'image/jpeg',
+                'Cache-Control' => 'private, max-age=3600',
+            ],
         );
     }
 

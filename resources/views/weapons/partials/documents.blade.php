@@ -10,14 +10,12 @@
     @if ($embedded)
         <div class="sj-weapon-detail-documents__static">
             <h4 class="sj-weapon-detail-section__title">{{ __('Documentos') }}</h4>
-            <p class="sj-weapon-detail-section__hint">
-                {{ __('Los documentos manuales soportan la operación interna. Para hurtos, pérdidas o bajas usa el módulo de Novedades.') }}
+            <p class="sj-weapon-detail-section__hint mb-0">
+                {{ __('Soporte operativo interno. Novedades van en su módulo.') }}
+                @can('update', $weapon)
+                    <span class="text-gray-500">· {{ $weapon->documents->count() }}</span>
+                @endcan
             </p>
-            @can('update', $weapon)
-                <p class="mb-0 text-xs text-gray-500">
-                    {{ __('Documentos cargados:') }} <span class="font-medium text-gray-700">{{ $weapon->documents->count() }}</span>
-                </p>
-            @endcan
         </div>
     @else
         <div class="bg-gradient-to-r from-gray-50 to-white border-b border-gray-200 px-6 py-5">

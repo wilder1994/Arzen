@@ -8,7 +8,7 @@ Sistema web para **gestión de armamento**, **dotación (chalecos)**, **asignaci
 
 ## 📌 Alcance funcional
 
-- ✅ **Armas**: alta/edición; **ficha de detalle** en dos columnas (datos readonly, notas, documentos, destino, asignación interna; fotos en franja inferior); fotos (técnicas y permiso; en móvil **Tomar foto** o **Elegir de galería**; reverso autenticado según plantillas globales **porte** / **tenencia**), documentos (descarga del **permiso** como PDF frente + reverso), **listado con filtros por encabezado** (tipo Excel, globales sobre todas las operativas) y **exportación XLSX** con filas coloreadas por completitud de fotos + hoja leyenda; inventario; **historial cronológico de notas** en la ficha (asignaciones, novedades, documentos, transferencias, actualización de datos y fotos desde Revista armas).
+- ✅ **Armas**: alta/edición; **ficha de detalle** en dos columnas (`xl`): bloque unificado **Datos del arma** (características / permiso / titular en lectura), **Notas** con altura fija y scroll, **Documentos** sin recorte artificial, columna **Operación** (destino en filas horizontales + asignación/custodia); fotos en franja inferior; fotos (técnicas y permiso; en móvil **Tomar foto** o **Elegir de galería**; reverso autenticado según plantillas globales **porte** / **tenencia**; rutas autenticadas con `exists` y fallback si falta el archivo en disco), documentos (descarga del **permiso** como PDF frente + reverso), **listado con filtros por encabezado** (tipo Excel, globales sobre todas las operativas) y **exportación XLSX** con filas coloreadas por completitud de fotos + hoja leyenda; inventario; **historial cronológico de notas** en la ficha (asignaciones, novedades, documentos, transferencias, actualización de datos y fotos desde Revista armas).
 - ✅ **Asignaciones**:
   - **Operativa** (arma ↔ cliente/responsable)
   - **Interna** (arma ↔ puesto y/o trabajador; ubicación en mapa prioriza puesto si existe; la columna de destino en el listado refleja principalmente al trabajador cuando hay trabajador activo)
@@ -862,46 +862,50 @@ Descripciones tecnicas soportadas (`WeaponPhoto::DESCRIPTIONS`):
 
 El **permiso** del arma no es un `WeaponPhoto`: se guarda en `permit_file_id` y cuenta para el **verde** en la exportación XLSX (§5.3.0).
 
-### 5.9.0 Ficha de detalle del arma (`weapons/show`) — layout (mayo 2026)
+### 5.9.0 Ficha de detalle del arma (`weapons/show`) — layout (diciembre 2026)
 
 Vista: `resources/views/weapons/show.blade.php` y partials en `resources/views/weapons/partials/show/`.
 
 **Encabezado de página**
 
-- Slot `header-compact` en `<x-app-layout>` (`AppLayout::$headerCompact`): padding reducido (`.sj-page-header--compact`, shell `py-2.5`) solo en esta pantalla; título **Detalle de arma** + **Editar** / **Volver al listado**.
+- Slot `header-compact` en `<x-app-layout>` (`AppLayout::$headerCompact`): padding reducido (`.sj-page-header--compact`, shell `py-2.5`) solo en esta pantalla; código/serie del arma + **Editar** / **Volver al listado**.
 
-**Cuerpo (grid `lg:grid-cols-2`, `items-stretch`)**
+**Cuerpo (grid `xl:grid-cols-2`, `items-stretch`)**
+
+Dos columnas solo desde breakpoint **`xl` (≥ 1280px)**. Por debajo, apilado a una columna.
 
 | Columna izquierda | Columna derecha (ADMIN / RESPONSABLE) |
 |-------------------|--------------------------------------|
-| **Características**, **Permisos**, **Propiedad** — filas de campos tipo formulario (solo lectura, componente `x-weapon-detail-field`) | **Destino operativo** (`assignment_client`: cliente con combobox buscable, responsable, actualizar destino) |
-| **Notas** — historial cronológico; el bloque **crece en altura** (`flex-1`) para alinear el pie de la columna con la derecha | **Asignación interna** — custodia (`assignment_custody`) + puesto/trabajador (`assignment_internal`, combobox buscable) |
-| **Documentos** — fila de subida + tabla (`documents` con `embedded => true`) | |
+| **Datos del arma** — un solo card (`datos.blade.php`): bloques **Características**, **Permiso** y **Titular** en `dl` de lectura (chips de tipo/estado; sin inputs falsos). La empresa es propietaria; el responsable operativo vive en **Destino**. | **Operación** — un card: **Destino operativo** + **Asignación y custodia** |
+| **Notas** — historial; contenedor **altura fija 18rem** + scroll interno | Destino: cliente/responsable actuales en fila; formulario en grid (`sm:grid-cols-2`): cambiar cliente + responsable nuevo; observaciones + **Actualizar destino** en la misma fila |
+| **Documentos** — subida + tabla completa (`documents` con `embedded => true`; sin `max-height` que recorte filas en desktop) | Custodia (`assignment_custody`: armerillo / para mantenimiento / armero) + asignación interna (`assignment_internal`) cuando aplica |
 
 **Fotos (ancho completo debajo del grid)**
 
-- Partial `photos` con `compact => true`: cabecera ligera + **7 casillas en una fila** en `xl` (5 técnicas + permiso frente + permiso autenticado de referencia); imágenes `h-32` en esta vista. CSS: `.sj-weapon-detail-photos #weapon-photo-grid { grid-template-columns: repeat(7, …) }` en `app.css`.
+- Partial `photos` con `compact => true`: cabecera ligera + **7 casillas** (5 técnicas + permiso frente + permiso autenticado). En `md`/`sm` el grid se compacta; en `xl` sigue la fila ancha. CSS: `.sj-weapon-detail-photos` en `app.css`.
+- Rutas de imagen: `weapons.photos.show`, `weapons.permit-photo`, `authenticated-permit` — responden 404 solo si no hay archivo o **no existe en disco**; `onerror` en la ficha muestra placeholder «Sin imagen».
 
-**Combobox de asignación (destino operativo + asignación interna)**
+**Combobox de asignación (destino operativo + asignación interna + custodia)**
 
 Módulo: `resources/js/assignment-combobox.js` (inicializado desde `app.js` en `[data-assignment-combobox]`).
 
 | Campo | Vista | Búsqueda |
 |-------|-------|----------|
 | Cliente | `assignment_client` | Nombre del cliente; badge «Actual» en la opción seleccionada |
-| Puesto | `assignment_internal` | Nombre y dirección (`data-search-text` / subtítulo) |
-| Trabajador | `assignment_internal` | Nombre, cédula y rol |
+| Puesto / Trabajador | `assignment_internal` | Nombre/dirección; nombre/cédula/rol (remoto cuando aplica) |
+| Armerillo / Armero | `assignment_custody` | Remoto (`armerillos.search`) o lista de proveedores tipo Armero |
 
-Patrón: `<select class="hidden">` conserva `client_id` / `post_id` / `worker_id` para el POST; input `role="combobox"` filtra en cliente; panel `role="listbox"`. Evento `assignment-combobox:change` para lógica adicional (p. ej. sincronizar responsable en destino operativo). Opciones del puesto/trabajador: solo clientes activos del destino operativo (`WeaponController@show`, scopes `active` y `selectableForInternalAssignment` en puestos).
+Patrón: `<select class="hidden">` conserva IDs para el POST; input `role="combobox"`; panel `role="listbox"`. Evento `assignment-combobox:change` (p. ej. sincronizar responsable en destino). Los botones de custodia solo se muestran si el **responsable del destino** puede operar custodia para ese cliente (nivel 1 o ADMIN **con cartera**); ver §5.4 / `custodyCanOperate`.
 
 **Archivos clave**
 
-- `resources/views/components/weapon-detail-field.blade.php`
-- `resources/views/weapons/partials/show/{characteristics,permits,ownership,notes}.blade.php`
+- `resources/views/weapons/partials/show/datos.blade.php` (unifica características + permiso + titular)
+- `resources/views/weapons/partials/show/notes.blade.php`
 - `resources/views/weapons/partials/documents.blade.php` (`$embedded`)
 - `resources/views/weapons/partials/photos.blade.php` (`$compact`)
-- `resources/views/weapons/partials/assignment_client.blade.php`, `assignment_internal.blade.php`
+- `resources/views/weapons/partials/assignment_client.blade.php`, `assignment_custody.blade.php`, `assignment_internal.blade.php`
 - `resources/js/assignment-combobox.js`
+- CSS: `.sj-weapon-detail-facts`, `.sj-weapon-detail-ops`, `.sj-weapon-detail-dl`, `.sj-weapon-detail-notes` en `app.css`
 
 Tras cambios en `app.css` o JS de la ficha, recompilar Vite (`npm run build` local / `npm run build:deploy` hosting).
 
@@ -915,7 +919,7 @@ La tarjeta **Notas** en `weapons/show` (`resources/views/weapons/partials/histor
 | Modelo | `App\Models\WeaponHistory` — tipos: `created`, `note`, `update`, `destination`, `internal`, `incident`, `transfer`, `document`, `photos` |
 | Servicio | `App\Services\WeaponHistoryService` |
 | Relación | `Weapon::histories()` |
-| Vista | `resources/views/weapons/partials/history-panel.blade.php` — en desktop la columna izquierda iguala altura con la derecha: **Notas** ocupa el espacio libre (altura fija del contenedor + scroll interno); **Documentos** (filtros + tabla con **2 filas** visibles y scroll en `.sj-weapon-detail-documents__table-scroll`) |
+| Vista | `history-panel` dentro de `.sj-weapon-detail-notes` — **altura fija 18rem**, scroll vertical en `.sj-weapon-detail-notes__list` cuando el historial supera el alto. **Documentos** debajo sin clip de filas en desktop. |
 
 **Qué genera entradas automáticamente**
 

@@ -25,10 +25,17 @@ class AuthenticatedPermitImageController extends Controller
         }
 
         $file = $template->file;
+        if (! Storage::disk($file->disk)->exists($file->path)) {
+            abort(404);
+        }
 
         return Storage::disk($file->disk)->response(
             $file->path,
-            $file->original_name ?? 'permiso-autenticado-'.$permitKind
+            $file->original_name ?? 'permiso-autenticado-'.$permitKind,
+            [
+                'Content-Type' => $file->mime_type ?: 'image/jpeg',
+                'Cache-Control' => 'private, max-age=3600',
+            ],
         );
     }
 }

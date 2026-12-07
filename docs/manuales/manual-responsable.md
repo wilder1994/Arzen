@@ -3,7 +3,7 @@
 **Empresa:** WCodex  
 **Sistema:** Arzen  
 **Perfil:** **RESPONSABLE** — permisos por matriz **Nada / Ver / Gestionar**  
-**Versión del manual:** 3.3  
+**Versión del manual:** 3.5  
 **Fecha:** [Completar]
 
 ---
@@ -284,15 +284,16 @@ Solo armas autorizadas.
 
 | | |
 |---|---|
-| **Pantalla** | Ficha — destino |
+| **Pantalla** | Ficha — **Operación** → destino |
 | **Objetivo** | Ver el cliente asignado |
 
 #### Qué hacer
 
 1. Abra la ficha.
-2. Verifique el aviso de **transferencia pendiente** si aparece.
-3. El cambio de **cliente** del arma lo hace el súper administrador.
-4. Si el arma no está en su cartera, no la verá.
+2. En **Operación**, revise **Cliente actual** y **Responsable actual**.
+3. Verifique el aviso de **transferencia pendiente** si aparece.
+4. El cambio de **cliente** del arma lo hace el súper administrador.
+5. Si el arma no está en su cartera, no la verá.
 
 #### Resultado esperado
 
@@ -343,9 +344,10 @@ Interna vigente; los descuentos de munición y proveedores tipados quedan en el 
 
 #### Qué hacer
 
-1. En **Enviar a mi armerillo** o **Para mantenimiento**, busque y seleccione un armerillo existente. Para mantenimiento queda en esa caja, fuera de operación.
-2. En **Enviar a armero**, elija uno de los armeros que le asignaron y escriba qué se envía.
-3. Confirme. El armero se crea en **Proveedores**, no en la ficha.
+1. En **Operación**, los formularios de custodia solo aparecen si usted es el responsable del destino y puede operar custodia (nivel 1 con ese cliente en cartera).
+2. En **Enviar a mi armerillo** o **Para mantenimiento**, busque y seleccione un armerillo existente. Para mantenimiento queda en esa caja, fuera de operación.
+3. En **Enviar a armero**, elija uno de los armeros que le asignaron y escriba qué se envía.
+4. Confirme. El armero se crea en **Proveedores**, no en la ficha.
 
 #### Resultado esperado
 
@@ -610,6 +612,7 @@ Listo.
 | 3.2 | 2026-11-06 | [nombre] | [nombre] | Revista con usuario de campo, sin código de 12 horas |
 | 3.3 | 2026-11-08 | [nombre] | [nombre] | Custodia elige armerillo existente; munición por lote; armero desde Proveedores |
 | 3.4 | 2026-12-06 | [nombre] | [nombre] | Asignación de proveedores tipados desde el armerillo y historial de la sede |
+| 3.5 | 2026-12-06 | [nombre] | [nombre] | Ficha Operación/destino y custodia condicionada a cartera |
 
 ---
 
