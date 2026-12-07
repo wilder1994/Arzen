@@ -269,10 +269,20 @@ const bindCaseActionTabs = (root = document) => {
     });
 };
 
+let previewObjectUrl = null;
+
+const revokePreviewObjectUrl = () => {
+    if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+    }
+};
+
 const closeIncidentPreview = () => {
     const modal = document.getElementById('incident-preview-modal');
     const frame = document.getElementById('incident-preview-frame');
     const status = document.getElementById('incident-preview-status');
+    revokePreviewObjectUrl();
     if (frame) {
         frame.hidden = true;
         frame.src = 'about:blank';
@@ -287,7 +297,18 @@ const closeIncidentPreview = () => {
     document.body.classList.remove('overflow-hidden');
 };
 
-const openIncidentPreview = (url, name, i18n) => {
+const showPreviewStatus = (frame, status, message) => {
+    if (frame) {
+        frame.hidden = true;
+        frame.src = 'about:blank';
+    }
+    if (status) {
+        status.hidden = false;
+        status.textContent = message;
+    }
+};
+
+const openIncidentPreview = async (url, name, i18n) => {
     const modal = document.getElementById('incident-preview-modal');
     const frame = document.getElementById('incident-preview-frame');
     const status = document.getElementById('incident-preview-status');
@@ -300,25 +321,63 @@ const openIncidentPreview = (url, name, i18n) => {
         title.textContent = name || i18n.previewTitle || 'Vista previa';
     }
 
+    modal.hidden = false;
+    document.body.classList.add('overflow-hidden');
+
     const looksPreviewable = String(url || '').toLowerCase().includes('/preview');
     if (!looksPreviewable) {
-        frame.hidden = true;
-        frame.src = 'about:blank';
-        if (status) {
-            status.hidden = false;
-            status.textContent = i18n.previewUnavailable || 'Este formato no admite vista previa. Descárguelo para revisarlo.';
+        showPreviewStatus(
+            frame,
+            status,
+            i18n.previewUnavailable || 'Este formato no admite vista previa. Descárguelo para revisarlo.'
+        );
+        return;
+    }
+
+    if (status) {
+        status.hidden = false;
+        status.textContent = i18n.previewLoading || 'Cargando vista previa…';
+    }
+    frame.hidden = true;
+    frame.src = 'about:blank';
+
+    try {
+        const response = await fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/pdf,image/*,*/*',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+
+        if (!response.ok) {
+            throw new Error(`preview ${response.status}`);
         }
-    } else {
+
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        if (contentType.includes('text/html')) {
+            throw new Error('preview html');
+        }
+
+        const blob = await response.blob();
+        revokePreviewObjectUrl();
+        previewObjectUrl = URL.createObjectURL(blob);
+
         if (status) {
             status.hidden = true;
             status.textContent = '';
         }
         frame.hidden = false;
-        frame.src = url;
+        frame.src = previewObjectUrl;
+    } catch (error) {
+        revokePreviewObjectUrl();
+        showPreviewStatus(
+            frame,
+            status,
+            i18n.previewFailed || 'No se pudo abrir la vista previa. Use Descargar para revisar el archivo.'
+        );
     }
-
-    modal.hidden = false;
-    document.body.classList.add('overflow-hidden');
 };
 
 const bindPreviewButtons = (root, i18n) => {
@@ -328,7 +387,7 @@ const bindPreviewButtons = (root, i18n) => {
             if (!url) {
                 return;
             }
-            openIncidentPreview(url, button.getAttribute('data-incident-preview-name') || '', i18n);
+            void openIncidentPreview(url, button.getAttribute('data-incident-preview-name') || '', i18n);
         });
     });
 };

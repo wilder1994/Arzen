@@ -71,6 +71,55 @@ class WeaponIncidentTest extends TestCase
         Storage::disk('local')->assertExists($incident->attachmentFile->path);
     }
 
+    public function test_case_panel_uses_incident_preview_for_reported_attachment(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->create(['role' => 'ADMIN']);
+        [$weapon] = $this->createWeaponContext($admin);
+
+        $type = \App\Models\IncidentType::query()->where('code', 'hurtada')->firstOrFail();
+        $modality = $type->modalities()->firstOrFail();
+        $file = UploadedFile::fake()->create('soporte.pdf', 250, 'application/pdf');
+
+        $this->actingAs($admin)
+            ->post(route('weapon-incidents.store'), [
+                'weapon_id' => $weapon->id,
+                'incident_type_id' => $type->id,
+                'incident_modality_id' => $modality->id,
+                'status' => WeaponIncident::STATUS_OPEN,
+                'note' => 'Hurto reportado con soporte para validar vista previa del expediente.',
+                'event_at' => now()->format('Y-m-d H:i:s'),
+                'attachment' => $file,
+                'redirect_to' => route('reports.weapon-incidents.index'),
+            ])
+            ->assertRedirect(route('reports.weapon-incidents.index'));
+
+        $incident = WeaponIncident::query()->with(['updates', 'attachmentFile'])->firstOrFail();
+        $reported = $incident->updates->firstWhere('event_type', WeaponIncidentUpdate::EVENT_REPORTED);
+        $this->assertNotNull($reported);
+
+        $incidentPreview = route('weapon-incidents.attachment.preview', $incident);
+        $updatePreview = route('weapon-incidents.updates.attachment.preview', [$incident, $reported]);
+
+        $this->actingAs($admin)
+            ->get($incidentPreview)
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get($updatePreview)
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('reports.weapon-incidents.case', $incident))
+            ->assertOk()
+            ->assertSee('data-incident-preview="'.$incidentPreview.'"', false)
+            ->assertDontSee('data-incident-preview="'.$updatePreview.'"', false)
+            ->assertSee('ni-case__col--stack', false)
+            ->assertSee('Documentos')
+            ->assertSee('soporte.pdf');
+    }
+
     public function test_admin_can_create_hurtada_incident_without_initial_attachment(): void
     {
         $admin = User::factory()->create(['role' => 'ADMIN']);

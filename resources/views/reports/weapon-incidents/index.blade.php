@@ -68,6 +68,8 @@
             'attachmentOptional' => __('El soporte documental es opcional para este tipo.'),
             'previewEmpty' => __('Seleccione un documento para previsualizarlo.'),
             'previewUnavailable' => __('Este formato no admite vista previa. Descárguelo para revisarlo.'),
+            'previewLoading' => __('Cargando vista previa…'),
+            'previewFailed' => __('No se pudo abrir la vista previa. Use Descargar para revisar el archivo.'),
             'reported' => __('Reportadas'),
             'closed' => __('Cerradas'),
             'within' => __('Dentro del plazo'),

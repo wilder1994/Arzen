@@ -30,6 +30,52 @@
 
     $routeOrNull = fn (string $name, array $params): ?string => Route::has($name) ? route($name, $params) : null;
 
+    $fileIsPreviewable = static function ($file): bool {
+        if (! $file) {
+            return false;
+        }
+
+        $mime = strtolower((string) ($file->mime_type ?: ''));
+
+        return $mime === 'application/pdf' || str_starts_with($mime, 'image/');
+    };
+
+    $resolveUpdateAttachmentLinks = function (WeaponIncidentUpdate $update) use ($incident, $routeOrNull, $fileIsPreviewable, $fileLabel): array {
+        $useIncidentAttachment = $incident->attachmentFile && (
+            $update->event_type === WeaponIncidentUpdate::EVENT_REPORTED
+            || (
+                $incident->attachment_file_id
+                && $update->attachment_file_id
+                && (int) $update->attachment_file_id === (int) $incident->attachment_file_id
+            )
+        );
+
+        if ($useIncidentAttachment) {
+            $file = $incident->attachmentFile;
+
+            return [
+                'download' => route('weapon-incidents.attachment', $incident),
+                'preview' => $fileIsPreviewable($file)
+                    ? $routeOrNull('weapon-incidents.attachment.preview', [$incident])
+                    : null,
+                'label' => $fileLabel($file),
+            ];
+        }
+
+        $file = $update->attachmentFile;
+        if (! $file) {
+            return ['download' => null, 'preview' => null, 'label' => ''];
+        }
+
+        return [
+            'download' => route('weapon-incidents.updates.attachment', [$incident, $update]),
+            'preview' => $fileIsPreviewable($file)
+                ? $routeOrNull('weapon-incidents.updates.attachment.preview', [$incident, $update])
+                : null,
+            'label' => $fileLabel($file),
+        ];
+    };
+
     $documents = collect();
     if ($incident->attachmentFile) {
         $documents->push([
@@ -37,19 +83,28 @@
             'origin' => __('Reporte inicial'),
             'date' => $incident->event_at,
             'download' => route('weapon-incidents.attachment', $incident),
-            'preview' => $routeOrNull('weapon-incidents.attachment.preview', [$incident]),
+            'preview' => $fileIsPreviewable($incident->attachmentFile)
+                ? $routeOrNull('weapon-incidents.attachment.preview', [$incident])
+                : null,
         ]);
     }
     foreach ($incident->updates as $docUpdate) {
         if (! $docUpdate->attachmentFile) {
             continue;
         }
+        if (
+            $incident->attachment_file_id
+            && (int) $docUpdate->attachment_file_id === (int) $incident->attachment_file_id
+        ) {
+            continue;
+        }
+        $links = $resolveUpdateAttachmentLinks($docUpdate);
         $documents->push([
-            'label' => $fileLabel($docUpdate->attachmentFile),
+            'label' => $links['label'],
             'origin' => $docUpdate->eventTypeLabel(),
             'date' => $docUpdate->happened_at,
-            'download' => route('weapon-incidents.updates.attachment', [$incident, $docUpdate]),
-            'preview' => $routeOrNull('weapon-incidents.updates.attachment.preview', [$incident, $docUpdate]),
+            'download' => $links['download'],
+            'preview' => $links['preview'],
         ]);
     }
 
@@ -92,17 +147,18 @@
     </div>
 
     <div class="ni-case__grid">
-        <div class="ni-case__col">
-            <section class="ni-box">
+        <div class="ni-case__col ni-case__col--stack">
+            <section class="ni-box ni-box--panel">
                 <h4 class="ni-box__title">{{ __('Actividad del expediente') }}</h4>
 
-                <div class="ni-timeline">
+                <div class="ni-timeline ni-panel-scroll">
                     @forelse ($incident->updates as $update)
                         @php
                             $eventTone = $eventToneMap[$update->event_type] ?? 'neutral';
-                            $updateDownload = $update->attachmentFile ? route('weapon-incidents.updates.attachment', [$incident, $update]) : null;
-                            $updatePreview = $update->attachmentFile ? $routeOrNull('weapon-incidents.updates.attachment.preview', [$incident, $update]) : null;
-                            $updateLabel = $update->attachmentFile ? $fileLabel($update->attachmentFile) : '';
+                            $attachmentLinks = $resolveUpdateAttachmentLinks($update);
+                            $updateDownload = $attachmentLinks['download'];
+                            $updatePreview = $attachmentLinks['preview'];
+                            $updateLabel = $attachmentLinks['label'];
                         @endphp
                         <article class="ni-timeline__item">
                             <span class="pf-dot ni-dot--{{ $eventTone }}" aria-hidden="true"></span>
@@ -139,7 +195,7 @@
                 </div>
             </section>
 
-            <section class="ni-box ni-docs-box">
+            <section class="ni-box ni-box--panel ni-docs-box">
                 <div class="ni-docs-box__head">
                     <h4 class="ni-box__title">{{ __('Documentos') }} · {{ $documents->count() }}</h4>
                 </div>
@@ -147,7 +203,7 @@
                 @if ($documents->isEmpty())
                     <p class="pf-empty">{{ __('Este expediente no tiene documentos.') }}</p>
                 @else
-                    <div class="pf-table ni-docs ni-docs--scroll">
+                    <div class="pf-table ni-docs ni-docs--scroll ni-panel-scroll">
                         @foreach ($documents as $document)
                             <div class="pf-row ni-doc-row">
                                 <div class="ni-stack">
