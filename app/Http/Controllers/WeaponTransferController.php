@@ -28,6 +28,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class WeaponTransferController extends Controller
 {
@@ -104,6 +105,12 @@ class WeaponTransferController extends Controller
             ? $this->transferCatalog($weapons, $user)
             : ['weapons' => [], 'stocks' => [], 'provider_stocks' => []];
 
+        $armerilloUrl = match (true) {
+            $user->canViewModule('posts') => route('installations.index'),
+            $user->canViewModule('clients') => route('clients.index'),
+            default => null,
+        };
+
         return view('transfers.index', compact(
             'transfers',
             'abilities',
@@ -120,6 +127,7 @@ class WeaponTransferController extends Controller
             'backUrl',
             'backLabel',
             'transferCatalog',
+            'armerilloUrl',
         ));
     }
 
@@ -311,7 +319,7 @@ class WeaponTransferController extends Controller
                 ->with('transfer_flash_error', __('Esta transferencia ya no está pendiente.'));
         }
 
-        $transfer->load(['weapon', 'toUser.clients', 'destinationPost']);
+        $transfer->load(['weapon', 'toUser.clients', 'destinationPost', 'ammunitions']);
 
         if ($transfer->isForMaintenance()) {
             return $this->acceptMaintenanceTransfer($request, $transfer, $service);
@@ -422,67 +430,75 @@ class WeaponTransferController extends Controller
 
         $post = $postId ? Post::query()->findOrFail($postId) : null;
 
-        DB::transaction(function () use ($transfer, $weapon, $service, $clientId, $user, $postId, $workerId, $post) {
-            if ($weapon) {
-                $this->closeInternalAssignments($weapon, $user);
+        if ($transfer->requiresArmerilloDestination() && ($post === null || $post->custody_role !== PostCustodyRole::ARMERILLO)) {
+            return $this->redirectAcceptError($request, $transfer, ['post_id' => $this->armerilloRequiredMessage($post === null)]);
+        }
 
-                $service->assignClient(
-                    $weapon,
-                    $clientId,
-                    $transfer->toUser,
-                    $user,
-                    now()->toDateString(),
-                    $transfer->note
-                );
+        try {
+            DB::transaction(function () use ($transfer, $weapon, $service, $clientId, $user, $postId, $workerId, $post) {
+                if ($weapon) {
+                    $this->closeInternalAssignments($weapon, $user);
 
-                $this->assignInternalDestination(
-                    $weapon,
-                    $user,
-                    $clientId,
-                    $postId,
-                    $workerId,
-                    null,
-                    $this->dispatch->providersForAssignment($transfer, $post)
-                );
-            }
+                    $service->assignClient(
+                        $weapon,
+                        $clientId,
+                        $transfer->toUser,
+                        $user,
+                        now()->toDateString(),
+                        $transfer->note
+                    );
 
-            $this->dispatch->deliver($transfer, $post, $user);
+                    $this->assignInternalDestination(
+                        $weapon,
+                        $user,
+                        $clientId,
+                        $postId,
+                        $workerId,
+                        null,
+                        $this->dispatch->providersForAssignment($transfer, $post)
+                    );
+                }
 
-            $transfer->update([
-                'status' => WeaponTransfer::STATUS_ACCEPTED,
-                'accepted_by' => $user->id,
-                'answered_by' => $user->id,
-                'answered_at' => now(),
-                'new_client_id' => $clientId,
-                'destination_post_id' => $postId,
-                'destination_worker_id' => $workerId,
-            ]);
+                $this->dispatch->deliver($transfer, $post, $user);
 
-            AuditLog::create([
-                'user_id' => $user->id,
-                'action' => 'transfer_accepted',
-                'auditable_type' => WeaponTransfer::class,
-                'auditable_id' => $transfer->id,
-                'before' => ['status' => WeaponTransfer::STATUS_PENDING],
-                'after' => ['status' => WeaponTransfer::STATUS_ACCEPTED, 'client_id' => $clientId],
-            ]);
+                $transfer->update([
+                    'status' => WeaponTransfer::STATUS_ACCEPTED,
+                    'accepted_by' => $user->id,
+                    'answered_by' => $user->id,
+                    'answered_at' => now(),
+                    'new_client_id' => $clientId,
+                    'destination_post_id' => $postId,
+                    'destination_worker_id' => $workerId,
+                ]);
 
-            $client = Client::query()->find($clientId);
-            $detail = __('Aceptada por: :name', ['name' => $user->name]);
-            if ($client) {
-                $detail .= "\n".__('Nuevo cliente: :name', ['name' => $client->name]);
-            }
+                AuditLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'transfer_accepted',
+                    'auditable_type' => WeaponTransfer::class,
+                    'auditable_id' => $transfer->id,
+                    'before' => ['status' => WeaponTransfer::STATUS_PENDING],
+                    'after' => ['status' => WeaponTransfer::STATUS_ACCEPTED, 'client_id' => $clientId],
+                ]);
 
-            if ($weapon) {
-                $this->weaponHistory->recordTransfer(
-                    $weapon,
-                    $user,
-                    __('Transferencia aceptada.'),
-                    $transfer->note,
-                    $detail,
-                );
-            }
-        });
+                $client = Client::query()->find($clientId);
+                $detail = __('Aceptada por: :name', ['name' => $user->name]);
+                if ($client) {
+                    $detail .= "\n".__('Nuevo cliente: :name', ['name' => $client->name]);
+                }
+
+                if ($weapon) {
+                    $this->weaponHistory->recordTransfer(
+                        $weapon,
+                        $user,
+                        __('Transferencia aceptada.'),
+                        $transfer->note,
+                        $detail,
+                    );
+                }
+            });
+        } catch (ValidationException $exception) {
+            return $this->redirectAcceptError($request, $transfer, $exception->errors());
+        }
 
         event(new TransferChanged('accepted', $transfer->id, array_filter(['weapon_id' => $weapon?->id])));
         if ($weapon) {
@@ -617,17 +633,39 @@ class WeaponTransferController extends Controller
     }
 
     /**
-     * @return array{action: string, weapon_code: string, allowed_client_ids: string}
+     * @return array{action: string, weapon_code: string, allowed_client_ids: string, requires_armerillo: bool}
      */
     private function acceptTransferModalPayload(WeaponTransfer $transfer): array
     {
-        $transfer->loadMissing(['toUser.clients', 'weapon']);
+        $transfer->loadMissing(['toUser.clients', 'weapon', 'ammunitions']);
 
         return [
             'action' => route('transfers.accept', $transfer),
             'weapon_code' => (string) ($transfer->weapon?->serial_number ?? $transfer->weapon?->internal_code ?? $transfer->weapon_id),
             'allowed_client_ids' => $transfer->toUser?->clients->pluck('id')->implode(',') ?? '',
+            'requires_armerillo' => $transfer->requiresArmerilloDestination(),
         ];
+    }
+
+    /**
+     * Vuelve al listado con el aviso de error y el modal de aceptación listo para corregir.
+     *
+     * @param  array<string, array<int, string>|string>  $errors
+     */
+    private function redirectAcceptError(Request $request, WeaponTransfer $transfer, array $errors): RedirectResponse
+    {
+        return redirect()
+            ->route('transfers.index', $request->only(['q', 'status']))
+            ->withErrors($errors)
+            ->withInput($request->only(['client_id', 'post_id', 'worker_id']))
+            ->with('reopen_accept_transfer', $this->acceptTransferModalPayload($transfer));
+    }
+
+    private function armerilloRequiredMessage(bool $missing): string
+    {
+        return $missing
+            ? __('Seleccione el armerillo de destino: la munición y los proveedores de caja solo pueden guardarse en un armerillo del destinatario.')
+            : __('El puesto elegido no es un armerillo: la munición y los proveedores de caja solo pueden guardarse en un armerillo del destinatario.');
     }
 
     private function redirectTransfersIndexWithAcceptModalContext(Request $request, WeaponTransfer $transfer, \Illuminate\Contracts\Validation\Validator $validator): RedirectResponse

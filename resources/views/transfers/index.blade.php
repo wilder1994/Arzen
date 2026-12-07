@@ -13,6 +13,7 @@
         'canManage' => $canManageTransfers,
         'catalog' => $transferCatalog,
         'reopenAccept' => session('reopen_accept_transfer'),
+        'armerilloRole' => \App\Support\PostCustodyRole::ARMERILLO,
         'oldAccept' => [
             'client_id' => old('client_id'),
             'post_id' => old('post_id'),
@@ -30,6 +31,10 @@
             'historyError' => __('No se pudo cargar el historial.'),
             'shown' => __('mostrando'),
             'of' => __('de'),
+            'postOptional' => __('Puesto (opcional)'),
+            'armerilloLabel' => __('Armerillo de destino (obligatorio)'),
+            'postHint' => __('Puede elegir solo puesto, solo trabajador, o ambos. Si el puesto es un armerillo, la munición entra en esa caja. Si no, queda con el arma.'),
+            'armerilloHint' => __('La munición y los proveedores de caja solo pueden guardarse en un armerillo del destinatario. Elija el armerillo del cliente.'),
         ],
     ];
 @endphp

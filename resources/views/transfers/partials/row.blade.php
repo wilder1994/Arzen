@@ -5,6 +5,7 @@
     $receiver = $transfer->toUser;
     $me = auth()->id();
     $isPending = $transfer->status === \App\Models\WeaponTransfer::STATUS_PENDING;
+    $needsArmerillo = $isPending && $transfer->requiresArmerilloDestination();
     $initials = fn (?string $name): string => $name ? mb_strtoupper(collect(preg_split('/\s+/', trim($name)))->map(fn ($part) => mb_substr($part, 0, 1))->take(2)->implode('')) : '—';
 @endphp
 
@@ -30,6 +31,9 @@
         @endif
         @if ($transfer->provider_count !== null)
             <span class="pf-tag">{{ $transfer->provider_count }} {{ __('prov.') }}</span>
+        @endif
+        @if ($needsArmerillo)
+            <span class="pf-tag" title="{{ __('Solo puede guardarse en un armerillo del destinatario') }}">{{ __('Requiere armerillo') }}</span>
         @endif
         @if (! $ability['maintenance'] && $transfer->ammo_count === null && $transfer->provider_count === null)
             <span class="pf-cell-muted tr-dash">—</span>
@@ -77,6 +81,7 @@
                     class="pf-btn pf-btn--primary pf-btn--sm"
                     data-transfer-action="{{ route('transfers.accept', $transfer) }}"
                     data-transfer-code="{{ $serie }}"
+                    data-requires-armerillo="{{ $needsArmerillo ? '1' : '0' }}"
                     data-transfer-from="{{ $sender?->name }}"
                     data-transfer-to="{{ $receiver?->name }}"
                     data-transfer-load="{{ collect([

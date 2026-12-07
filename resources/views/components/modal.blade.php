@@ -22,7 +22,7 @@ $maxWidth = [
 
 $isCompact = $variant === 'pf';
 $scrimClass = $isCompact ? 'pf-modal-scrim' : 'absolute inset-0 bg-gray-500 opacity-75';
-$panelSurfaceClass = $isCompact ? 'pf pf-modal-panel' : 'rounded-lg bg-white shadow-xl';
+$panelSurfaceClass = $isCompact ? 'pf wd pf-modal-panel' : 'rounded-lg bg-white shadow-xl';
 
 $panelHeightClass = $bodyScroll
     ? 'max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)]'

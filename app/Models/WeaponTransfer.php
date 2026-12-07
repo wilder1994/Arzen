@@ -101,6 +101,22 @@ class WeaponTransfer extends Model
         return $this->belongsTo(User::class, 'answered_by');
     }
 
+    /**
+     * Munición o proveedores de caja (sin arma) solo pueden guardarse en un armerillo del destinatario.
+     */
+    public function requiresArmerilloDestination(): bool
+    {
+        if ($this->weapon_id !== null) {
+            return false;
+        }
+
+        return (int) ($this->provider_count ?? 0) > 0
+            || $this->ammunitions->contains(
+                fn (WeaponTransferAmmunition $row): bool => $row->weapon_ammunition_line_id === null
+                    && $row->status === WeaponTransferAmmunition::STATUS_RESERVED
+            );
+    }
+
     public function statusLabel(): string
     {
         return match ($this->status) {

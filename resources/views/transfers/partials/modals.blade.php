@@ -211,6 +211,10 @@
                             </div>
                         @endif
 
+                        <div id="transfer-armerillo-note" class="wd-flash wd-flash--warn" role="note" hidden>
+                            <p>{{ __('La munición o los proveedores de caja solo podrán aceptarse si el destinatario tiene un armerillo en el cliente que elija.') }}</p>
+                        </div>
+
                         <div class="tr-field">
                             <label class="tr-field__label" for="transfer-note">{{ __('Observaciones') }}</label>
                             <textarea id="transfer-note" name="note" rows="2" spellcheck="true" class="pf-input pf-textarea">{{ old('note') }}</textarea>
@@ -263,7 +267,7 @@
                 </div>
 
                 <div class="tr-field">
-                    <label class="tr-field__label" for="accept-post">{{ __('Puesto (opcional)') }}</label>
+                    <label class="tr-field__label" for="accept-post" id="accept-post-label">{{ __('Puesto (opcional)') }}</label>
                     <select name="post_id" id="accept-post" class="pf-select">
                         <option value="">{{ __('Seleccione') }}</option>
                         @foreach ($acceptPosts as $post)
@@ -288,6 +292,16 @@
                     @enderror
                 </div>
 
+                <div id="accept-armerillo-warning" class="wd-flash wd-flash--warn" role="alert" hidden>
+                    <p class="wd-flash__title">{{ __('Este cliente no tiene armerillos') }}</p>
+                    <p>
+                        {{ __('La munición y los proveedores de caja solo pueden guardarse en un armerillo. Cree primero un armerillo en el cliente y vuelva a aceptar.') }}
+                        @if ($armerilloUrl)
+                            <a class="wd-flash__link" href="{{ $armerilloUrl }}">{{ __('Ir a clientes e instalaciones') }}</a>
+                        @endif
+                    </p>
+                </div>
+
                 <p id="accept-ammo-hint" class="pf-modal__note">
                     {{ __('Puede elegir solo puesto, solo trabajador, o ambos. Si el puesto es un armerillo, la munición entra en esa caja. Si no, queda con el arma.') }}
                 </p>
@@ -297,7 +311,7 @@
                 <span></span>
                 <span class="pf-modal__actions">
                     <button type="button" class="pf-btn" x-on:click="$dispatch('close-modal', 'accept-transfer')">{{ __('Cancelar') }}</button>
-                    <button type="submit" class="pf-btn pf-btn--primary">{{ __('Aceptar transferencia') }}</button>
+                    <button type="submit" id="accept-submit" class="pf-btn pf-btn--primary">{{ __('Aceptar transferencia') }}</button>
                 </span>
             </div>
         </form>

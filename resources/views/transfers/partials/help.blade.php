@@ -20,7 +20,7 @@
                 __('También puede enviar munición o proveedores de una caja sin arma.'),
                 __('Antes de enviar, el sistema muestra un resumen para confirmar.'),
             ],
-            'tip' => __('El cliente y el puesto o trabajador de destino los asigna quien acepta.'),
+            'tip' => __('El cliente y el puesto o trabajador de destino los asigna quien acepta. La munición o proveedores de caja solo se aceptan si el destinatario tiene un armerillo.'),
         ],
         [
             'n' => 'C',
@@ -28,6 +28,8 @@
             'where' => __('Acciones de cada fila'),
             'steps' => [
                 __('Aceptar abre la asignación del destino: cliente, puesto y trabajador. Si el puesto es un armerillo, la munición entra en esa caja.'),
+                __('Si la transferencia es de munición o proveedores de caja (marcada «Requiere armerillo»), debe elegir el armerillo de destino: no pueden quedar en un puesto común.'),
+                __('Si el cliente no tiene armerillos, el modal lo avisa: cree primero un armerillo en Clientes e instalaciones y vuelva a aceptar.'),
                 __('Rechazar devuelve al origen la munición y los cargadores reservados.'),
                 __('Cancelar lo puede hacer quien envió o quien recibe mientras siga pendiente.'),
                 __('Las transferencias para mantenimiento se aceptan con un solo clic.'),

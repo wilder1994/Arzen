@@ -299,6 +299,58 @@ class WeaponTransferAmmunitionTest extends TestCase
         $this->assertSame(3, ProviderStock::query()->where('post_id', $destination->id)->value('quantity'));
     }
 
+    public function test_box_transfer_without_an_armerillo_destination_explains_what_is_missing(): void
+    {
+        [$sender, $recipient, $origin, $destination] = $this->context();
+        $this->createBoxProviderTransfer($sender, $recipient, $origin);
+        $transfer = WeaponTransfer::query()->whereNull('weapon_id')->firstOrFail();
+
+        $workshop = Post::query()->create([
+            'client_id' => $destination->client_id,
+            'owner_responsible_user_id' => $recipient->id,
+            'name' => 'Taller',
+            'custody_role' => PostCustodyRole::ARMERO,
+            'address' => 'Calle 3',
+            'latitude' => 4.67,
+            'longitude' => -74.1,
+        ]);
+
+        foreach ([[], ['post_id' => $workshop->id]] as $extra) {
+            $this->actingAs($recipient)
+                ->patch(route('transfers.accept', $transfer), ['client_id' => $destination->client_id] + $extra)
+                ->assertRedirect(route('transfers.index'))
+                ->assertSessionHasErrors('post_id')
+                ->assertSessionHas('reopen_accept_transfer', fn (array $payload): bool => $payload['requires_armerillo'] === true);
+
+            $this->assertSame(WeaponTransfer::STATUS_PENDING, $transfer->fresh()->status);
+        }
+
+        $this->actingAs($recipient)
+            ->get(route('transfers.index'))
+            ->assertOk()
+            ->assertSee('Requiere armerillo')
+            ->assertSee('data-requires-armerillo="1"', false);
+    }
+
+    private function createBoxProviderTransfer(User $sender, User $recipient, Post $origin): void
+    {
+        $brand = WeaponBrand::query()->firstOrCreate(
+            ['name' => 'Glock', 'kind' => 'weapon'],
+            ['name' => 'Glock', 'kind' => 'weapon', 'is_active' => true, 'sort_order' => 10],
+        );
+        ProviderStock::query()->create([
+            'post_id' => $origin->id,
+            'brand_id' => $brand->id,
+            'weapon_type' => 'Pistola',
+            'quantity' => 5,
+        ]);
+
+        $this->actingAs($sender)->post(route('transfers.bulk'), [
+            'to_user_id' => $recipient->id,
+            'provider_stocks' => [['post_id' => $origin->id, 'quantity' => 3]],
+        ])->assertRedirect();
+    }
+
     /**
      * @return array{0: User, 1: User, 2: Post, 3: Post, 4: Weapon, 5: WeaponAmmunitionLine}
      */

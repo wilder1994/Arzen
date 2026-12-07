@@ -52,10 +52,22 @@ function initAcceptModal(config) {
     const client = document.getElementById('accept-client');
     const post = document.getElementById('accept-post');
     const worker = document.getElementById('accept-worker');
+    const postLabel = document.getElementById('accept-post-label');
+    const postHint = document.getElementById('accept-ammo-hint');
+    const warning = document.getElementById('accept-armerillo-warning');
+    const submit = document.getElementById('accept-submit');
+    let requiresArmerillo = false;
 
     if (!form) {
         return;
     }
+
+    const applyArmerilloMode = (requires) => {
+        requiresArmerillo = Boolean(requires);
+        if (post) post.required = requiresArmerillo;
+        if (postLabel) postLabel.textContent = requiresArmerillo ? config.i18n.armerilloLabel : config.i18n.postOptional;
+        if (postHint) postHint.textContent = requiresArmerillo ? config.i18n.armerilloHint : config.i18n.postHint;
+    };
 
     const filterClientsForRecipient = (allowedCsv) => {
         const allowed = allowedCsv
@@ -66,13 +78,22 @@ function initAcceptModal(config) {
 
     const filterByClient = (clientId) => {
         const cid = clientId ? String(clientId) : '';
-        const matches = (option) => cid !== '' && String(option.dataset.clientId || '') === cid;
-        toggleOptions(post, matches);
-        toggleOptions(worker, matches);
+        const sameClient = (option) => cid !== '' && String(option.dataset.clientId || '') === cid;
+        const postAllowed = (option) => sameClient(option)
+            && (!requiresArmerillo || option.dataset.custodyRole === config.armerilloRole);
+        toggleOptions(post, postAllowed);
+        toggleOptions(worker, sameClient);
+
+        const available = post ? [...post.options].filter((option) => option.value && !option.hidden).length : 0;
+        const missing = requiresArmerillo && cid !== '' && available === 0;
+        if (post && post.value && post.selectedOptions[0]?.hidden) post.value = '';
+        if (warning) warning.hidden = !missing;
+        if (submit) submit.disabled = missing;
     };
 
-    const fill = ({ action, code, summary, allowedClientIds, values }) => {
+    const fill = ({ action, code, summary, allowedClientIds, values, requires }) => {
         form.action = action || '';
+        applyArmerilloMode(requires);
         if (codeEl) {
             codeEl.textContent = code ? `${config.i18n.weapon}: ${code}` : '';
         }
@@ -98,6 +119,7 @@ function initAcceptModal(config) {
             code: button.dataset.transferCode,
             summary: [people, button.dataset.transferLoad].filter(Boolean).join(' · '),
             allowedClientIds: button.dataset.allowedClientIds,
+            requires: button.dataset.requiresArmerillo === '1',
         });
         openModal('accept-transfer');
     });
@@ -120,6 +142,7 @@ function initAcceptModal(config) {
             action: reopen.action,
             code: reopen.weapon_code,
             allowedClientIds: reopen.allowed_client_ids,
+            requires: reopen.requires_armerillo,
             values: config.oldAccept,
         });
         openModal('accept-transfer');
@@ -156,6 +179,7 @@ function initBulkModal(config) {
     const providersExplicit = document.getElementById('providers-explicit');
     const stockList = document.getElementById('transfer-stock-list');
     const providerStockList = document.getElementById('transfer-provider-stock-list');
+    const armerilloNote = document.getElementById('transfer-armerillo-note');
     const rows = () => list.querySelectorAll('[data-search]');
 
     const selectedIds = () => [...list.querySelectorAll('.weapon-checkbox:checked')].map((box) => Number(box.value));
@@ -293,6 +317,9 @@ function initBulkModal(config) {
         const rest = remainderText();
         summary.textContent = [parts.join(' · '), rest].filter(Boolean).join(' ');
         if (reviewRemainder) reviewRemainder.textContent = rest;
+        if (armerilloNote) {
+            armerilloNote.hidden = checkedStocks().length + checkedProviderStocks().length === 0;
+        }
     };
 
     const quantityRow = (labelText, input) => {

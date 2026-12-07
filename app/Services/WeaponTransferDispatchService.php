@@ -231,7 +231,7 @@ class WeaponTransferDispatchService
         if ($rows->isNotEmpty()) {
             if ($rows->contains(fn (WeaponTransferAmmunition $row): bool => $row->weapon_ammunition_line_id === null) && ! $toArmerillo) {
                 throw ValidationException::withMessages([
-                    'post_id' => __('La munición de caja entra en un armerillo del destinatario.'),
+                    'post_id' => __('La munición de caja solo puede guardarse en un armerillo del destinatario. Seleccione el armerillo de destino.'),
                 ]);
             }
 
@@ -276,7 +276,7 @@ class WeaponTransferDispatchService
         if ($providerCount > 0) {
             if ($transfer->weapon_id === null && ! $toArmerillo) {
                 throw ValidationException::withMessages([
-                    'post_id' => __('Los proveedores de caja entran en un armerillo del destinatario.'),
+                    'post_id' => __('Los proveedores de caja solo pueden guardarse en un armerillo del destinatario. Seleccione el armerillo de destino.'),
                 ]);
             }
 
