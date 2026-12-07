@@ -341,5 +341,37 @@ class WeaponIncident extends Model
             ? $latestUpdateAt
             : $this->event_at;
     }
+
+    public function slaDeadline(): ?\Illuminate\Support\Carbon
+    {
+        $hours = (int) ($this->type?->sla_hours ?? 0);
+        if ($hours <= 0 || ! $this->reported_at) {
+            return null;
+        }
+
+        return $this->reported_at->copy()->addHours($hours);
+    }
+
+    public function isSlaOverdue(): bool
+    {
+        if (! $this->isOpen()) {
+            return false;
+        }
+
+        $deadline = $this->slaDeadline();
+
+        return $deadline !== null && now()->greaterThan($deadline);
+    }
+
+    public function documentCount(): int
+    {
+        $ids = collect([$this->attachment_file_id]);
+
+        if ($this->relationLoaded('updates')) {
+            $ids = $ids->merge($this->updates->pluck('attachment_file_id'));
+        }
+
+        return $ids->filter()->unique()->count();
+    }
 }
 

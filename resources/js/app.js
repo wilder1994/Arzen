@@ -8,6 +8,7 @@ import './realtime-portfolio-sync';
 import './realtime-weapons-sync';
 import './realtime-transfers-sync';
 import './realtime-posts-workers-sync';
+import './realtime-incidents-sync';
 import './reports-incidents';
 import './nav-notifications-realtime';
 import { initAssignmentComboboxes } from './assignment-combobox';

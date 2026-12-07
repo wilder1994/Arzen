@@ -234,8 +234,12 @@ Route::middleware('auth')->group(function () {
         ->name('weapon-incidents.close');
     Route::get('/weapon-incidents/{weaponIncident}/attachment', [WeaponIncidentController::class, 'downloadAttachment'])
         ->name('weapon-incidents.attachment');
+    Route::get('/weapon-incidents/{weaponIncident}/attachment/preview', [WeaponIncidentController::class, 'previewAttachment'])
+        ->name('weapon-incidents.attachment.preview');
     Route::get('/weapon-incidents/{weaponIncident}/updates/{weaponIncidentUpdate}/attachment', [WeaponIncidentController::class, 'downloadUpdateAttachment'])
         ->name('weapon-incidents.updates.attachment');
+    Route::get('/weapon-incidents/{weaponIncident}/updates/{weaponIncidentUpdate}/attachment/preview', [WeaponIncidentController::class, 'previewUpdateAttachment'])
+        ->name('weapon-incidents.updates.attachment.preview');
 
     Route::post('/weapons/{weapon}/internal-assignments', [WeaponInternalAssignmentController::class, 'store'])
         ->name('weapons.internal_assignments.store');
@@ -305,6 +309,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('module:reports,weapons')->group(function () {
         Route::get('/reports/weapon-incidents/weapons/search', [WeaponIncidentReportController::class, 'searchWeapons'])->name('reports.weapon-incidents.weapons.search');
+        Route::get('/reports/weapon-incidents/cases/{weaponIncident}', [WeaponIncidentReportController::class, 'case'])->name('reports.weapon-incidents.case');
         Route::get('/reports/weapon-incidents', [WeaponIncidentReportController::class, 'index'])->name('reports.weapon-incidents.index');
         Route::get('/reports/weapon-incidents/{incidentType}', [WeaponIncidentReportController::class, 'show'])->name('reports.weapon-incidents.show');
         Route::get('/reports/weapon-custody', [WeaponCustodyReportController::class, 'index'])->name('reports.weapon-custody.index');

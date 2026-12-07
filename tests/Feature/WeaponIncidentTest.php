@@ -346,10 +346,16 @@ class WeaponIncidentTest extends TestCase
             'reported_by' => $admin->id,
         ]);
 
+        $incident = WeaponIncident::query()->where('weapon_id', $weapon->id)->latest('id')->firstOrFail();
+
         $this->actingAs($admin)
             ->get(route('reports.weapon-incidents.index'))
             ->assertOk()
-            ->assertSee('Gestionar')
+            ->assertSee('Gestionar');
+
+        $this->actingAs($admin)
+            ->get(route('reports.weapon-incidents.case', $incident))
+            ->assertOk()
             ->assertSee('Guardar seguimiento')
             ->assertSee('Cerrar expediente');
     }
@@ -375,8 +381,15 @@ class WeaponIncidentTest extends TestCase
             'closure_outcome' => WeaponIncident::OUTCOME_REINTEGRATED,
         ]);
 
+        $incident = WeaponIncident::query()->where('weapon_id', $weapon->id)->latest('id')->firstOrFail();
+
         $this->actingAs($admin)
             ->get(route('reports.weapon-incidents.index'))
+            ->assertOk()
+            ->assertSee('Gestionar');
+
+        $this->actingAs($admin)
+            ->get(route('reports.weapon-incidents.case', $incident))
             ->assertOk()
             ->assertSee('Reabrir expediente')
             ->assertSee('Expediente cerrado');

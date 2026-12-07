@@ -23,7 +23,9 @@ Broadcast::channel('assignments.updates', fn ($user) => true);
 Broadcast::channel('clients.updates', fn ($user) => true);
 Broadcast::channel('transfers.updates', fn ($user) => true);
 Broadcast::channel('alerts.updates', fn ($user) => true);
-Broadcast::channel('incidents.updates', fn ($user) => true);
+Broadcast::channel('incidents.updates', function ($user) {
+    return $user->isAdmin() || $user->isResponsible() || $user->isAuditor();
+});
 Broadcast::channel('import-batches.updates', fn ($user) => true);
 Broadcast::channel('users.updates', fn ($user) => true);
 Broadcast::channel('workers.updates', fn ($user) => true);

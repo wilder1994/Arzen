@@ -1,85 +1,165 @@
-const initReportsIncidents = () => {
-    const moduleRoot = document.querySelector('[data-incident-module]');
+const readConfig = () => {
+    const node = document.getElementById('incidents-config');
+    if (!node) {
+        return null;
+    }
+
+    try {
+        return JSON.parse(node.textContent || '{}');
+    } catch (error) {
+        console.warn('incidents-config', error);
+        return null;
+    }
+};
+
+const text = (value) => String(value ?? '');
+
+const initWeaponPicker = (picker, i18n) => {
+    const input = picker.querySelector('[data-weapon-picker-input]');
+    const hidden = picker.querySelector('[data-weapon-picker-value]');
+    const menu = picker.querySelector('[data-weapon-picker-menu]');
+    const results = picker.querySelector('[data-weapon-picker-results]');
+    const selectedBox = picker.querySelector('[data-weapon-picker-selected]');
+    const selectedSummary = picker.querySelector('[data-weapon-picker-selected-summary]');
+    const selectedMeta = picker.querySelector('[data-weapon-picker-selected-meta]');
+    const clearButton = picker.querySelector('[data-weapon-picker-clear]');
+    const searchUrl = picker.dataset.searchUrl;
+    let timer = null;
+
+    const closeMenu = () => menu?.classList.add('hidden');
+
+    const selectWeapon = (item) => {
+        if (hidden) {
+            hidden.value = String(item.id);
+        }
+        if (input) {
+            input.value = item.summary || `${item.brand || '-'} / ${item.serial || '-'}`;
+        }
+        if (selectedSummary) {
+            selectedSummary.textContent = item.summary || `${item.brand || '-'} / ${item.serial || '-'}`;
+        }
+        if (selectedMeta) {
+            selectedMeta.textContent = `${item.client || 'Sin destino'} / vence ${item.permit_expires_label || 'Sin vencimiento'}`;
+        }
+        selectedBox?.classList.remove('hidden');
+        closeMenu();
+    };
+
+    const renderResults = (items) => {
+        if (!results) {
+            return;
+        }
+
+        results.replaceChildren();
+
+        if (!items.length) {
+            const empty = document.createElement('p');
+            empty.className = 'pf-empty';
+            empty.textContent = i18n.noWeapons || 'Sin armas para esa búsqueda.';
+            results.appendChild(empty);
+            return;
+        }
+
+        items.forEach((item) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ni-picker__option';
+
+            ['client', 'brand', 'serial', 'permit_expires_label'].forEach((key) => {
+                const span = document.createElement('span');
+                span.textContent = text(item[key] || '—');
+                button.appendChild(span);
+            });
+
+            button.addEventListener('click', () => selectWeapon(item));
+            results.appendChild(button);
+        });
+    };
+
+    const search = async (term) => {
+        if (!searchUrl || !results) {
+            return;
+        }
+
+        results.replaceChildren();
+        const loading = document.createElement('p');
+        loading.className = 'pf-empty';
+        loading.textContent = i18n.searching || 'Buscando…';
+        results.appendChild(loading);
+        menu?.classList.remove('hidden');
+
+        try {
+            const url = new URL(searchUrl, window.location.origin);
+            url.searchParams.set('q', term);
+            const response = await fetch(url.toString(), {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok) {
+                throw new Error('search failed');
+            }
+            const payload = await response.json();
+            renderResults(Array.isArray(payload.items) ? payload.items : []);
+        } catch (error) {
+            results.replaceChildren();
+            const err = document.createElement('p');
+            err.className = 'pf-empty';
+            err.textContent = i18n.searchError || 'No se pudo buscar armas.';
+            results.appendChild(err);
+            console.warn(error);
+        }
+    };
+
+    input?.addEventListener('input', () => {
+        if (hidden) {
+            hidden.value = '';
+        }
+        selectedBox?.classList.add('hidden');
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => search(input.value.trim()), 220);
+    });
+
+    input?.addEventListener('focus', () => {
+        if (input.value.trim() !== '') {
+            search(input.value.trim());
+        }
+    });
+
+    clearButton?.addEventListener('click', () => {
+        if (hidden) {
+            hidden.value = '';
+        }
+        if (input) {
+            input.value = '';
+            input.focus();
+        }
+        selectedBox?.classList.add('hidden');
+        closeMenu();
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!picker.contains(event.target)) {
+            closeMenu();
+        }
+    });
+};
+
+const initModalitySelects = (config) => {
     const typeSelects = Array.from(document.querySelectorAll('[data-incident-type-select]'));
     const modalitySelects = Array.from(document.querySelectorAll('[data-incident-modality-select]'));
-    const weaponPickers = Array.from(document.querySelectorAll('[data-weapon-picker]'));
-    const modals = Array.from(document.querySelectorAll('[data-modal-key]'));
-    const modalMap = new Map(modals.map((modal) => [modal.dataset.modalKey, modal]));
-    let activeModal = null;
-
-    const syncBodyScroll = () => {
-        const hasOpenModal = modals.some((modal) => !modal.classList.contains('hidden'));
-        document.body.classList.toggle('overflow-hidden', hasOpenModal);
-    };
-
-    const openModal = (modal) => {
-        if (!modal) {
-            return;
-        }
-
-        if (activeModal && activeModal !== modal) {
-            activeModal.classList.add('hidden');
-            activeModal.setAttribute('aria-hidden', 'true');
-        }
-
-        activeModal = modal;
-        modal.classList.remove('hidden');
-        modal.setAttribute('aria-hidden', 'false');
-        syncBodyScroll();
-
-        const firstField = modal.querySelector('input, select, textarea, button');
-        window.setTimeout(() => firstField?.focus?.(), 20);
-    };
-
-    const closeModal = (modal) => {
-        if (!modal) {
-            return;
-        }
-
-        modal.classList.add('hidden');
-        modal.setAttribute('aria-hidden', 'true');
-
-        if (activeModal === modal) {
-            activeModal = null;
-        }
-
-        weaponPickers.forEach((picker) => {
-            picker.querySelector('[data-weapon-picker-menu]')?.classList.add('hidden');
-        });
-
-        syncBodyScroll();
-    };
-
-    document.querySelectorAll('[data-open-modal]').forEach((button) => {
-        button.addEventListener('click', () => {
-            openModal(modalMap.get(button.dataset.openModal));
-        });
-    });
-
-    document.querySelectorAll('[data-close-modal]').forEach((button) => {
-        button.addEventListener('click', () => {
-            closeModal(button.closest('[data-modal-key]'));
-        });
-    });
-
-    window.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && activeModal) {
-            closeModal(activeModal);
-        }
-    });
+    const i18n = config.i18n || {};
 
     const buildOptions = (select) => {
-        const map = JSON.parse(select.dataset.modalityMap || '{}');
-        const typeSelect = select.closest('form, section, div')?.querySelector('[data-incident-type-select]') || typeSelects[0];
+        const map = config.modalityMap || JSON.parse(select.dataset.modalityMap || '{}');
+        const typeSelect = select.closest('form')?.querySelector('[data-incident-type-select]') || typeSelects[0];
         const selectedTypeId = String(typeSelect?.value || '');
         const selectedValue = String(select.dataset.selectedModality || select.value || '');
         const modalities = selectedTypeId && Array.isArray(map[selectedTypeId]) ? map[selectedTypeId] : [];
 
-        select.innerHTML = '';
+        select.replaceChildren();
 
         const defaultOption = document.createElement('option');
         defaultOption.value = '';
-        defaultOption.textContent = 'No aplica';
+        defaultOption.textContent = i18n.notApplicable || 'No aplica';
         select.appendChild(defaultOption);
 
         modalities.forEach((modality) => {
@@ -93,209 +173,182 @@ const initReportsIncidents = () => {
         select.disabled = modalities.length === 0;
     };
 
+    const syncAttachmentRule = (typeSelect) => {
+        const hint = typeSelect.closest('form')?.querySelector('[data-attachment-rule]');
+        if (!hint) {
+            return;
+        }
+
+        const type = (config.types || []).find((item) => String(item.id) === String(typeSelect.value));
+        if (!type) {
+            hint.hidden = true;
+            return;
+        }
+
+        hint.hidden = false;
+        const message = type.requires_attachment
+            ? (i18n.attachmentRequired || 'Este tipo de novedad requiere soporte documental.')
+            : (i18n.attachmentOptional || 'El soporte documental es opcional para este tipo.');
+        const paragraph = hint.querySelector('p');
+        if (paragraph) {
+            paragraph.textContent = message;
+        } else {
+            hint.textContent = message;
+        }
+        hint.classList.toggle('wd-flash--warn', Boolean(type.requires_attachment));
+        hint.classList.toggle('wd-flash--ok', !type.requires_attachment);
+        hint.classList.remove('wd-flash--danger');
+    };
+
     typeSelects.forEach((typeSelect) => {
         typeSelect.addEventListener('change', () => {
             modalitySelects.forEach((modalitySelect) => {
                 modalitySelect.dataset.selectedModality = '';
                 buildOptions(modalitySelect);
             });
+            syncAttachmentRule(typeSelect);
         });
+        syncAttachmentRule(typeSelect);
     });
 
     modalitySelects.forEach(buildOptions);
+};
 
-    const closeStatusSelects = Array.from(document.querySelectorAll('[data-close-status-select]'));
-
-    const syncCloseOutcomeVisibility = (statusSelect) => {
-        const targetId = statusSelect.dataset.targetOutcome;
-        const outcomeWrap = targetId ? document.getElementById(targetId) : null;
-
-        if (!outcomeWrap) {
-            return;
-        }
-
-        const outcomeSelect = outcomeWrap.querySelector('[data-close-outcome-select]');
-        const isCancelled = statusSelect.value === 'cancelled';
-
-        outcomeWrap.classList.toggle('hidden', isCancelled);
-
-        if (outcomeSelect) {
-            outcomeSelect.required = !isCancelled;
-
-            if (isCancelled) {
-                outcomeSelect.value = '';
-            }
-        }
-    };
-
-    closeStatusSelects.forEach((statusSelect) => {
-        syncCloseOutcomeVisibility(statusSelect);
-        statusSelect.addEventListener('change', () => syncCloseOutcomeVisibility(statusSelect));
-    });
-
-    const createWeaponResultButton = (item, onSelect) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'sj-weapon-picker__option';
-        button.innerHTML = `
-            <span>${item.client || 'Sin destino'}</span>
-            <span>${item.brand || '-'}</span>
-            <span>${item.serial || '-'}</span>
-            <span>${item.permit_expires_label || 'Sin vencimiento'}</span>
-        `;
-        button.addEventListener('click', () => onSelect(item));
-        return button;
-    };
-
-    weaponPickers.forEach((picker) => {
-        const input = picker.querySelector('[data-weapon-picker-input]');
-        const hidden = picker.querySelector('[data-weapon-picker-value]');
-        const menu = picker.querySelector('[data-weapon-picker-menu]');
-        const results = picker.querySelector('[data-weapon-picker-results]');
-        const selectedBox = picker.querySelector('[data-weapon-picker-selected]');
-        const selectedSummary = picker.querySelector('[data-weapon-picker-selected-summary]');
-        const selectedMeta = picker.querySelector('[data-weapon-picker-selected-meta]');
-        const clearButton = picker.querySelector('[data-weapon-picker-clear]');
-        const searchUrl = picker.dataset.searchUrl;
-
-        if (!input || !hidden || !menu || !results || !selectedBox || !searchUrl) {
-            return;
-        }
-
-        let debounceTimer = null;
-        let abortController = null;
-
-        const syncRequired = () => {
-            hidden.required = hidden.value === '';
-        };
-
-        const closeMenu = () => {
-            menu.classList.add('hidden');
-        };
-
-        const openMenu = () => {
-            menu.classList.remove('hidden');
-        };
-
-        const applySelection = (item) => {
-            hidden.value = String(item.id || '');
-            input.value = item.summary || '';
-            selectedSummary.textContent = item.summary || '';
-            selectedMeta.textContent = `${item.client || 'Sin destino'} / vence ${item.permit_expires_label || 'Sin vencimiento'}`;
-            selectedBox.classList.remove('hidden');
-            closeMenu();
-            syncRequired();
-        };
-
-        const clearSelection = () => {
-            hidden.value = '';
-            input.value = '';
-            selectedSummary.textContent = '';
-            selectedMeta.textContent = '';
-            selectedBox.classList.add('hidden');
-            results.innerHTML = '';
-            syncRequired();
-            window.setTimeout(() => input.focus(), 0);
-        };
-
-        const renderEmpty = (message) => {
-            results.innerHTML = '';
-            const empty = document.createElement('div');
-            empty.className = 'sj-weapon-picker__empty';
-            empty.textContent = message;
-            results.appendChild(empty);
-        };
-
-        const runSearch = async (term) => {
-            if (abortController) {
-                abortController.abort();
-            }
-
-            if (term.trim().length < 2) {
-                renderEmpty('Escribe al menos 2 caracteres.');
-                openMenu();
-                return;
-            }
-
-            abortController = new AbortController();
-            renderEmpty('Buscando armas...');
-            openMenu();
-
-            try {
-                const response = await fetch(`${searchUrl}?q=${encodeURIComponent(term)}`, {
-                    headers: {
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    signal: abortController.signal,
-                });
-
-                if (!response.ok) {
-                    throw new Error('search_failed');
-                }
-
-                const payload = await response.json();
-                const items = Array.isArray(payload.items) ? payload.items : [];
-
-                results.innerHTML = '';
-
-                if (items.length === 0) {
-                    renderEmpty('No se encontraron armas con ese criterio.');
-                    return;
-                }
-
-                items.forEach((item) => {
-                    results.appendChild(createWeaponResultButton(item, applySelection));
-                });
-            } catch (error) {
-                if (error.name === 'AbortError') {
-                    return;
-                }
-
-                renderEmpty('No fue posible cargar resultados.');
-            }
-        };
-
-        input.addEventListener('focus', () => {
-            if (input.value.trim().length >= 2) {
-                openMenu();
-            }
-        });
-
-        input.addEventListener('input', () => {
-            hidden.value = '';
-            selectedBox.classList.add('hidden');
-            syncRequired();
-
-            window.clearTimeout(debounceTimer);
-            debounceTimer = window.setTimeout(() => {
-                runSearch(input.value);
-            }, 180);
-        });
-
-        clearButton?.addEventListener('click', clearSelection);
-
-        document.addEventListener('click', (event) => {
-            if (!picker.contains(event.target)) {
-                closeMenu();
-            }
-        });
-
-        syncRequired();
-    });
-
-    if (!moduleRoot) {
+const syncCloseOutcomeVisibility = (statusSelect) => {
+    const targetId = statusSelect.dataset.targetOutcome;
+    const outcomeWrap = targetId ? document.getElementById(targetId) : null;
+    if (!outcomeWrap) {
         return;
     }
 
-    const focusIncidentId = String(moduleRoot.dataset.openIncidentCase || '').trim();
-    const shouldOpenCreateModal = moduleRoot.dataset.openCreateModal === '1';
+    const outcomeSelect = outcomeWrap.querySelector('[data-close-outcome-select]');
+    const isCancelled = statusSelect.value === 'cancelled';
+    outcomeWrap.hidden = isCancelled;
+    outcomeWrap.classList.toggle('hidden', isCancelled);
 
-    if (focusIncidentId !== '') {
-        openModal(modalMap.get(`incident-case-${focusIncidentId}`));
-    } else if (shouldOpenCreateModal) {
-        openModal(modalMap.get('weapon-incident-modal'));
+    if (outcomeSelect) {
+        outcomeSelect.required = !isCancelled;
+        if (isCancelled) {
+            outcomeSelect.value = '';
+        }
     }
 };
 
-document.addEventListener('DOMContentLoaded', initReportsIncidents);
+const bindCloseStatusSelects = (root = document) => {
+    root.querySelectorAll('[data-close-status-select]').forEach((statusSelect) => {
+        syncCloseOutcomeVisibility(statusSelect);
+        statusSelect.addEventListener('change', () => syncCloseOutcomeVisibility(statusSelect));
+    });
+};
+
+const bindPreviewButtons = (root, i18n) => {
+    const frame = root.querySelector('#incident-preview-frame');
+    const empty = root.querySelector('#incident-preview-empty');
+
+    root.querySelectorAll('[data-incident-preview]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const url = button.getAttribute('data-incident-preview');
+            if (!url || !frame) {
+                return;
+            }
+
+            const lower = url.toLowerCase();
+            const looksPreviewable = lower.includes('/preview');
+            if (!looksPreviewable) {
+                if (empty) {
+                    empty.hidden = false;
+                    empty.textContent = i18n.previewUnavailable || 'Este formato no admite vista previa.';
+                }
+                frame.hidden = true;
+                frame.removeAttribute('src');
+                return;
+            }
+
+            if (empty) {
+                empty.hidden = true;
+            }
+            frame.hidden = false;
+            frame.src = url;
+        });
+    });
+};
+
+const loadCase = async (config, incidentId) => {
+    const body = document.getElementById('incident-case-body');
+    const title = document.getElementById('incident-case-title');
+    const sub = document.getElementById('incident-case-sub');
+    if (!body || !config?.caseUrlTemplate) {
+        return;
+    }
+
+    const url = config.caseUrlTemplate.replace(config.casePlaceholder || '__INCIDENT__', String(incidentId));
+    body.innerHTML = `<p class="pf-empty">${config.i18n?.loading || 'Cargando expediente…'}</p>`;
+    if (title) {
+        title.textContent = config.i18n?.caseTitle || 'Expediente';
+    }
+    if (sub) {
+        sub.textContent = `#${incidentId}`;
+    }
+
+    window.dispatchEvent(new CustomEvent('open-modal', { detail: 'weapon-incident-case' }));
+
+    try {
+        const response = await fetch(url, {
+            headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+            cache: 'no-store',
+        });
+        if (!response.ok) {
+            throw new Error('case load failed');
+        }
+        const html = await response.text();
+        body.innerHTML = html;
+        bindCloseStatusSelects(body);
+        bindPreviewButtons(body, config.i18n || {});
+
+        const panel = body.querySelector('[data-incident-case]');
+        const serial = panel?.querySelector('.ni-pill__value')?.textContent?.trim();
+        if (title && serial) {
+            title.textContent = serial;
+        }
+    } catch (error) {
+        body.innerHTML = `<p class="pf-empty">${config.i18n?.loadError || 'No se pudo cargar el expediente.'}</p>
+            <button type="button" class="pf-btn" data-retry-case="${incidentId}">${config.i18n?.retry || 'Reintentar'}</button>`;
+        body.querySelector('[data-retry-case]')?.addEventListener('click', () => loadCase(config, incidentId));
+        console.warn(error);
+    }
+};
+
+const initReportsIncidents = () => {
+    if (!document.querySelector('[data-incident-module]')) {
+        return;
+    }
+
+    const config = readConfig() || {};
+    const i18n = config.i18n || {};
+
+    document.querySelectorAll('[data-weapon-picker]').forEach((picker) => initWeaponPicker(picker, i18n));
+    initModalitySelects(config);
+    bindCloseStatusSelects(document);
+
+    document.addEventListener('click', (event) => {
+        const opener = event.target.closest('[data-open-case]');
+        if (opener) {
+            event.preventDefault();
+            loadCase(config, opener.getAttribute('data-open-case'));
+        }
+    });
+
+    if (config.openCreate) {
+        window.dispatchEvent(new CustomEvent('open-modal', { detail: 'weapon-incident-create' }));
+    }
+
+    if (config.openCaseId) {
+        loadCase(config, config.openCaseId);
+    }
+
+    import('./reports-incidents-charts.js')
+        .then(({ initIncidentCharts }) => initIncidentCharts(config))
+        .catch((error) => console.warn('incident charts', error));
+};
+
+initReportsIncidents();

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\IncidentChanged;
 use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\IncidentModality;
@@ -32,10 +33,15 @@ class WeaponIncidentService
         }
 
         $modality = $this->resolveModality($type, Arr::get($data, 'incident_modality_id'));
-        $attachment = Arr::pull($data, 'attachment');
-        $storedPath = null;
-        $storedFile = null;
+        $attachments = $this->normalizeAttachments($data);
+        $storedPaths = [];
+        $primaryFile = null;
+        $extraFiles = [];
         $incident = null;
+
+        if ($type->requires_attachment && $attachments === []) {
+            throw new InvalidArgumentException('Este tipo de novedad requiere soporte documental.');
+        }
 
         try {
             DB::transaction(function () use (
@@ -44,19 +50,26 @@ class WeaponIncidentService
                 $actor,
                 $type,
                 $modality,
-                $attachment,
-                &$storedPath,
-                &$storedFile,
+                $attachments,
+                &$storedPaths,
+                &$primaryFile,
+                &$extraFiles,
                 &$incident
             ) {
-                if ($attachment instanceof UploadedFile) {
-                    [$storedPath, $storedFile] = $this->storeAttachment($weapon, $attachment, $actor);
+                foreach ($attachments as $index => $attachment) {
+                    [$path, $file] = $this->storeAttachment($weapon, $attachment, $actor);
+                    $storedPaths[] = $path;
+                    if ($index === 0) {
+                        $primaryFile = $file;
+                    } else {
+                        $extraFiles[] = $file;
+                    }
                 }
 
                 $status = (string) ($data['status'] ?? WeaponIncident::STATUS_OPEN);
                 $eventAt = Arr::get($data, 'event_at', now());
 
-                if (!in_array($status, array_keys(WeaponIncident::initialStatusOptions()), true)) {
+                if (! in_array($status, array_keys(WeaponIncident::initialStatusOptions()), true)) {
                     throw new InvalidArgumentException('El reporte inicial debe abrir el expediente en abierta o en proceso.');
                 }
 
@@ -71,7 +84,7 @@ class WeaponIncidentService
                     'reported_at' => now(),
                     'reported_by' => $actor->id,
                     'source_document_id' => Arr::get($data, 'source_document_id'),
-                    'attachment_file_id' => $storedFile?->id,
+                    'attachment_file_id' => $primaryFile?->id,
                     'resolved_at' => in_array($status, [WeaponIncident::STATUS_RESOLVED, WeaponIncident::STATUS_CANCELLED], true) ? now() : null,
                     'resolved_by' => in_array($status, [WeaponIncident::STATUS_RESOLVED, WeaponIncident::STATUS_CANCELLED], true) ? $actor->id : null,
                     'resolution_note' => Arr::get($data, 'resolution_note'),
@@ -84,12 +97,24 @@ class WeaponIncidentService
                         Arr::get($data, 'note') ?: Arr::get($data, 'observation'),
                         'Novedad registrada en el expediente.'
                     ),
-                    'attachment_file_id' => $storedFile?->id,
+                    'attachment_file_id' => $primaryFile?->id,
                     'happened_at' => $eventAt,
                     'status_from' => null,
                     'status_to' => $status,
                     'created_by' => $actor->id,
                 ]);
+
+                foreach ($extraFiles as $extraFile) {
+                    $this->createUpdateRecord($incident, [
+                        'event_type' => WeaponIncidentUpdate::EVENT_SUPPORT,
+                        'note' => 'Se adjunta soporte documental al expediente.',
+                        'attachment_file_id' => $extraFile->id,
+                        'happened_at' => $eventAt,
+                        'status_from' => $status,
+                        'status_to' => $status,
+                        'created_by' => $actor->id,
+                    ]);
+                }
 
                 AuditLog::create([
                     'user_id' => $actor->id,
@@ -106,7 +131,7 @@ class WeaponIncidentService
                 ]);
             });
         } catch (Throwable $e) {
-            if ($storedPath) {
+            foreach ($storedPaths as $storedPath) {
                 Storage::disk('local')->delete($storedPath);
             }
 
@@ -122,14 +147,26 @@ class WeaponIncidentService
             $this->formatIncidentContext($incident, $modality),
         );
 
+        event(new IncidentChanged('created', $incident->id, ['weapon_id' => $weapon->id]));
+
         return $incident;
     }
 
     public function addUpdate(WeaponIncident $incident, array $data, User $actor): WeaponIncidentUpdate
     {
-        $attachment = Arr::pull($data, 'attachment');
-        $storedPath = null;
-        $storedFile = null;
+        $attachments = $this->normalizeAttachments($data);
+        if ($attachments === [] && Arr::get($data, 'attachment') instanceof UploadedFile) {
+            $attachments = [Arr::get($data, 'attachment')];
+        }
+        foreach ((array) Arr::get($data, 'extra_attachments', []) as $extra) {
+            if ($extra instanceof UploadedFile) {
+                $attachments[] = $extra;
+            }
+        }
+
+        $storedPaths = [];
+        $primaryFile = null;
+        $extraFiles = [];
         $update = null;
         $eventType = (string) ($data['event_type'] ?? WeaponIncidentUpdate::EVENT_NOTE);
 
@@ -138,29 +175,36 @@ class WeaponIncidentService
                 $incident,
                 $data,
                 $actor,
-                $attachment,
+                $attachments,
                 $eventType,
-                &$storedPath,
-                &$storedFile,
+                &$storedPaths,
+                &$primaryFile,
+                &$extraFiles,
                 &$update
             ) {
-                if ($attachment instanceof UploadedFile) {
-                    [$storedPath, $storedFile] = $this->storeAttachment($incident->weapon, $attachment, $actor);
+                foreach ($attachments as $index => $attachment) {
+                    [$path, $file] = $this->storeAttachment($incident->weapon, $attachment, $actor);
+                    $storedPaths[] = $path;
+                    if ($index === 0) {
+                        $primaryFile = $file;
+                    } else {
+                        $extraFiles[] = $file;
+                    }
                 }
 
                 $statusFrom = $incident->status;
                 $statusTo = Arr::get($data, 'status') ?: null;
                 $happenedAt = Arr::get($data, 'happened_at', now());
 
-                if (!$incident->isOpen() && $eventType !== WeaponIncidentUpdate::EVENT_REOPEN) {
+                if (! $incident->isOpen() && $eventType !== WeaponIncidentUpdate::EVENT_REOPEN) {
                     throw new InvalidArgumentException('Reabra el expediente antes de registrar nuevos seguimientos.');
                 }
 
-                if (!$storedFile && !$statusTo && trim((string) Arr::get($data, 'note', '')) === '') {
+                if (! $primaryFile && ! $statusTo && trim((string) Arr::get($data, 'note', '')) === '') {
                     throw new InvalidArgumentException('Registre una nota, un adjunto o un cambio de estado para guardar el seguimiento.');
                 }
 
-                if ($eventType === WeaponIncidentUpdate::EVENT_REOPEN && !in_array($statusTo, [WeaponIncident::STATUS_OPEN, WeaponIncident::STATUS_IN_PROGRESS], true)) {
+                if ($eventType === WeaponIncidentUpdate::EVENT_REOPEN && ! in_array($statusTo, [WeaponIncident::STATUS_OPEN, WeaponIncident::STATUS_IN_PROGRESS], true)) {
                     throw new InvalidArgumentException('La reapertura debe dejar la novedad abierta o en proceso.');
                 }
 
@@ -170,12 +214,24 @@ class WeaponIncidentService
                         Arr::get($data, 'note'),
                         $this->defaultUpdateNote($eventType, $statusFrom, $statusTo)
                     ),
-                    'attachment_file_id' => $storedFile?->id,
+                    'attachment_file_id' => $primaryFile?->id,
                     'happened_at' => $happenedAt,
                     'status_from' => $statusFrom,
                     'status_to' => $statusTo,
                     'created_by' => $actor->id,
                 ]);
+
+                foreach ($extraFiles as $extraFile) {
+                    $this->createUpdateRecord($incident, [
+                        'event_type' => WeaponIncidentUpdate::EVENT_SUPPORT,
+                        'note' => 'Se adjunta soporte documental al expediente.',
+                        'attachment_file_id' => $extraFile->id,
+                        'happened_at' => $happenedAt,
+                        'status_from' => $statusFrom,
+                        'status_to' => $statusTo ?: $statusFrom,
+                        'created_by' => $actor->id,
+                    ]);
+                }
 
                 if ($statusTo && $statusTo !== $statusFrom) {
                     $this->applyStatusTransition(
@@ -210,7 +266,7 @@ class WeaponIncidentService
                 ]);
             });
         } catch (Throwable $e) {
-            if ($storedPath) {
+            foreach ($storedPaths as $storedPath) {
                 Storage::disk('local')->delete($storedPath);
             }
 
@@ -243,6 +299,13 @@ class WeaponIncidentService
             $detailParts !== [] ? implode("\n", $detailParts) : null,
         );
 
+        $broadcastAction = match ($eventType) {
+            WeaponIncidentUpdate::EVENT_REOPEN => 'reopened',
+            WeaponIncidentUpdate::EVENT_CLOSURE => 'closed',
+            default => 'updated',
+        };
+        event(new IncidentChanged($broadcastAction, $incident->id, ['weapon_id' => $incident->weapon_id]));
+
         return $update->loadMissing(['creator', 'attachmentFile']);
     }
 
@@ -251,9 +314,14 @@ class WeaponIncidentService
         $status = (string) ($data['status'] ?? WeaponIncident::STATUS_RESOLVED);
         $resolutionNote = trim((string) Arr::get($data, 'resolution_note', ''));
         $closureOutcome = Arr::get($data, 'closure_outcome');
+        $type = $incident->type;
+
+        if (($type?->requires_resolution_note ?? true) && $resolutionNote === '') {
+            throw new InvalidArgumentException('Esta novedad exige una nota de cierre para conservar la trazabilidad.');
+        }
 
         if ($resolutionNote === '') {
-            throw new InvalidArgumentException('Esta novedad exige una nota de cierre para conservar la trazabilidad.');
+            $resolutionNote = 'Cierre de novedad registrado.';
         }
 
         if ($status === WeaponIncident::STATUS_RESOLVED) {
@@ -261,7 +329,7 @@ class WeaponIncidentService
                 throw new InvalidArgumentException('Seleccione el resultado del cierre para definir el impacto operativo.');
             }
 
-            $allowedOutcomes = WeaponIncident::closureOutcomeOptionsForType($incident->type);
+            $allowedOutcomes = WeaponIncident::closureOutcomeOptionsForType($type);
 
             if (! array_key_exists($closureOutcome, $allowedOutcomes)) {
                 throw new InvalidArgumentException('El resultado de cierre no aplica para este tipo de novedad.');
@@ -276,6 +344,7 @@ class WeaponIncidentService
             'note' => $resolutionNote,
             'closure_outcome' => $closureOutcome,
             'happened_at' => now(),
+            'attachments' => $this->normalizeAttachments($data),
         ], $actor);
 
         return $incident->refresh()->loadMissing($this->incidentRelationships());
@@ -325,14 +394,37 @@ class WeaponIncidentService
         return $modality;
     }
 
+    /**
+     * @return list<UploadedFile>
+     */
+    private function normalizeAttachments(array $data): array
+    {
+        $files = [];
+
+        foreach ((array) Arr::get($data, 'attachments', []) as $file) {
+            if ($file instanceof UploadedFile) {
+                $files[] = $file;
+            }
+        }
+
+        $single = Arr::get($data, 'attachment');
+        if ($single instanceof UploadedFile) {
+            array_unshift($files, $single);
+        }
+
+        return array_values($files);
+    }
+
     private function storeAttachment(Weapon $weapon, UploadedFile $attachment, User $actor): array
     {
-        $storedPath = $attachment->store('weapons/' . $weapon->id . '/incidents', 'local');
+        $storedPath = $attachment->store('weapons/'.$weapon->id.'/incidents', 'local');
+        $mime = $attachment->getMimeType() ?: $attachment->getClientMimeType() ?: 'application/octet-stream';
+
         $storedFile = File::create([
             'disk' => 'local',
             'path' => $storedPath,
             'original_name' => $attachment->getClientOriginalName(),
-            'mime_type' => $attachment->getClientMimeType(),
+            'mime_type' => $mime,
             'size' => $attachment->getSize(),
             'checksum' => hash_file('sha256', $attachment->getRealPath()),
             'uploaded_by' => $actor->id,

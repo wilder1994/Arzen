@@ -1,0 +1,53 @@
+@php
+    $helpSections = [
+        [
+            'n' => 'A',
+            'title' => __('Panorama de novedades'),
+            'where' => __('Cabecera y gráficas'),
+            'steps' => [
+                __('Las cifras de arriba cuentan las novedades abiertas, en proceso, con plazo vencido y cerradas.'),
+                __('Las gráficas muestran la distribución por tipo, la tendencia de reportadas y cerradas, y la antigüedad de los casos abiertos.'),
+                __('Si el filtro de año está en "Todos los años", las cifras incluyen todo el histórico.'),
+            ],
+        ],
+        [
+            'n' => 'B',
+            'title' => __('Registrar una novedad'),
+            'where' => __('Botón Nueva novedad'),
+            'steps' => [
+                __('Busque el arma por cliente, marca o serie y elija tipo y modalidad.'),
+                __('Escriba la observación y, si lo desea, una nota ampliada y los soportes documentales.'),
+                __('Algunos tipos exigen soporte; el formulario avisa cuando es obligatorio.'),
+            ],
+            'tip' => __('Si el tipo bloquea la operación, el arma queda fuera de servicio mientras el caso siga abierto.'),
+        ],
+        [
+            'n' => 'C',
+            'title' => __('Gestionar un caso y sus documentos'),
+            'where' => __('Botón Gestionar o Ver caso'),
+            'steps' => [
+                __('Abre el expediente con el resumen, la actividad y los documentos del caso.'),
+                __('Guardar seguimiento registra hitos como recuperación o reintegración, con soportes opcionales.'),
+                __('Cerrar expediente exige definir el resultado del cierre; un expediente cerrado se puede reabrir.'),
+                __('Use Vista previa para revisar un documento sin salir del caso o Descargar para guardarlo.'),
+            ],
+        ],
+        [
+            'n' => 'D',
+            'title' => __('Filtrar y buscar'),
+            'where' => __('Barra de herramientas'),
+            'steps' => [
+                __('Busque por serie, código de arma, cliente u observación.'),
+                __('Cambie entre abiertas, en proceso y cerradas con los botones de estado.'),
+                __('Combine tipo, año y cliente; use Limpiar para volver al listado completo.'),
+            ],
+        ],
+    ];
+@endphp
+
+<x-side-help
+    :title="__('Ayuda de Novedades operativas')"
+    :sub="__('Reportar y dar seguimiento a novedades de armas')"
+    :intro="__('Aquí se registran las novedades operativas de las armas y se gestionan sus expedientes hasta el cierre.')"
+    :sections="$helpSections"
+/>

@@ -1361,17 +1361,19 @@ Listado de eventos para control interno.
 | | |
 |---|---|
 | **Ruta** | `/reports/weapon-incidents` |
-| **Objetivo** | Ver hurtos, pérdidas, etc. |
+| **Objetivo** | Ver y gestionar hurtos, pérdidas, incautaciones y bajas. |
 
 #### Qué hacer
 
 1. Abra **Novedades operativas**.
-2. Revise gráficos y totales.
-3. Clic **Lista** en un tipo para abrir modal con tabla filtrable.
+2. Revise las cifras de estado y los gráficos (tipo, tendencia y antigüedad).
+3. Filtre por estado, tipo, año, cliente o texto; la lista está paginada.
+4. Use **Nueva novedad** para registrar un caso (varios soportes si hace falta).
+5. En cada fila, **Gestionar** abre el expediente: historial, documentos con vista previa, seguimiento, cierre o reapertura.
 
 #### Resultado esperado
 
-Detalle de armas por tipo de novedad.
+Lista filtrable con plazo y soporte visibles; expediente completo sin recargar toda la página.
 
 #### Figura 12.3 — Novedades
 

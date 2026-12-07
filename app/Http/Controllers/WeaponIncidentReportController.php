@@ -32,6 +32,27 @@ class WeaponIncidentReportController extends Controller
         return $this->renderPage($request, $incidentType);
     }
 
+    public function case(Request $request, WeaponIncident $weaponIncident)
+    {
+        $this->authorize('view', $weaponIncident);
+
+        $incident = $this->reports->findIncidentForUser($request->user(), $weaponIncident);
+        $statusOptions = WeaponIncident::statusOptions();
+        $returnPath = $request->headers->get('referer')
+            ? (parse_url((string) $request->headers->get('referer'), PHP_URL_PATH) ?: route('reports.weapon-incidents.index', [], false))
+            : route('reports.weapon-incidents.index', [], false);
+
+        if (! str_starts_with((string) $returnPath, '/reports/weapon-incidents')) {
+            $returnPath = route('reports.weapon-incidents.index', [], false);
+        }
+
+        return view('reports.weapon-incidents.partials.case-panel', [
+            'incident' => $incident,
+            'statusOptions' => $statusOptions,
+            'returnPath' => $returnPath,
+        ]);
+    }
+
     public function searchWeapons(Request $request)
     {
         $results = $this->reports->searchWeapons(
@@ -69,7 +90,33 @@ class WeaponIncidentReportController extends Controller
             ? $this->reports->findSearchWeapon($request->user(), (int) old('weapon_id'))
             : null;
         $years = $this->reports->availableYears($request->user(), $selectedType);
+        $clients = $this->reports->availableClients($request->user());
         $statusOptions = WeaponIncident::statusOptions();
+        $canCreate = $request->user()->can('create', WeaponIncident::class);
+        $returnPath = $request->getRequestUri();
+
+        $caseUrlTemplate = str_replace(
+            '0',
+            '__INCIDENT__',
+            route('reports.weapon-incidents.case', ['weaponIncident' => 0])
+        );
+
+        $incidentConfig = [
+            'modalityMap' => $modalityMap,
+            'searchUrl' => route('reports.weapon-incidents.weapons.search'),
+            'caseUrlTemplate' => $caseUrlTemplate,
+            'casePlaceholder' => '__INCIDENT__',
+            'openCreate' => (bool) (old('incident_type_id') && ! old('focus_incident_id')),
+            'openCaseId' => old('focus_incident_id', $request->input('focus_incident'))
+                ? (int) old('focus_incident_id', $request->input('focus_incident'))
+                : null,
+            'types' => $types->map(fn (IncidentType $type) => [
+                'id' => $type->id,
+                'name' => $type->name,
+                'requires_modality' => (bool) $type->requires_modality,
+                'requires_attachment' => (bool) $type->requires_attachment,
+            ])->values()->all(),
+        ];
 
         return view('reports.weapon-incidents.index', compact(
             'dashboard',
@@ -77,10 +124,14 @@ class WeaponIncidentReportController extends Controller
             'types',
             'modalityMap',
             'years',
+            'clients',
             'selectedWeapon',
             'filters',
             'selectedType',
             'statusOptions',
+            'canCreate',
+            'returnPath',
+            'incidentConfig',
         ));
     }
 }
