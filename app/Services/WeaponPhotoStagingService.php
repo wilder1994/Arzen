@@ -12,6 +12,7 @@ use App\Support\RevistaWeaponPhotoSlots;
 use App\Services\WeaponDocumentService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -259,9 +260,24 @@ class WeaponPhotoStagingService
                 $fieldUser,
                 $stagingRows->count(),
             );
+
+            // La columna "Impronta" del listado se marca solo al aceptar la foto de impronta del usuario de campo.
+            $weapon->forceFill([
+                'imprint_month' => now()->format('Y-m'),
+                'imprint_received_by' => $reviewer->id,
+                'imprint_received_at' => now(),
+            ])->save();
         });
 
-        $this->documentService->syncRenewalDocument($weapon);
+        try {
+            $this->documentService->syncRenewalDocument($weapon);
+        } catch (Throwable $exception) {
+            // La aceptación ya quedó guardada; el documento de revalidación se regenera en la próxima descarga.
+            Log::warning('Revista: no se pudo regenerar el documento de revalidación tras aceptar fotos.', [
+                'weapon_id' => $weapon->id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
     }
 
     public function reject(User $reviewer, User $fieldUser, Weapon $weapon): void

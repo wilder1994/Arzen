@@ -7,7 +7,6 @@
         $rowClass = $listStatus['row_class'];
         $internalAssignment = $weapon->activeWorkerAssignment ?? $weapon->activePostAssignment;
         $imprintChecked = $weapon->imprint_month === now()->format('Y-m');
-        $canToggleImprint = auth()->user()?->isAdmin();
         $destinationLabel = '-';
         if ($weapon->activeWorkerAssignment) {
             $destinationLabel = $weapon->activeWorkerAssignment->worker?->name ?? '-';
@@ -80,13 +79,11 @@
             {{ $weapon->activeWorkerAssignment?->worker?->document ?? '-' }}
         </td>
         <td class="px-3 py-2 text-center whitespace-nowrap" data-searchable="false">
-            <form method="POST" action="{{ route('weapons.imprints.toggle', $weapon) }}">
-                @csrf
-                @method('PATCH')
-                <input type="hidden" name="received" value="0">
-                <input type="checkbox" name="received" value="1" class="imprint-checkbox"
-                    @checked($imprintChecked) @disabled(!$canToggleImprint)>
-            </form>
+            @if ($imprintChecked)
+                <span class="inline-flex items-center justify-center text-emerald-600" title="{{ __('Foto de impronta aceptada desde Revista armas') }}" aria-label="{{ __('Impronta recibida') }}">&#10003;</span>
+            @else
+                <span class="text-gray-400" aria-label="{{ __('Impronta pendiente') }}">&mdash;</span>
+            @endif
         </td>
     </tr>
 @empty

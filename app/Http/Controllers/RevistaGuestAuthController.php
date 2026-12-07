@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\FieldAccessSchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
@@ -35,15 +36,23 @@ class RevistaGuestAuthController extends Controller
         if (! $fieldUser->fieldAccessOpen()) {
             return back()
                 ->withInput($request->only('email'))
-                ->withErrors(['email' => __('El ingreso de campo está cerrado. Se abre del día :start al día :end de cada mes.', [
-                    'start' => $fieldUser->field_day_start,
-                    'end' => $fieldUser->field_day_end,
-                ])]);
+                ->withErrors(['email' => $this->closedMessage($fieldUser)]);
         }
 
         $request->session()->put('revista_field_user_id', $fieldUser->id);
 
         return redirect()->route('revista-armas.guest.weapons.index');
+    }
+
+    private function closedMessage(User $fieldUser): string
+    {
+        $window = FieldAccessSchedule::nextWindow($fieldUser);
+
+        return __('El ingreso de campo está cerrado. :schedule. Próxima habilitación: del :from al :to.', [
+            'schedule' => FieldAccessSchedule::describe($fieldUser),
+            'from' => $window['start']->locale('es')->translatedFormat('j \d\e F'),
+            'to' => $window['end']->locale('es')->translatedFormat('j \d\e F \d\e Y'),
+        ]);
     }
 
     public function logout(Request $request)

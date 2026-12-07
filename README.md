@@ -1041,6 +1041,15 @@ El campo usa una cuenta `users.account_kind = field`. El staff solo revisa.
 - El campo toma cinco fotos: `lado_derecho`, `lado_izquierdo`, `canon_disparador_marca`, `serie`, `impronta` (`WeaponPhoto::DESCRIPTIONS`). La cámara vive solo en la vista de campo.
 - Migración: `2026_11_06_120000_field_users_for_revista.php`. Tests: `tests/Feature/RevistaArmasTest.php`.
 
+**Programador, entrega, aceptación e informes** (migración `2026_12_07_000001_revista_programador_entregas_informes.php`, tests `RevistaWorkflowTest`):
+
+- **Programador** (`users.field_period_months` 1–12, `field_period_start`): el campo solo sube fotos en los meses que le tocan (`App\Support\FieldAccessSchedule`) y dentro del rango de días.
+- **Listado** `/revista-armas`: búsqueda, filtros (estado, usuario de campo, impronta), Excel FO-OP-03 vacío o con datos (selección o filtro) y aceptación masiva.
+- **Entrega mensual** `/revista-armas/entrega`: staff sube el PDF de la revista por usuario y periodo (`revista_deliveries`) y ve la lista de chequeo. El PDF **no** marca la impronta.
+- **Impronta**: la columna se marca solo al aceptar la foto de impronta del campo (`WeaponPhotoStagingService::approve`); ya no hay marcado manual.
+- **Informes** `/revista-armas/informes`: al aceptar se genera (`RevistaReportService`) un PDF y un Word con membrete, puesto, trabajador y cinco fotos en fila, cuatro armas por hoja (`revista_reports`).
+- **Membrete** (`App\Services\Documents\LetterheadBranding`): copia el .docx de la empresa respetando primera página distinta; si falla, usa las imágenes del membrete y, como último recurso, un membrete de texto. Las imágenes no soportadas (SVG/WebP corruptos) se normalizan o se sustituyen por un recuadro vacío (`DocumentImageNormalizer`) en lugar de provocar un error 500.
+
 ### 5.14.1 Armerillo en la instalación
 
 En la ficha de la sede, **Agregar armerillo** crea un puesto `custody_role = armerillo` de esa instalación. Se dibuja como caja fuerte: la puerta abre con la chapa o la manija y los compartimentos son listas para asignar, para mantenimiento, munición y proveedores. **Editar** y **Archivar** quedan a la derecha. No cuenta como puesto de campo. Al archivar con material, se reubica a otro armerillo visible según el rol (`ArmerilloArchiveGuard`).

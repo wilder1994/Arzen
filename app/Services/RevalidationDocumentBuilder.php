@@ -6,10 +6,12 @@ use App\Models\CompanySetting;
 use App\Models\File;
 use App\Models\Weapon;
 use App\Models\WeaponPhoto;
+use App\Services\Documents\DocumentImageNormalizer;
+use App\Services\Documents\LetterheadBranding;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File as FileFacade;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
@@ -20,8 +22,6 @@ use PhpOffice\PhpWord\Style\Language;
 
 class RevalidationDocumentBuilder
 {
-    private const PAGE_WIDTH_CM = 21.59;
-    private const BRANDING_HEIGHT_CM = 2.98;
     private const WEAPON_PHOTO_WIDTH_CM = 7.7;
     private const WEAPON_PHOTO_HEIGHT_CM = 5.5;
     private const WEAPON_PHOTO_GAP_CM = 0.15;
@@ -43,12 +43,9 @@ class RevalidationDocumentBuilder
 
     private ?CompanySetting $company = null;
 
-    private ?array $letterhead = null;
-
     public function __construct(
-        private readonly CompanyLetterheadService $letterheadService,
-        private readonly LetterheadDocumentApplier $letterheadApplier,
-        private readonly LetterheadHtmlRenderer $letterheadHtml,
+        private readonly LetterheadBranding $branding,
+        private readonly DocumentImageNormalizer $images,
     ) {
     }
 
@@ -67,27 +64,28 @@ class RevalidationDocumentBuilder
 
         FileFacade::ensureDirectoryExists(dirname($outputPath));
 
-        Settings::setOutputEscapingEnabled(true);
+        $this->branding->buildWord(function () use ($weapons, $outputPath): void {
+            Settings::setOutputEscapingEnabled(true);
 
-        $phpWord = new PhpWord();
-        $phpWord->setDefaultFontName('Times New Roman');
-        $phpWord->setDefaultFontSize(11);
-        $language = (new Language(Language::ES_ES))
-            ->setLangId(Language::ES_ES_ID)
-            ->setEastAsia('es-ES')
-            ->setBidirectional('es-ES');
-        $phpWord->getSettings()->setThemeFontLang($language);
+            $phpWord = new PhpWord();
+            $phpWord->setDefaultFontName('Times New Roman');
+            $phpWord->setDefaultFontSize(11);
+            $language = (new Language(Language::ES_ES))
+                ->setLangId(Language::ES_ES_ID)
+                ->setEastAsia('es-ES')
+                ->setBidirectional('es-ES');
+            $phpWord->getSettings()->setThemeFontLang($language);
 
-        $this->addCoverSection($phpWord, $weapons);
+            $this->addCoverSection($phpWord, $weapons);
 
-        foreach ($weapons as $weapon) {
-            $this->addWeaponSection($phpWord, $weapon);
-        }
+            foreach ($weapons as $weapon) {
+                $this->addWeaponSection($phpWord, $weapon);
+            }
 
-        $this->addPermitSection($phpWord, $weapons);
+            $this->addPermitSection($phpWord, $weapons);
 
-        IOFactory::createWriter($phpWord, 'Word2007')->save($outputPath);
-        $this->applyDocumentLetterhead($outputPath);
+            IOFactory::createWriter($phpWord, 'Word2007')->save($outputPath);
+        }, $outputPath);
     }
 
     public function buildPreviewData(iterable $weapons, ?CarbonInterface $generatedAt = null): array
@@ -160,7 +158,7 @@ class RevalidationDocumentBuilder
     private function addCoverSection(PhpWord $phpWord, Collection $weapons): void
     {
         $section = $phpWord->addSection(self::SECTION_STYLE);
-        $this->applyBranding($section);
+        $this->branding->brandSection($section);
 
         $section->addText($this->coverDateLine(now()), [], ['spaceAfter' => 220]);
 
@@ -221,7 +219,7 @@ class RevalidationDocumentBuilder
     private function addWeaponSection(PhpWord $phpWord, Weapon $weapon): void
     {
         $section = $phpWord->addSection(self::SECTION_STYLE);
-        $this->applyBranding($section);
+        $this->branding->brandSection($section);
 
         $photoPaths = collect($this->weaponPhotoDescriptions())
             ->map(fn (string $description) => $this->getPhotoPath($weapon, $description))
@@ -254,7 +252,7 @@ class RevalidationDocumentBuilder
                     'borderColor' => 'FFFFFF',
                 ]);
 
-                $cell->addImage($photoPaths[$index] ?: $this->blankImage(), [
+                $this->addSafeImage($cell, $photoPaths[$index], [
                     'width' => $this->cmToPt(self::WEAPON_PHOTO_WIDTH_CM),
                     'height' => $this->cmToPt(self::WEAPON_PHOTO_HEIGHT_CM),
                     'alignment' => Jc::CENTER,
@@ -263,7 +261,7 @@ class RevalidationDocumentBuilder
         }
 
         $section->addTextBreak();
-        $section->addImage($this->getPhotoPath($weapon, 'impronta') ?: $this->blankImage(), [
+        $this->addSafeImage($section, $this->getPhotoPath($weapon, 'impronta'), [
             'width' => $this->cmToPt(self::IMPRINT_WIDTH_CM),
             'height' => $this->cmToPt(self::IMPRINT_HEIGHT_CM),
             'alignment' => Jc::CENTER,
@@ -275,12 +273,12 @@ class RevalidationDocumentBuilder
     {
         if ($weapons->count() === 1) {
             $section = $phpWord->addSection(self::SECTION_STYLE);
-            $this->applyBranding($section);
+            $this->branding->brandSection($section);
             $permitPath = $this->getPermitPath($weapons->first());
 
             if ($permitPath) {
                 $section->addTextBreak(2);
-                $section->addImage($permitPath, [
+                $this->addSafeImage($section, $permitPath, [
                     'width' => $this->cmToPt(self::PERMIT_WIDTH_CM),
                     'height' => $this->cmToPt(self::PERMIT_HEIGHT_CM),
                     'alignment' => Jc::CENTER,
@@ -294,7 +292,7 @@ class RevalidationDocumentBuilder
 
         foreach ($weapons->values()->chunk(8) as $pageWeapons) {
             $section = $phpWord->addSection(self::SECTION_STYLE);
-            $this->applyBranding($section);
+            $this->branding->brandSection($section);
             $section->addTextBreak(2);
 
             $table = $section->addTable([
@@ -325,7 +323,7 @@ class RevalidationDocumentBuilder
 
                     $permitPath = $this->getPermitPath($weapon);
                     if ($permitPath) {
-                        $cell->addImage($permitPath, [
+                        $this->addSafeImage($cell, $permitPath, [
                             'width' => $this->cmToPt(self::BATCH_PERMIT_WIDTH_CM),
                             'height' => $this->cmToPt(self::BATCH_PERMIT_HEIGHT_CM),
                             'alignment' => Jc::CENTER,
@@ -367,31 +365,12 @@ class RevalidationDocumentBuilder
     }
 
     /**
-     * @return array{header: ?string, footer: ?string}
-     */
-    /**
      * @return array{header: string, footer: string}
      */
     private function previewBranding(): array
     {
-        $markup = $this->letterheadHtml->render($this->letterheadDocumentPath());
-        if ($markup['header'] !== '' || $markup['footer'] !== '') {
-            return $markup;
-        }
-
-        $images = $this->letterhead();
-
-        return [
-            'header' => $images['header'] ? '<img src="'.e((string) $this->pathToDataUri($images['header'])).'" alt="" style="max-width:100%;height:auto;">' : '',
-            'footer' => $images['footer'] ? '<img src="'.e((string) $this->pathToDataUri($images['footer'])).'" alt="" style="max-width:100%;height:auto;">' : '',
-        ];
+        return $this->branding->html();
     }
-
-    private function letterhead(): array
-    {
-        return $this->letterhead ??= $this->letterheadService->imagesFor($this->company());
-    }
-
     private function coverRecipientLines(): array
     {
         return [
@@ -432,63 +411,6 @@ class RevalidationDocumentBuilder
         ];
     }
 
-    private function applyDocumentLetterhead(string $outputPath): void
-    {
-        $path = $this->letterheadDocumentPath();
-        if ($path === null || ! $this->letterheadApplier->canApply($path)) {
-            return;
-        }
-
-        $this->letterheadApplier->apply($outputPath, $path);
-    }
-
-    private function letterheadDocumentPath(): ?string
-    {
-        $file = $this->company()->letterheadFile;
-        if (! $file || ! Storage::disk($file->disk)->exists($file->path)) {
-            return null;
-        }
-
-        return Storage::disk($file->disk)->path($file->path);
-    }
-
-    private function applyBranding($section): void
-    {
-        $letterheadPath = $this->letterheadDocumentPath();
-        if ($this->letterheadApplier->canApply($letterheadPath)) {
-            return;
-        }
-
-        $headerImage = $this->letterhead()['header'];
-        $footerImage = $this->letterhead()['footer'];
-
-        if ($headerImage) {
-            $header = $section->addHeader();
-            $header->addWatermark($headerImage, $this->brandingStyle('top'));
-        }
-
-        if ($footerImage) {
-            $footer = $section->addFooter();
-            $footer->addImage($footerImage, $this->brandingStyle('bottom'), true);
-        }
-    }
-
-    private function brandingStyle(string $verticalPosition): array
-    {
-        return [
-            'width' => $this->cmToPt(self::PAGE_WIDTH_CM),
-            'height' => $this->cmToPt(self::BRANDING_HEIGHT_CM),
-            'marginLeft' => 0,
-            'marginTop' => 0,
-            'positioning' => 'absolute',
-            'posHorizontal' => 'left',
-            'posHorizontalRel' => 'page',
-            'posVertical' => $verticalPosition,
-            'posVerticalRel' => 'page',
-            'wrappingStyle' => 'behind',
-        ];
-    }
-
     private function coverHeaders(): array
     {
         return [
@@ -522,87 +444,43 @@ class RevalidationDocumentBuilder
         $photo = $weapon->photos->firstWhere('description', $description);
         $file = $photo?->file;
 
-        return $this->getWordReadyPath($file, 'photo_' . $weapon->id . '_' . $description);
+        return $this->getWordReadyPath($file);
     }
 
     private function getPermitPath(Weapon $weapon): ?string
     {
-        return $this->getWordReadyPath($weapon->permitFile, 'permit_' . $weapon->id);
+        return $this->getWordReadyPath($weapon->permitFile);
     }
 
-    private function getWordReadyPath(?File $file, string $cacheKey): ?string
+    private function getWordReadyPath(?File $file): ?string
     {
-        if (!$file || !Storage::disk($file->disk)->exists($file->path)) {
-            return null;
-        }
-
-        $path = Storage::disk($file->disk)->path($file->path);
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        if (in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'bmp'], true)) {
-            return $path;
-        }
-
-        if ($extension === 'webp') {
-            return $this->convertWebpToPng($path, $cacheKey) ?: $path;
-        }
-
-        return $path;
-    }
-
-    private function convertWebpToPng(string $sourcePath, string $cacheKey): ?string
-    {
-        if (!function_exists('imagecreatefromwebp')) {
-            return null;
-        }
-
-        $targetPath = storage_path('app/tmp/' . $cacheKey . '.png');
-        if (file_exists($targetPath)) {
-            return $targetPath;
-        }
-
-        FileFacade::ensureDirectoryExists(dirname($targetPath));
-
-        $image = @imagecreatefromwebp($sourcePath);
-        if (!$image) {
-            return null;
-        }
-
-        imagepng($image, $targetPath);
-        imagedestroy($image);
-
-        return $targetPath;
+        return $this->images->pathForFile($file);
     }
 
     private function pathToDataUri(?string $path): ?string
     {
-        if (!$path || !is_file($path)) {
-            return null;
-        }
-
-        $mime = mime_content_type($path) ?: 'application/octet-stream';
-        $content = file_get_contents($path);
-
-        if ($content === false) {
-            return null;
-        }
-
-        return 'data:' . $mime . ';base64,' . base64_encode($content);
+        return $this->images->dataUri($path);
     }
 
-    private function blankImage(): string
+    /**
+     * Una imagen que Word no pueda leer (SVG, archivo dañado) se sustituye por un recuadro en blanco
+     * en lugar de tumbar toda la descarga.
+     *
+     * @param  \PhpOffice\PhpWord\Element\AbstractContainer  $container
+     * @param  array<string, mixed>  $style
+     */
+    private function addSafeImage($container, ?string $path, array $style): void
     {
-        $path = storage_path('app/tmp/blank.png');
-        if (!file_exists($path)) {
-            FileFacade::ensureDirectoryExists(dirname($path));
-            file_put_contents($path, base64_decode(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/xcAAn8B9x2XWAAAAABJRU5ErkJggg=='
-            ));
+        try {
+            $container->addImage($path ?: $this->images->blankImage(), $style);
+        } catch (\Throwable $exception) {
+            Log::warning('Revalidación: imagen no soportada, se usa un recuadro en blanco.', [
+                'path' => $path,
+                'error' => $exception->getMessage(),
+            ]);
+            $container->addImage($this->images->blankImage(), $style);
         }
-
-        return $path;
     }
-
     private function cmToTwip(float $cm): int
     {
         return (int) round(Converter::cmToTwip($cm));

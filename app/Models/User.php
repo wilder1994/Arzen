@@ -48,6 +48,8 @@ class User extends Authenticatable
         'field_shared',
         'field_day_start',
         'field_day_end',
+        'field_period_months',
+        'field_period_start',
         'position_id',
         'is_active',
     ];
@@ -77,6 +79,7 @@ class User extends Authenticatable
         'password' => 'hashed',
         'must_change_password' => 'boolean',
         'field_shared' => 'boolean',
+        'field_period_start' => 'date',
         'is_active' => 'boolean',
     ];
 
@@ -206,9 +209,7 @@ class User extends Authenticatable
 
     public function fieldAccessOpen(): bool
     {
-        $day = (int) now()->day;
-
-        return $day >= (int) $this->field_day_start && $day <= (int) $this->field_day_end;
+        return \App\Support\FieldAccessSchedule::isOpen($this);
     }
 
     public function fieldOwner()

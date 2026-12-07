@@ -1376,7 +1376,7 @@
         tbody.addEventListener('click', (event) => {
             const row = event.target.closest('.weapon-row');
             if (!row) return;
-            if (event.target.closest('.weapon-export-checkbox, .imprint-checkbox, button, a, label')) return;
+            if (event.target.closest('.weapon-export-checkbox, button, a, label')) return;
             if (selectedWeaponId === row.dataset.weaponId) {
                 clearSelectedRow();
                 return;
@@ -1396,17 +1396,6 @@
                     exportSelectionData.delete(exportCheckbox.value);
                 }
                 syncExportForms();
-                return;
-            }
-
-            const imprintCheckbox = event.target.closest('.imprint-checkbox');
-            if (!imprintCheckbox) return;
-            const form = imprintCheckbox.closest('form');
-            if (form) {
-                const tableScroll = document.getElementById('weapons-table-scroll');
-                sessionStorage.setItem('weaponsScrollTop', String(window.scrollY || 0));
-                sessionStorage.setItem('weaponsTableScrollLeft', String(tableScroll?.scrollLeft || 0));
-                form.submit();
             }
         });
 

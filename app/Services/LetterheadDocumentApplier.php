@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Log;
+use Throwable;
 use ZipArchive;
 
 class LetterheadDocumentApplier
@@ -23,16 +25,50 @@ class LetterheadDocumentApplier
         return $applicable;
     }
 
+    /**
+     * Copia encabezados y pies del Word de membrete al documento generado.
+     * Devuelve true solo si el resultado quedó verificado; ante cualquier fallo deja el archivo intacto
+     * y registra el motivo para que quien llama pueda usar el membrete de respaldo.
+     */
     public function apply(string $documentPath, string $letterheadPath): bool
     {
         if (! $this->canApply($letterheadPath) || ! is_file($documentPath)) {
             return false;
         }
 
+        $backup = $documentPath.'.bak';
+        if (! @copy($documentPath, $backup)) {
+            Log::warning('Membrete: no se pudo respaldar el documento antes de aplicarlo.', ['document' => $documentPath]);
+
+            return false;
+        }
+
+        try {
+            $applied = $this->copyStories($documentPath, $letterheadPath) && $this->hasStories($documentPath);
+        } catch (Throwable $exception) {
+            Log::warning('Membrete: falló la aplicación del Word de membrete.', ['error' => $exception->getMessage()]);
+            $applied = false;
+        }
+
+        if (! $applied) {
+            @copy($backup, $documentPath);
+        }
+        @unlink($backup);
+
+        return $applied;
+    }
+
+    private function copyStories(string $documentPath, string $letterheadPath): bool
+    {
         $source = new ZipArchive();
         $target = new ZipArchive();
 
-        if ($source->open($letterheadPath) !== true || $target->open($documentPath) !== true) {
+        if ($source->open($letterheadPath) !== true) {
+            return false;
+        }
+        if ($target->open($documentPath) !== true) {
+            $source->close();
+
             return false;
         }
 
@@ -62,18 +98,83 @@ class LetterheadDocumentApplier
             );
         }
 
+        $sourceDocument = (string) $source->getFromName('word/document.xml');
         $document = $this->attachStories($document, $this->sectionMarkup($source, $relationMap));
+        if ($this->usesDifferentFirstPage($sourceDocument)) {
+            $document = $this->enableFirstPageHeader($document);
+        }
         $this->copyMissingStyles($source, $target, $parts);
 
         $this->put($target, 'word/_rels/document.xml.rels', $documentRels);
         $this->put($target, 'word/document.xml', $document);
         $this->ensureContentTypes($target, $parts);
-        $this->enableFieldUpdates($target);
+        $this->copyEvenAndOddHeaders($source, $target);
 
         $source->close();
-        $target->close();
 
-        return true;
+        return $target->close();
+    }
+
+    private function hasStories(string $documentPath): bool
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($documentPath) !== true) {
+            return false;
+        }
+
+        $document = (string) $zip->getFromName('word/document.xml');
+        $valid = str_contains($document, 'headerReference') || str_contains($document, 'footerReference');
+        $dom = new \DOMDocument();
+        $valid = $valid && @$dom->loadXML($document) === true;
+        $zip->close();
+
+        return $valid;
+    }
+
+    /**
+     * El membrete usa "primera página distinta" cuando la sección de origen declara w:titlePg.
+     */
+    private function usesDifferentFirstPage(string $sourceDocument): bool
+    {
+        return preg_match('/<w:titlePg\b(?![^>]*w:val="(?:0|false|off)")[^>]*\/?>/', $sourceDocument) === 1;
+    }
+
+    /**
+     * w:titlePg va antes de w:textDirection/w:bidi/w:rtlGutter/w:docGrid según el esquema de sectPr.
+     */
+    private function enableFirstPageHeader(string $document): string
+    {
+        return preg_replace_callback('/<w:sectPr\b[^>]*>.*?<\/w:sectPr>/s', function (array $match): string {
+            $section = $match[0];
+            if (str_contains($section, '<w:titlePg')) {
+                return $section;
+            }
+            if (preg_match('/<w:(?:textDirection|bidi|rtlGutter|docGrid)\b/', $section, $next, PREG_OFFSET_CAPTURE)) {
+                return substr($section, 0, $next[0][1]).'<w:titlePg/>'.substr($section, $next[0][1]);
+            }
+
+            return str_replace('</w:sectPr>', '<w:titlePg/></w:sectPr>', $section);
+        }, $document) ?? $document;
+    }
+
+    private function copyEvenAndOddHeaders(ZipArchive $source, ZipArchive $target): void
+    {
+        $sourceSettings = $source->getFromName('word/settings.xml');
+        $targetSettings = $target->getFromName('word/settings.xml');
+        if (! is_string($sourceSettings) || ! is_string($targetSettings)
+            || preg_match('/<w:evenAndOddHeaders\b(?![^>]*w:val="(?:0|false|off)")[^>]*\/?>/', $sourceSettings) !== 1
+            || str_contains($targetSettings, '<w:evenAndOddHeaders')) {
+            return;
+        }
+
+        foreach (['<w:bookFoldRevPrinting', '<w:bookFoldPrinting', '<w:bookFoldPrintingSheets', '<w:drawingGridHorizontalSpacing', '<w:characterSpacingControl', '<w:compat', '</w:settings>'] as $anchor) {
+            $position = strpos($targetSettings, $anchor);
+            if ($position !== false) {
+                $this->put($target, 'word/settings.xml', substr($targetSettings, 0, $position).'<w:evenAndOddHeaders/>'.substr($targetSettings, $position));
+
+                return;
+            }
+        }
     }
 
     /**
@@ -206,13 +307,15 @@ class LetterheadDocumentApplier
 
         if (is_string($document)) {
             preg_match_all('/<w:(header|footer)Reference\b([^>]*)\/>/', $document, $matches, PREG_SET_ORDER);
+            $seen = [];
             foreach ($matches as $match) {
                 $type = $this->attribute($match[2], 'w:type');
                 $sourceId = $this->attribute($match[2], 'r:id');
                 $relationId = $relationMap[$sourceId] ?? null;
-                if ($type === '' || $relationId === null) {
+                if ($type === '' || $relationId === null || isset($seen[$match[1].$type])) {
                     continue;
                 }
+                $seen[$match[1].$type] = true;
                 $markup .= '<w:'.$match[1].'Reference w:type="'.$type.'" r:id="'.$relationId.'"/>';
             }
 
@@ -285,6 +388,11 @@ class LetterheadDocumentApplier
             'jpg', 'jpeg' => 'image/jpeg',
             'gif' => 'image/gif',
             'bmp' => 'image/bmp',
+            'webp' => 'image/webp',
+            'tif', 'tiff' => 'image/tiff',
+            'svg' => 'image/svg+xml',
+            'emf' => 'image/x-emf',
+            'wmf' => 'image/x-wmf',
             default => 'image/png',
         };
 
@@ -293,19 +401,6 @@ class LetterheadDocumentApplier
             '[Content_Types].xml',
             str_replace('</Types>', '<Default Extension="'.$extension.'" ContentType="'.$mime.'"/></Types>', $types)
         );
-    }
-
-    private function enableFieldUpdates(ZipArchive $target): void
-    {
-        $settings = $target->getFromName('word/settings.xml');
-        if (! is_string($settings) || str_contains($settings, '<w:updateFields')) {
-            return;
-        }
-
-        $updated = preg_replace('/<w:settings\b([^>]*)>/', '<w:settings$1><w:updateFields w:val="true"/>', $settings, 1);
-        if (is_string($updated)) {
-            $this->put($target, 'word/settings.xml', $updated);
-        }
     }
 
     private function appendRelationship(string $rels, string $id, string $type, string $target): string

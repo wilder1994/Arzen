@@ -16,6 +16,8 @@
         'sharedIds' => collect(old('field_responsible_ids', $sharedResponsibleIds))->map(fn ($id) => (int) $id)->values(),
         'dayStart' => (int) old('field_day_start', $user->field_day_start ?: 1),
         'dayEnd' => (int) old('field_day_end', $user->field_day_end ?: 5),
+        'periodMonths' => (int) old('field_period_months', $user->field_period_months ?: 1),
+        'periodStart' => (string) old('field_period_start', $user->field_period_start?->format('Y-m') ?? ''),
     ];
 @endphp
 
@@ -191,6 +193,26 @@
                 <x-input-error :messages="$errors->get('field_day_start')" />
                 <x-input-error :messages="$errors->get('field_day_end')" />
             </div>
+            <div class="sj-ui-field">
+                <label for="field-period-months" class="sj-ui-field__label">{{ __('Programador: periodo') }}</label>
+                <div class="mt-1 flex items-center gap-2">
+                    <span>{{ __('Cada') }}</span>
+                    <select id="field-period-months" name="field_period_months" class="sj-ui-field__control w-24" x-model.number="periodMonths">
+                        @for ($months = 1; $months <= \App\Support\FieldAccessSchedule::MAX_PERIOD_MONTHS; $months++)
+                            <option value="{{ $months }}">{{ $months }}</option>
+                        @endfor
+                    </select>
+                    <span x-text="periodMonths === 1 ? @js(__('mes')) : @js(__('meses'))"></span>
+                </div>
+                <x-input-error :messages="$errors->get('field_period_months')" />
+            </div>
+            <div class="sj-ui-field" x-show="periodMonths > 1" x-cloak>
+                <label for="field-period-start" class="sj-ui-field__label">{{ __('Primer mes habilitado') }}</label>
+                <input id="field-period-start" name="field_period_start" type="month" class="sj-ui-field__control w-44" x-model="periodStart" :disabled="periodMonths <= 1">
+                <p class="sj-company__hint">{{ __('A partir de este mes se cuenta el ciclo. Vacío: el mes de creación del usuario.') }}</p>
+                <x-input-error :messages="$errors->get('field_period_start')" />
+            </div>
+            <p class="sj-company__hint sm:col-span-2" x-text="(periodMonths === 1 ? @js(__('Se habilita todos los meses')) : @js(__('Se habilita cada')) + ' ' + periodMonths + ' ' + @js(__('meses'))) + ', ' + @js(__('del día')) + ' ' + dayStart + ' ' + @js(__('al día')) + ' ' + dayEnd + '.'"></p>
         </div>
     </div>
 
@@ -344,6 +366,8 @@
                     sharedIds: cfg.sharedIds || [],
                     dayStart: cfg.dayStart || 1,
                     dayEnd: cfg.dayEnd || 5,
+                    periodMonths: cfg.periodMonths || 1,
+                    periodStart: cfg.periodStart || '',
                     levels: { ...cfg.levels },
                     clients: cfg.clients,
                     picked: cfg.picked,

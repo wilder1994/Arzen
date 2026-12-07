@@ -1663,33 +1663,4 @@ XML;
     {
         return WeaponInternalCode::next();
     }
-
-    public function toggleImprint(Request $request, Weapon $weapon)
-    {
-        $user = $request->user();
-        if (! $user || ! $user->isAdmin()) {
-            abort(403);
-        }
-
-        $month = now()->format('Y-m');
-        $received = $request->boolean('received');
-
-        if ($received) {
-            $weapon->update([
-                'imprint_month' => $month,
-                'imprint_received_by' => $user->id,
-                'imprint_received_at' => now(),
-            ]);
-        } else {
-            $weapon->update([
-                'imprint_month' => null,
-                'imprint_received_by' => null,
-                'imprint_received_at' => null,
-            ]);
-        }
-
-        event(new WeaponChanged('updated', $weapon->id));
-
-        return back();
-    }
 }

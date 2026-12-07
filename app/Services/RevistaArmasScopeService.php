@@ -51,6 +51,24 @@ class RevistaArmasScopeService
         return $weapon->activeClientAssignment?->responsible_user_id === $user->id;
     }
 
+    public function canStaffManageFieldUser(User $staff, User $fieldUser): bool
+    {
+        if (! $fieldUser->isField()) {
+            return false;
+        }
+
+        if ($staff->isAdmin()) {
+            return true;
+        }
+
+        if (! $staff->isResponsibleLevelOne()) {
+            return false;
+        }
+
+        return (int) $fieldUser->field_owner_id === (int) $staff->id
+            || ($fieldUser->field_shared && $fieldUser->fieldSharedResponsibles()->where('users.id', $staff->id)->exists());
+    }
+
     public function fieldUsersQueryForStaff(User $user): Builder
     {
         $query = User::query()

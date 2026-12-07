@@ -6,7 +6,11 @@ use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponPhotoStaging;
 use App\Services\FieldRevistaAssignmentService;
+use App\Services\Revista\RevistaAcceptanceService;
+use App\Services\Revista\RevistaWeaponListQuery;
 use App\Services\RevistaArmasScopeService;
+use App\Models\RevistaReport;
+use Illuminate\Http\RedirectResponse;
 use App\Support\RevistaWeaponPhotoSlots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +27,8 @@ class RevistaArmasController extends Controller
     public function __construct(
         private readonly RevistaArmasScopeService $scopeService,
         private readonly FieldRevistaAssignmentService $assignmentService,
+        private readonly RevistaWeaponListQuery $listQuery,
+        private readonly RevistaAcceptanceService $acceptance,
     ) {
         $this->middleware(['auth', 'revista.staff']);
     }
@@ -30,57 +36,127 @@ class RevistaArmasController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $weapons = $this->scopeService
-            ->weaponsQueryForStaff($user, [
+        $filters = $this->listQuery->filtersFrom($request);
+
+        $weapons = $this->listQuery
+            ->build($user, $filters, [
                 'activeClientAssignment.client',
                 'activePostAssignment.post',
                 'activeWorkerAssignment.worker',
                 'photos',
+                'fieldUsers:id,name,email',
             ])
             ->paginate(self::INDEX_PER_PAGE)
             ->withQueryString();
 
         $weaponIds = $weapons->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $inReview = array_fill_keys(
-            WeaponPhotoStaging::query()
-                ->whereIn('weapon_id', $weaponIds)
-                ->whereIn('description', RevistaWeaponPhotoSlots::keys())
-                ->distinct()
-                ->pluck('weapon_id')
-                ->map(fn ($id) => (int) $id)
-                ->all(),
-            true
-        );
+        $stagingByWeapon = $this->stagingProgress($weaponIds);
 
-        $rows = $weapons->getCollection()->map(function (Weapon $weapon) use ($inReview) {
+        $rows = $weapons->getCollection()->map(function (Weapon $weapon) use ($stagingByWeapon) {
             $official = $weapon->photos
                 ->whereIn('description', RevistaWeaponPhotoSlots::keys())
                 ->pluck('description')
                 ->unique()
                 ->count();
+            $staging = $stagingByWeapon[$weapon->id] ?? null;
 
-            if (isset($inReview[$weapon->id])) {
-                $status = __('en revisión');
-            } elseif ($official >= RevistaWeaponPhotoSlots::requiredCount()) {
-                $status = __('al día');
-            } else {
-                $status = __(':done de :total', [
-                    'done' => $official,
-                    'total' => RevistaWeaponPhotoSlots::requiredCount(),
-                ]);
-            }
-
-            return ['weapon' => $weapon, 'status' => $status];
+            return [
+                'weapon' => $weapon,
+                'official' => $official,
+                'staging' => $staging,
+                'status' => $staging !== null
+                    ? RevistaWeaponListQuery::STATUS_REVIEW
+                    : ($official >= RevistaWeaponPhotoSlots::requiredCount() ? RevistaWeaponListQuery::STATUS_DONE : RevistaWeaponListQuery::STATUS_PENDING),
+                'imprint' => $weapon->imprint_month === now()->format('Y-m'),
+            ];
         });
 
         return view('revista-armas.index', [
             'weapons' => $weapons,
             'rows' => $rows,
+            'filters' => $filters,
+            'summary' => $this->listQuery->summary($user),
             'fieldUsers' => $this->scopeService->fieldUsersQueryForStaff($user)->get(),
             'assignmentNotice' => session('revista_assignment_notice'),
+            'acceptedReports' => $this->flashedReports($user),
         ]);
     }
 
+    public function accept(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'weapon_ids' => ['required', 'array', 'min:1'],
+            'weapon_ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $result = $this->acceptance->acceptMany($request->user(), array_map('intval', $data['weapon_ids']));
+
+        if ($result['accepted'] === 0) {
+            return back()->with('revista_warning', __('Ninguna de las armas seleccionadas tiene las cinco fotos completas para aceptar.'));
+        }
+
+        $redirect = back()->with('status', trans_choice(
+            '{1} 1 arma aceptada. Se generó el informe.|[2,*] :count armas aceptadas. Se generó el informe.',
+            $result['accepted'],
+            ['count' => $result['accepted']]
+        ))->with('revista_reports', $result['reports']->pluck('id')->all());
+
+        if ($result['skipped'] > 0) {
+            $redirect->with('revista_warning', trans_choice(
+                '{1} 1 arma se omitió por no tener las cinco fotos completas.|[2,*] :count armas se omitieron por no tener las cinco fotos completas.',
+                $result['skipped'],
+                ['count' => $result['skipped']]
+            ));
+        }
+
+        return $redirect;
+    }
+
+    /**
+     * @param  list<int>  $weaponIds
+     * @return array<int, array{count: int, complete: bool, users: list<string>}>
+     */
+    private function stagingProgress(array $weaponIds): array
+    {
+        if ($weaponIds === []) {
+            return [];
+        }
+
+        $rows = WeaponPhotoStaging::query()
+            ->with('fieldUser:id,name')
+            ->whereIn('weapon_id', $weaponIds)
+            ->whereIn('description', RevistaWeaponPhotoSlots::keys())
+            ->get()
+            ->groupBy('weapon_id');
+
+        return $rows->map(function (Collection $items) {
+            $byUser = $items->groupBy('user_id');
+            $best = $byUser->map(fn (Collection $userRows) => $userRows->pluck('description')->unique()->count())->max();
+
+            return [
+                'count' => (int) $best,
+                'complete' => (int) $best >= RevistaWeaponPhotoSlots::requiredCount(),
+                'users' => $byUser->map(fn (Collection $userRows) => $userRows->first()?->fieldUser?->name ?? '—')->values()->all(),
+            ];
+        })->all();
+    }
+
+    /**
+     * @return Collection<int, RevistaReport>
+     */
+    private function flashedReports(User $user): Collection
+    {
+        $ids = (array) session('revista_reports', []);
+        if ($ids === []) {
+            return collect();
+        }
+
+        return RevistaReport::query()
+            ->with(['pdfFile', 'docxFile'])
+            ->whereIn('id', $ids)
+            ->where('generated_by', $user->id)
+            ->get();
+    }
     public function searchAssignableWeapons(Request $request): JsonResponse
     {
         $term = trim($request->string('q')->toString());

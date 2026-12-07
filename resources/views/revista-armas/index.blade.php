@@ -1,136 +1,277 @@
+@php
+    $Status = \App\Services\Revista\RevistaWeaponListQuery::class;
+    $required = \App\Support\RevistaWeaponPhotoSlots::requiredCount();
+    $segments = [
+        $Status::STATUS_ALL => [__('Todas'), $summary['total']],
+        $Status::STATUS_REVIEW => [__('En revisión'), $summary['review']],
+        $Status::STATUS_PENDING => [__('Pendientes'), $summary['pending']],
+        $Status::STATUS_DONE => [__('Al día'), $summary['done']],
+    ];
+    $hasFilters = $filters['q'] !== '' || $filters['estado'] !== $Status::STATUS_ALL || $filters['usuario'] || $filters['impronta'] !== '';
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <h2 class="sj-section-header__title">{{ __('Revista armas') }}</h2>
-                <p class="sj-section-header__subtitle">{{ __('Fotos de las armas y envío a campo.') }}</p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Revista armas') }}</h2>
+                <span class="pf-head__sub">{{ __('Fotos de campo, aceptación e informes') }}</span>
             </div>
-            <div class="sj-section-header__actions">
-                <button type="button" class="sj-ui-btn sj-ui-btn--primary" data-revista-open-assign>{{ __('Enviar a campo') }}</button>
+
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $summary['total'] }}</span>
+                    <span class="pf-keystats__label">{{ __('armas') }}</span>
+                </span>
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $summary['review'] }}</span>
+                    <span class="pf-keystats__label">{{ __('en revisión') }}</span>
+                </span>
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $summary['done'] }}</span>
+                    <span class="pf-keystats__label">{{ __('al día') }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide space-y-6">
-            @if (session('status'))
-                <div class="rounded bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
-            @endif
+    <div class="py-4">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd rv">
+                @include('revista-armas.partials.tabs', ['active' => 'armas'])
 
-            <div class="sj-ui-card overflow-hidden">
-                <div class="sj-table-wrap">
-                    <table class="sj-table sj-table--align-left sj-table--compact">
-                        <thead>
-                            <tr>
-                                <th>{{ __('Cliente') }}</th>
-                                <th>{{ __('Puesto o trabajador') }}</th>
-                                <th>{{ __('Tipo') }}</th>
-                                <th>{{ __('Marca') }}</th>
-                                <th>{{ __('Serie') }}</th>
-                                <th>{{ __('Calibre') }}</th>
-                                <th>{{ __('Estado') }}</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($rows as $row)
-                                @php($weapon = $row['weapon'])
-                                <tr>
-                                    <td>{{ $weapon->activeClientAssignment?->client?->name ?? '—' }}</td>
-                                    <td>
-                                        @if ($weapon->activePostAssignment?->post)
-                                            <div>{{ __('Puesto') }}: {{ $weapon->activePostAssignment->post->name }}</div>
-                                        @endif
-                                        @if ($weapon->activeWorkerAssignment?->worker)
-                                            <div>{{ __('Trabajador') }}: {{ $weapon->activeWorkerAssignment->worker->name }}</div>
-                                        @endif
-                                        @if (! $weapon->activePostAssignment?->post && ! $weapon->activeWorkerAssignment?->worker)
-                                            —
-                                        @endif
-                                    </td>
-                                    <td>{{ $weapon->weapon_type ?? '—' }}</td>
-                                    <td>{{ $weapon->brand ?? '—' }}</td>
-                                    <td>{{ $weapon->serial_number ?? '—' }}</td>
-                                    <td>{{ $weapon->caliber ?? '—' }}</td>
-                                    <td>{{ $row['status'] }}</td>
-                                    <td class="text-right">
-                                        <button type="button" class="sj-ui-link" data-revista-photos="{{ route('revista-armas.photos', $weapon) }}">{{ __('Fotos') }}</button>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="8" class="px-3 py-8 text-center text-slate-500">{{ __('No hay armas en esta revista.') }}</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                <div class="p-4">{{ $weapons->links() }}</div>
-            </div>
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+                @if (session('revista_warning'))
+                    <div class="wd-flash wd-flash--warn" role="alert"><p>{{ session('revista_warning') }}</p></div>
+                @endif
+                @if ($acceptedReports->isNotEmpty())
+                    <div class="wd-flash wd-flash--ok" role="status">
+                        <p class="wd-flash__title">{{ __('Informe con membrete generado') }}</p>
+                        @foreach ($acceptedReports as $report)
+                            <p>
+                                {{ $report->fieldUser?->name ?? '—' }} · {{ trans_choice('{1} 1 arma|[2,*] :count armas', $report->weapons_count, ['count' => $report->weapons_count]) }}
+                                —
+                                <a class="wd-flash__link" href="{{ route('revista-armas.informes.download', [$report, 'pdf']) }}">{{ __('Descargar PDF') }}</a>
+                                ·
+                                <a class="wd-flash__link" href="{{ route('revista-armas.informes.download', [$report, 'word']) }}">{{ __('Descargar Word') }}</a>
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+
+                <form method="GET" action="{{ route('revista-armas.index') }}" class="pf-toolbar" id="revista-filters">
+                    <label class="pf-search">
+                        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                            <circle cx="4.7" cy="4.7" r="3.2" fill="none" stroke="currentColor"/>
+                            <path d="m7.2 7.2 2.6 2.6" stroke="currentColor"/>
+                        </svg>
+                        <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="{{ __('Serie, marca, cliente, puesto, trabajador…') }}" autocomplete="off">
+                    </label>
+
+                    <div class="pf-segmented" role="group" aria-label="{{ __('Estado') }}">
+                        @foreach ($segments as $key => [$label, $count])
+                            <a href="{{ request()->fullUrlWithQuery(['estado' => $key === $Status::STATUS_ALL ? null : $key, 'page' => null]) }}" class="{{ $filters['estado'] === $key ? 'is-active' : '' }}">{{ $label }} <span>{{ $count }}</span></a>
+                        @endforeach
+                    </div>
+
+                    <select name="usuario" class="pf-select" aria-label="{{ __('Usuario de campo') }}" data-auto-submit>
+                        <option value="">{{ __('Todo campo') }}</option>
+                        @foreach ($fieldUsers as $fieldUser)
+                            <option value="{{ $fieldUser->id }}" @selected($filters['usuario'] === $fieldUser->id)>{{ $fieldUser->name }}</option>
+                        @endforeach
+                    </select>
+
+                    <select name="impronta" class="pf-select" aria-label="{{ __('Impronta') }}" data-auto-submit>
+                        <option value="">{{ __('Impronta: todas') }}</option>
+                        <option value="con" @selected($filters['impronta'] === 'con')>{{ __('Con impronta') }}</option>
+                        <option value="sin" @selected($filters['impronta'] === 'sin')>{{ __('Sin impronta') }}</option>
+                    </select>
+
+                    @if ($filters['estado'] !== $Status::STATUS_ALL)
+                        <input type="hidden" name="estado" value="{{ $filters['estado'] }}">
+                    @endif
+
+                    @if ($hasFilters)
+                        <a href="{{ route('revista-armas.index') }}" class="pf-link">{{ __('Limpiar') }}</a>
+                    @endif
+
+                    <span class="pf-toolbar__spacer"></span>
+                    <span class="pf-toolbar__meta">{{ trans_choice('{1} 1 arma|[0,*] :count armas', $weapons->total(), ['count' => $weapons->total()]) }}</span>
+                    <a href="{{ route('revista-armas.formato.vacio') }}" class="pf-btn">{{ __('Excel vacío') }}</a>
+                    <button type="submit" form="revista-bulk" formaction="{{ route('revista-armas.formato.datos') }}" class="pf-btn" title="{{ __('Usa las armas marcadas o, si no hay ninguna, todas las del filtro actual.') }}">{{ __('Excel con datos') }}</button>
+                    <button type="button" class="pf-btn pf-btn--primary" data-revista-open-assign>{{ __('Enviar a campo') }}</button>
+                </form>
+
+                <form method="POST" action="{{ route('revista-armas.accept') }}" id="revista-bulk">
+                    @csrf
+                    @foreach (['q', 'estado', 'usuario', 'impronta'] as $name)
+                        @if (filled($filters[$name]))
+                            <input type="hidden" name="{{ $name }}" value="{{ $filters[$name] }}">
+                        @endif
+                    @endforeach
+
+                    <div class="rv-bulk" data-bulk hidden>
+                        <span><span class="rv-bulk__count" data-bulk-count>0</span> {{ __('seleccionadas') }}</span>
+                        <span class="pf-toolbar__meta" data-bulk-hint></span>
+                        <span class="pf-toolbar__spacer"></span>
+                        <button type="button" class="pf-link" data-bulk-clear>{{ __('Quitar selección') }}</button>
+                        <button type="submit" class="pf-btn pf-btn--primary" data-bulk-accept disabled>{{ __('Aceptar fotos y generar informe') }}</button>
+                    </div>
+
+                    <div class="pf-table">
+                        <div class="pf-row pf-row--head rv-row rv-row--weapons">
+                            <span><input type="checkbox" data-select-all aria-label="{{ __('Seleccionar todas') }}"></span>
+                            <span>{{ __('Cliente') }}</span>
+                            <span>{{ __('Puesto o trabajador') }}</span>
+                            <span>{{ __('Arma') }}</span>
+                            <span>{{ __('Serie') }}</span>
+                            <span>{{ __('Calibre') }}</span>
+                            <span>{{ __('Campo') }}</span>
+                            <span>{{ __('Estado') }}</span>
+                            <span>{{ __('Impronta') }}</span>
+                            <span></span>
+                        </div>
+
+                        @forelse ($rows as $row)
+                            @php
+                                $weapon = $row['weapon'];
+                                $staging = $row['staging'];
+                            @endphp
+                            <div class="pf-row rv-row rv-row--weapons" data-weapon-row data-complete="{{ $staging && $staging['complete'] ? 1 : 0 }}">
+                                <span>
+                                    <input type="checkbox" name="weapon_ids[]" value="{{ $weapon->id }}" data-select aria-label="{{ $weapon->serial_number }}">
+                                </span>
+                                <span class="pf-cell-trunc" title="{{ $weapon->activeClientAssignment?->client?->name }}">{{ $weapon->activeClientAssignment?->client?->name ?? '—' }}</span>
+                                <span class="rv-cell-stack">
+                                    @if ($weapon->activePostAssignment?->post)
+                                        <span>{{ __('Puesto') }}: {{ $weapon->activePostAssignment->post->name }}</span>
+                                    @endif
+                                    @if ($weapon->activeWorkerAssignment?->worker)
+                                        <span class="pf-cell-muted">{{ __('Trabajador') }}: {{ $weapon->activeWorkerAssignment->worker->name }}</span>
+                                    @endif
+                                    @if (! $weapon->activePostAssignment?->post && ! $weapon->activeWorkerAssignment?->worker)
+                                        <span class="rv-none">—</span>
+                                    @endif
+                                </span>
+                                <span class="pf-cell-trunc">{{ trim(($weapon->weapon_type ?? '').' '.($weapon->brand ?? '')) ?: '—' }}</span>
+                                <span class="pf-cell-trunc pf-num">{{ $weapon->serial_number ?? '—' }}</span>
+                                <span class="pf-cell-trunc">{{ $weapon->caliber ?? '—' }}</span>
+                                <span class="pf-cell-trunc pf-cell-muted" title="{{ $weapon->fieldUsers->pluck('name')->implode(', ') }}">{{ $weapon->fieldUsers->pluck('name')->implode(', ') ?: '—' }}</span>
+                                <span class="pf-state">
+                                    @if ($row['status'] === $Status::STATUS_REVIEW)
+                                        <i class="pf-dot pf-dot--warn"></i>
+                                        {{ __('En revisión') }} · <span class="pf-num">{{ $staging['count'] }}/{{ $required }}</span>
+                                    @elseif ($row['status'] === $Status::STATUS_DONE)
+                                        <i class="pf-dot pf-dot--ok"></i> {{ __('Al día') }}
+                                    @else
+                                        <i class="pf-dot"></i> {{ __('Pendiente') }} · <span class="pf-num">{{ $row['official'] }}/{{ $required }}</span>
+                                    @endif
+                                </span>
+                                <span>
+                                    @if ($row['imprint'])
+                                        <span class="rv-ok" title="{{ __('Foto de impronta aceptada este mes') }}" aria-label="{{ __('Impronta recibida') }}">&#10003;</span>
+                                    @else
+                                        <span class="rv-none" aria-label="{{ __('Impronta pendiente') }}">&mdash;</span>
+                                    @endif
+                                </span>
+                                <button type="button" class="pf-cell-action pf-link" data-revista-photos="{{ route('revista-armas.photos', $weapon) }}">
+                                    {{ $row['status'] === $Status::STATUS_REVIEW ? __('Revisar') : __('Fotos') }}
+                                </button>
+                            </div>
+                        @empty
+                            <div class="pf-empty">{{ $hasFilters ? __('Ninguna arma coincide con los filtros.') : __('No hay armas en esta revista.') }}</div>
+                        @endforelse
+                    </div>
+                </form>
+
+                <div class="mt-3">{{ $weapons->links() }}</div>
+            </section>
         </div>
     </div>
 
-    <div id="revista-assign" class="fixed inset-0 z-[1050] hidden items-center justify-center bg-black/40 p-4">
-        <form method="POST" action="{{ route('revista-armas.assign') }}" class="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+    <div id="revista-assign" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="revista-assign-title">
+        <div class="pf-modal__backdrop" data-revista-close></div>
+        <form method="POST" action="{{ route('revista-armas.assign') }}" class="pf pf-modal__dialog pf-modal__dialog--lg">
             @csrf
-            <div class="border-b px-4 py-3 font-semibold">{{ __('Enviar a campo') }}</div>
-            <div class="space-y-3 overflow-y-auto p-4">
-                <div>
-                    <label for="field_user_id" class="sj-ui-field__label">{{ __('Usuario de campo') }}</label>
-                    <select id="field_user_id" name="field_user_id" class="sj-ui-field__control mt-1 w-full" required>
+            <div class="pf-modal__header">
+                <h3 class="pf-modal__title" id="revista-assign-title">{{ __('Enviar a campo') }}</h3>
+                <button type="button" class="pf-modal__close" data-revista-close aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+            <div class="pf-modal__body">
+                <label class="grid gap-1">
+                    <span class="pf-eyebrow">{{ __('Usuario de campo') }}</span>
+                    <select id="field_user_id" name="field_user_id" class="pf-select" required>
                         <option value="">{{ __('Seleccione') }}</option>
                         @foreach ($fieldUsers as $fieldUser)
                             <option value="{{ $fieldUser->id }}">{{ $fieldUser->name }} · {{ $fieldUser->email }}</option>
                         @endforeach
                     </select>
                     @if ($fieldUsers->isEmpty())
-                        <p class="mt-1 text-xs text-slate-500">{{ __('Cree el usuario de campo en Usuarios.') }}</p>
+                        <span class="pf-modal__note">{{ __('Cree el usuario de campo en Usuarios.') }}</span>
                     @endif
+                </label>
+
+                <div class="grid gap-1">
+                    <span class="pf-eyebrow">{{ __('Armas') }}</span>
+                    <label class="pf-search">
+                        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                            <circle cx="4.7" cy="4.7" r="3.2" fill="none" stroke="currentColor"/>
+                            <path d="m7.2 7.2 2.6 2.6" stroke="currentColor"/>
+                        </svg>
+                        <input id="revista-weapon-search" type="search" placeholder="{{ __('Serie, marca, cliente, puesto o trabajador') }}" autocomplete="off" style="width: 100%;">
+                    </label>
                 </div>
-                <div>
-                    <label for="revista-weapon-search" class="sj-ui-field__label">{{ __('Armas') }}</label>
-                    <input id="revista-weapon-search" type="search" class="sj-ui-field__control mt-1 w-full" placeholder="{{ __('Serie, marca, cliente, puesto o trabajador') }}">
-                </div>
-                <div id="revista-weapon-results" class="sj-table-wrap max-h-80 overflow-y-auto"></div>
+
+                <div class="rv-assign-list" id="revista-weapon-results"></div>
             </div>
-            <div class="flex justify-end gap-2 border-t px-4 py-3">
-                <button type="button" class="sj-ui-btn sj-ui-btn--ghost" data-revista-close>{{ __('Cancelar') }}</button>
-                <button type="submit" class="sj-ui-btn sj-ui-btn--primary">{{ __('Enviar') }}</button>
+            <div class="pf-modal__footer">
+                <span class="pf-modal__note" id="revista-assign-count">{{ __('0 armas marcadas') }}</span>
+                <span class="pf-modal__actions">
+                    <button type="button" class="pf-btn" data-revista-close>{{ __('Cancelar') }}</button>
+                    <button type="submit" class="pf-btn pf-btn--primary">{{ __('Enviar') }}</button>
+                </span>
             </div>
         </form>
     </div>
 
-    <div id="revista-photos" class="fixed inset-0 z-[1050] hidden items-center justify-center bg-black/40 p-4">
-        <div class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
-            <div class="border-b px-4 py-3 font-semibold">{{ __('Fotos') }} — <span id="revista-photos-serial"></span></div>
-            <div id="revista-photos-body" class="space-y-4 overflow-y-auto p-4"></div>
-            <div class="flex justify-end border-t px-4 py-3">
-                <button type="button" class="sj-ui-btn sj-ui-btn--ghost" data-revista-close>{{ __('Cancelar') }}</button>
+    <div id="revista-photos" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="revista-photos-title">
+        <div class="pf-modal__backdrop" data-revista-close></div>
+        <div class="pf pf-modal__dialog pf-modal__dialog--lg">
+            <div class="pf-modal__header">
+                <h3 class="pf-modal__title" id="revista-photos-title">{{ __('Fotos') }} <small id="revista-photos-serial"></small></h3>
+                <button type="button" class="pf-modal__close" data-revista-close aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+            <div id="revista-photos-body" class="pf-modal__body"></div>
+            <div class="pf-modal__footer">
+                <span class="pf-modal__note">{{ __('Al aceptar, las fotos pasan a la ficha del arma, se marca la impronta y se genera el informe.') }}</span>
+                <span class="pf-modal__actions">
+                    <button type="button" class="pf-btn" data-revista-close>{{ __('Cerrar') }}</button>
+                </span>
             </div>
         </div>
     </div>
 
     @if ($assignmentNotice)
-        <div id="revista-notice" class="fixed inset-0 z-[1100] flex items-center justify-center bg-black/40 p-4">
-            <div class="relative w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-                <button type="button" class="absolute right-3 top-3 text-lg" data-revista-close aria-label="{{ __('Cerrar') }}">×</button>
-                <p class="pr-6 text-sm text-slate-800">
-                    {{ __('Sus armas han sido asignadas correctamente. Informe al usuario de campo :field que actualice la página y revise. El usuario y la contraseña son los mismos que le compartió :owner.', [
-                        'field' => $assignmentNotice['field_name'],
-                        'owner' => $assignmentNotice['owner_name'],
-                    ]) }}
-                </p>
+        <div id="revista-notice" class="pf-modal" role="dialog" aria-modal="true">
+            <div class="pf-modal__backdrop" data-revista-close></div>
+            <div class="pf pf-modal__dialog pf-modal__dialog--md">
+                <div class="pf-modal__header">
+                    <h3 class="pf-modal__title">{{ __('Armas asignadas') }}</h3>
+                    <button type="button" class="pf-modal__close" data-revista-close aria-label="{{ __('Cerrar') }}">&times;</button>
+                </div>
+                <div class="pf-modal__body">
+                    <p class="pf-modal__note" style="font-size: 0.75rem; color: var(--pf-text);">
+                        {{ __('Sus armas han sido asignadas correctamente. Informe al usuario de campo :field que actualice la página y revise. El usuario y la contraseña son los mismos que le compartió :owner.', [
+                            'field' => $assignmentNotice['field_name'],
+                            'owner' => $assignmentNotice['owner_name'],
+                        ]) }}
+                    </p>
+                </div>
             </div>
         </div>
     @endif
-
-    @push('styles')
-        <style>
-            .revista-photo-slot__frame { display: flex; align-items: center; justify-content: center; height: 9rem; border-radius: 0.75rem; background: #e8eef5; overflow: hidden; }
-            .revista-photo-slot__frame img { width: 100%; height: 100%; object-fit: contain; }
-            .revista-photo-slot__empty { font-size: 0.75rem; color: #64748b; }
-        </style>
-    @endpush
 
     @push('scripts')
         <script>
@@ -139,70 +280,109 @@
                 const searchUrl = @json(route('revista-armas.weapons.search'));
                 const approveUrl = @json(route('revista-armas.review.approve', ['weapon' => '__W__', 'fieldUser' => '__U__']));
                 const rejectUrl = @json(route('revista-armas.review.reject', ['weapon' => '__W__', 'fieldUser' => '__U__']));
-                const results = document.getElementById('revista-weapon-results');
-                const search = document.getElementById('revista-weapon-search');
-                let photoUrl = '';
-
-                const open = (id) => {
-                    const el = document.getElementById(id);
-                    el.classList.remove('hidden');
-                    el.classList.add('flex');
+                const i18n = {
+                    noResults: @json(__('Sin resultados.')),
+                    noPhoto: @json(__('Sin foto')),
+                    official: @json(__('Fotos oficiales')),
+                    pending: @json(__('Pendientes de aceptar')),
+                    accept: @json(__('Aceptar fotos')),
+                    reject: @json(__('Rechazar')),
+                    incomplete: @json(__('Incompleto')),
+                    complete: @json(__('Completo')),
+                    marked: @json(__(':n armas marcadas')),
+                    selectHint: @json(__(':n con las cinco fotos listas')),
+                    client: @json(__('Cliente')),
+                    place: @json(__('Puesto o trabajador')),
+                    type: @json(__('Tipo')),
+                    serial: @json(__('Serie')),
                 };
-                const close = (el) => {
-                    el.classList.add('hidden');
-                    el.classList.remove('flex');
-                };
-                document.querySelector('[data-revista-open-assign]')?.addEventListener('click', () => open('revista-assign'));
-                document.querySelectorAll('[data-revista-close]').forEach((button) => {
-                    button.addEventListener('click', () => close(button.closest('.fixed')));
-                });
 
                 const escapeHtml = (value) => String(value ?? '')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;');
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+                // Modales
+                const open = (id) => document.getElementById(id)?.classList.remove('hidden');
+                const closeModal = (el) => el?.classList.add('hidden');
+                document.querySelectorAll('[data-revista-close]').forEach((node) => {
+                    node.addEventListener('click', () => closeModal(node.closest('.pf-modal')));
+                });
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') document.querySelectorAll('.pf-modal:not(.hidden)').forEach(closeModal);
+                });
+
+                // Filtros
+                document.querySelectorAll('[data-auto-submit]').forEach((select) => {
+                    select.addEventListener('change', () => select.form.submit());
+                });
+
+                // Selección masiva
+                const rows = Array.from(document.querySelectorAll('[data-weapon-row]'));
+                const selectAll = document.querySelector('[data-select-all]');
+                const bulk = document.querySelector('[data-bulk]');
+                const bulkCount = document.querySelector('[data-bulk-count]');
+                const bulkHint = document.querySelector('[data-bulk-hint]');
+                const bulkAccept = document.querySelector('[data-bulk-accept]');
+                const checks = () => rows.map((row) => row.querySelector('[data-select]'));
+
+                const syncBulk = () => {
+                    const selected = rows.filter((row) => row.querySelector('[data-select]').checked);
+                    const ready = selected.filter((row) => row.dataset.complete === '1').length;
+                    rows.forEach((row) => row.classList.toggle('is-selected', row.querySelector('[data-select]').checked));
+                    bulk.hidden = selected.length === 0;
+                    bulkCount.textContent = selected.length;
+                    bulkHint.textContent = i18n.selectHint.replace(':n', ready);
+                    bulkAccept.disabled = ready === 0;
+                    if (selectAll) {
+                        selectAll.checked = selected.length > 0 && selected.length === rows.length;
+                        selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
+                    }
+                };
+                rows.forEach((row) => row.querySelector('[data-select]').addEventListener('change', syncBulk));
+                selectAll?.addEventListener('change', () => {
+                    checks().forEach((box) => { box.checked = selectAll.checked; });
+                    syncBulk();
+                });
+                document.querySelector('[data-bulk-clear]')?.addEventListener('click', () => {
+                    checks().forEach((box) => { box.checked = false; });
+                    syncBulk();
+                });
+
+                // Enviar a campo
+                const results = document.getElementById('revista-weapon-results');
+                const search = document.getElementById('revista-weapon-search');
+                const assignCount = document.getElementById('revista-assign-count');
+                const syncAssignCount = () => {
+                    const n = results.querySelectorAll('input[name="weapon_ids[]"]:checked').length;
+                    assignCount.textContent = i18n.marked.replace(':n', n);
+                };
 
                 const renderWeapons = (items) => {
                     if (!items.length) {
-                        results.innerHTML = '<p class="p-3 text-sm text-slate-500">{{ __('Sin resultados.') }}</p>';
+                        results.innerHTML = `<div class="pf-empty">${i18n.noResults}</div>`;
+                        syncAssignCount();
                         return;
                     }
 
-                    const rows = items.map((item) => {
-                        const assignment = (item.assignment || [])
-                            .map((line) => `<div>${escapeHtml(line)}</div>`)
-                            .join('') || '—';
+                    const head = `
+                        <div class="pf-row pf-row--head rv-row rv-row--assign">
+                            <span></span><span>${i18n.client}</span><span>${i18n.place}</span><span>${i18n.type}</span><span>${i18n.serial}</span>
+                        </div>`;
+                    const body = items.map((item) => {
+                        const assignment = (item.assignment || []).map((line) => `<span>${escapeHtml(line)}</span>`).join('') || '<span class="rv-none">—</span>';
 
                         return `
-                            <tr>
-                                <td>
-                                    <input type="checkbox" name="weapon_ids[]" value="${escapeHtml(item.id)}" class="sj-ui-check" aria-label="${escapeHtml(item.serial_number || '')}">
-                                </td>
-                                <td>${escapeHtml(item.client_name || '—')}</td>
-                                <td>${assignment}</td>
-                                <td>${escapeHtml(item.weapon_type || '—')}</td>
-                                <td>${escapeHtml(item.serial_number || '—')}</td>
-                                <td>${escapeHtml(item.brand || '—')}</td>
-                            </tr>
-                        `;
+                            <label class="pf-row rv-row rv-row--assign" style="cursor:pointer">
+                                <span><input type="checkbox" name="weapon_ids[]" value="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.serial_number || '')}"></span>
+                                <span class="pf-cell-trunc">${escapeHtml(item.client_name || '—')}</span>
+                                <span class="rv-cell-stack">${assignment}</span>
+                                <span class="pf-cell-trunc">${escapeHtml(item.weapon_type || '—')}</span>
+                                <span class="pf-cell-trunc pf-num">${escapeHtml(item.serial_number || '—')}</span>
+                            </label>`;
                     }).join('');
 
-                    results.innerHTML = `
-                        <table class="sj-table sj-table--align-left sj-table--compact">
-                            <thead>
-                                <tr>
-                                    <th></th>
-                                    <th>{{ __('Cliente') }}</th>
-                                    <th>{{ __('Puesto o trabajador') }}</th>
-                                    <th>{{ __('Tipo') }}</th>
-                                    <th>{{ __('Serie') }}</th>
-                                    <th>{{ __('Marca') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>${rows}</tbody>
-                        </table>
-                    `;
+                    results.innerHTML = head + body;
+                    results.querySelectorAll('input[type="checkbox"]').forEach((box) => box.addEventListener('change', syncAssignCount));
+                    syncAssignCount();
                 };
 
                 let timer = null;
@@ -216,34 +396,42 @@
                     clearTimeout(timer);
                     timer = setTimeout(loadWeapons, 250);
                 });
-                document.querySelector('[data-revista-open-assign]')?.addEventListener('click', loadWeapons);
+                document.querySelector('[data-revista-open-assign]')?.addEventListener('click', () => {
+                    open('revista-assign');
+                    loadWeapons();
+                });
 
+                // Revisión de fotos
                 const slotCard = (slot) => `
-                    <div class="revista-photo-slot rounded-lg border border-slate-200 p-2">
-                        <div class="revista-photo-slot__frame">${slot.url ? `<img src="${slot.url}" alt="">` : '<span class="revista-photo-slot__empty">{{ __('Sin foto') }}</span>'}</div>
-                        <p class="mt-1 text-xs font-semibold">${slot.label}</p>
-                    </div>
-                `;
+                    <figure class="rv-slot">
+                        <div class="rv-slot__frame">${slot.url ? `<img src="${escapeHtml(slot.url)}" alt="" loading="lazy">` : `<span class="rv-slot__empty">${i18n.noPhoto}</span>`}</div>
+                        <figcaption>${escapeHtml(slot.label)}</figcaption>
+                    </figure>`;
 
                 const paintPhotos = (data) => {
                     document.getElementById('revista-photos-serial').textContent = data.weapon.serial_number || '';
-                    const official = data.slots.map((slot) => slotCard(slot)).join('');
                     const reviews = (data.reviews || []).map((review) => `
-                        <div class="rounded border border-amber-200 p-3">
-                            <p class="mb-2 text-sm font-semibold">${review.name}</p>
-                            <div class="grid grid-cols-2 gap-2">${review.slots.map((slot) => slotCard(slot)).join('')}</div>
-                            <div class="mt-3 flex justify-end gap-2">
-                                <button type="button" class="sj-ui-btn sj-ui-btn--ghost" data-review="reject" data-user="${review.field_user_id}">{{ __('Rechazar') }}</button>
-                                <button type="button" class="sj-ui-btn sj-ui-btn--primary" data-review="approve" data-user="${review.field_user_id}">{{ __('Actualizar') }}</button>
+                        <div class="rv-review">
+                            <div class="rv-review__head">
+                                <strong>${escapeHtml(review.name)} <span class="pf-tag">${review.complete ? i18n.complete : i18n.incomplete}</span></strong>
+                                <span class="pf-modal__actions">
+                                    <button type="button" class="pf-btn" data-review="reject" data-user="${review.field_user_id}">${i18n.reject}</button>
+                                    <button type="button" class="pf-btn pf-btn--primary" data-review="approve" data-user="${review.field_user_id}" ${review.complete ? '' : 'disabled'}>${i18n.accept}</button>
+                                </span>
                             </div>
-                        </div>
-                    `).join('');
+                            <div class="rv-slots">${review.slots.map(slotCard).join('')}</div>
+                        </div>`).join('');
+
                     const body = document.getElementById('revista-photos-body');
-                    body.innerHTML = `<div class="grid grid-cols-2 gap-2">${official}</div>${reviews}`;
+                    body.innerHTML = `
+                        ${reviews ? `<div><p class="rv-section-title">${i18n.pending}</p><div style="display:grid;gap:.5rem">${reviews}</div></div>` : ''}
+                        <div><p class="rv-section-title">${i18n.official}</p><div class="rv-slots">${data.slots.map(slotCard).join('')}</div></div>`;
+
                     body.querySelectorAll('[data-review]').forEach((button) => {
                         button.addEventListener('click', () => {
                             const template = button.dataset.review === 'approve' ? approveUrl : rejectUrl;
                             const url = template.replace('__W__', data.weapon.id).replace('__U__', button.dataset.user);
+                            button.disabled = true;
                             fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' } })
                                 .then(() => window.location.reload());
                         });
@@ -252,8 +440,7 @@
 
                 document.querySelectorAll('[data-revista-photos]').forEach((button) => {
                     button.addEventListener('click', () => {
-                        photoUrl = button.dataset.revistaPhotos;
-                        fetch(photoUrl, { headers: { 'Accept': 'application/json' } })
+                        fetch(button.dataset.revistaPhotos, { headers: { 'Accept': 'application/json' } })
                             .then((response) => response.json())
                             .then((data) => {
                                 paintPhotos(data);

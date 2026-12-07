@@ -408,3 +408,13 @@ La sesión de campo queda cerrada.
 ---
 
 *Fin del manual de Revista armas.*
+
+---
+
+## Novedades (diciembre 2026)
+
+- **Listado:** busque por serie, cliente, puesto o trabajador; filtre por estado, usuario de campo e impronta; descargue el Excel vacío o con datos.
+- **Aceptación masiva:** marque las armas con las cinco fotos completas y pulse *Aceptar fotos y generar informe*. Se crea un informe en PDF y Word (cuatro armas por hoja).
+- **Impronta:** se marca sola al aceptar la foto de impronta del usuario de campo. Subir el PDF mensual no la marca.
+- **Entrega mensual:** en la pestaña *Entrega mensual* suba el PDF de cada usuario de campo y consulte quién ya entregó.
+- **Programador:** en *Usuarios* defina cada cuántos meses le toca al usuario de campo y el rango de días para subir fotos.

@@ -252,8 +252,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/installations/{installation}/armerillos/{post}/municion/{stock}/baja', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'writeOff'])->name('installations.armerillos.ammunition.writeoff');
     Route::post('/installations/{installation}/armerillos/{post}/proveedores', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'storeProviders'])->name('installations.armerillos.providers.store');
     Route::post('/installations/{installation}/armerillos/{post}/proveedores/baja', [\App\Http\Controllers\ArmerilloAmmunitionController::class, 'writeOffProviders'])->name('installations.armerillos.providers.writeoff');
-    Route::patch('/weapons/{weapon}/imprints', [WeaponController::class, 'toggleImprint'])
-        ->name('weapons.imprints.toggle');
     });
 
     Route::middleware('module:transfers')->group(function () {
@@ -309,6 +307,20 @@ Route::middleware('auth')->group(function () {
         Route::get('/armas/{weapon}/fotos', [RevistaArmasController::class, 'photos'])->name('photos');
         Route::post('/armas/{weapon}/revision/{fieldUser}/aprobar', [RevistaPhotoReviewController::class, 'approve'])->name('review.approve');
         Route::post('/armas/{weapon}/revision/{fieldUser}/rechazar', [RevistaPhotoReviewController::class, 'reject'])->name('review.reject');
+        Route::post('/aceptar', [RevistaArmasController::class, 'accept'])->name('accept');
+
+        Route::get('/formato', [\App\Http\Controllers\RevistaFormatoController::class, 'empty'])->name('formato.vacio');
+        Route::match(['get', 'post'], '/formato/datos', [\App\Http\Controllers\RevistaFormatoController::class, 'data'])->name('formato.datos');
+
+        Route::get('/entrega', [\App\Http\Controllers\RevistaEntregaController::class, 'index'])->name('entregas.index');
+        Route::post('/entrega', [\App\Http\Controllers\RevistaEntregaController::class, 'store'])->name('entregas.store');
+        Route::get('/entrega/{delivery}/descargar', [\App\Http\Controllers\RevistaEntregaController::class, 'download'])->name('entregas.download');
+        Route::delete('/entrega/{delivery}', [\App\Http\Controllers\RevistaEntregaController::class, 'destroy'])->name('entregas.destroy');
+
+        Route::get('/informes', [\App\Http\Controllers\RevistaInformeController::class, 'index'])->name('informes.index');
+        Route::get('/informes/{report}/{format}', [\App\Http\Controllers\RevistaInformeController::class, 'download'])
+            ->whereIn('format', ['pdf', 'word'])
+            ->name('informes.download');
     });
 
     Route::middleware('module:company')->group(function () {

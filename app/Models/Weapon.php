@@ -41,6 +41,13 @@ class Weapon extends Model
         return $this->hasMany(WeaponPhoto::class);
     }
 
+    public function fieldUsers()
+    {
+        return $this->belongsToMany(User::class, 'field_user_weapons', 'weapon_id', 'field_user_id')
+            ->withPivot('assigned_by_user_id')
+            ->withTimestamps();
+    }
+
     public function documents()
     {
         return $this->hasMany(WeaponDocument::class);

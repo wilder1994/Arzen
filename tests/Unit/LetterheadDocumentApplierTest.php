@@ -64,4 +64,34 @@ class LetterheadDocumentApplierTest extends TestCase
         $this->assertStringContainsString('Pie del membrete', $footerXml);
         $this->assertTrue($media);
     }
+
+    public function test_keeps_the_different_first_page_option_of_the_letterhead(): void
+    {
+        $directory = sys_get_temp_dir().'/arzen-letterhead-'.uniqid();
+        mkdir($directory);
+
+        $letterhead = $directory.'/membrete.docx';
+        $source = new PhpWord();
+        $sourceSection = $source->addSection(['differentFirstPageHeaderFooter' => true]);
+        $sourceSection->addHeader('first')->addText('PRIMERA PAGINA');
+        $sourceSection->addHeader()->addText('RESTO');
+        $sourceSection->addFooter()->addText('Pie');
+        $sourceSection->addText('vacio');
+        IOFactory::createWriter($source, 'Word2007')->save($letterhead);
+
+        $letter = $directory.'/carta.docx';
+        $body = new PhpWord();
+        $body->addSection()->addText('CUERPO');
+        IOFactory::createWriter($body, 'Word2007')->save($letter);
+
+        $this->assertTrue((new LetterheadDocumentApplier())->apply($letter, $letterhead));
+
+        $zip = new ZipArchive();
+        $zip->open($letter);
+        $document = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        $this->assertStringContainsString('w:titlePg', $document);
+        $this->assertStringContainsString('w:type="first"', $document);
+    }
 }

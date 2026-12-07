@@ -26,25 +26,40 @@ class LetterheadHtmlRenderer
 
         try {
             return [
-                'header' => $this->renderStory($zip, $this->storyName($zip, 'header')),
-                'footer' => $this->renderStory($zip, $this->storyName($zip, 'footer')),
+                'header' => $this->renderKind($zip, 'header'),
+                'footer' => $this->renderKind($zip, 'footer'),
             ];
         } finally {
             $zip->close();
         }
     }
 
-    private function storyName(ZipArchive $zip, string $kind): ?string
+    /**
+     * Usa el encabezado "default" y, si está vacío (membrete de primera página distinta), el de "first".
+     */
+    private function renderKind(ZipArchive $zip, string $kind): string
+    {
+        foreach (['default', 'first'] as $type) {
+            $html = $this->renderStory($zip, $this->storyName($zip, $kind, $type));
+            if (trim($html) !== '') {
+                return $html;
+            }
+        }
+
+        return '';
+    }
+
+    private function storyName(ZipArchive $zip, string $kind, string $type = 'default'): ?string
     {
         $document = $zip->getFromName('word/document.xml');
         $rels = $zip->getFromName('word/_rels/document.xml.rels');
         if (! is_string($document) || ! is_string($rels)) {
-            return $zip->locateName('word/'.$kind.'1.xml') !== false ? $kind.'1.xml' : null;
+            return $type === 'default' && $zip->locateName('word/'.$kind.'1.xml') !== false ? $kind.'1.xml' : null;
         }
 
-        if (! preg_match('/<w:'.$kind.'Reference\b[^>]*w:type="default"[^>]*r:id="([^"]+)"/', $document, $match)
-            && ! preg_match('/<w:'.$kind.'Reference\b[^>]*r:id="([^"]+)"[^>]*w:type="default"/', $document, $match)) {
-            return $zip->locateName('word/'.$kind.'1.xml') !== false ? $kind.'1.xml' : null;
+        if (! preg_match('/<w:'.$kind.'Reference\b[^>]*w:type="'.$type.'"[^>]*r:id="([^"]+)"/', $document, $match)
+            && ! preg_match('/<w:'.$kind.'Reference\b[^>]*r:id="([^"]+)"[^>]*w:type="'.$type.'"/', $document, $match)) {
+            return $type === 'default' && $zip->locateName('word/'.$kind.'1.xml') !== false ? $kind.'1.xml' : null;
         }
 
         $map = $this->relationships($rels);
@@ -224,6 +239,13 @@ class LetterheadHtmlRenderer
             }
             if ($child->localName === 'drawing') {
                 $html .= $this->renderDrawing($child, $zip, $xpath, $images);
+                continue;
+            }
+            if ($child->localName === 'AlternateContent') {
+                $drawing = $xpath->query('.//*[local-name()="drawing"]', $child)?->item(0);
+                if ($drawing instanceof DOMElement) {
+                    $html .= $this->renderDrawing($drawing, $zip, $xpath, $images);
+                }
                 continue;
             }
             if ($child->localName === 't' && ! $skipText) {

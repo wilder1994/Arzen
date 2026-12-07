@@ -84,7 +84,7 @@
                                         <td>{{ $user->name }}</td>
                                         <td>{{ $user->email }}</td>
                                         <td>{{ $user->isField() ? __('Campo') : ($roles[$user->role] ?? $user->role) }}</td>
-                                        <td>{{ $user->position?->name ?? '—' }}</td>
+                                        <td>{{ $user->isField() ? \App\Support\FieldAccessSchedule::describe($user) : ($user->position?->name ?? '—') }}</td>
                                         <td class="sj-user-list__clients">
                                             <button
                                                 type="button"

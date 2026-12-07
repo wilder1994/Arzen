@@ -8,6 +8,7 @@ use App\Models\Position;
 use App\Models\Client;
 use App\Models\User;
 use App\Services\UserTemporaryPasswordGenerator;
+use App\Support\FieldAccessSchedule;
 use App\Support\Access\ModuleAccess;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
@@ -367,6 +368,8 @@ class UserController extends Controller
             'field_responsible_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_RESPONSABLE)->where('account_kind', User::KIND_PLATFORM))],
             'field_day_start' => ['required', 'integer', 'min:1', 'max:31'],
             'field_day_end' => ['required', 'integer', 'min:1', 'max:31', 'gte:field_day_start'],
+            'field_period_months' => ['nullable', 'integer', 'min:1', 'max:'.FieldAccessSchedule::MAX_PERIOD_MONTHS],
+            'field_period_start' => ['nullable', 'date_format:Y-m'],
             'is_active' => ['required', 'boolean'],
             'generate_temporary_password' => ['sometimes', 'boolean'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
@@ -453,6 +456,8 @@ class UserController extends Controller
         $data['phone'] = null;
         $data['position_id'] = null;
         $data['photo_path'] = null;
+        $data['field_period_months'] = (int) ($data['field_period_months'] ?? 1) ?: 1;
+        $data['field_period_start'] = filled($data['field_period_start'] ?? null) ? $data['field_period_start'].'-01' : null;
 
         return $data;
     }

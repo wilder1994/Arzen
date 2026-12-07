@@ -1,0 +1,360 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Client;
+use App\Models\CompanySetting;
+use App\Models\File;
+use App\Models\RevistaDelivery;
+use App\Models\RevistaReport;
+use App\Models\User;
+use App\Models\Weapon;
+use App\Models\WeaponClientAssignment;
+use App\Models\WeaponPhoto;
+use App\Models\WeaponPhotoStaging;
+use App\Services\RevalidationDocumentBuilder;
+use App\Support\Access\ModuleAccess;
+use App\Support\FieldAccessSchedule;
+use App\Support\RevistaWeaponPhotoSlots;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+use ZipArchive;
+
+class RevistaWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('public');
+        Storage::fake('local');
+    }
+
+    public function test_field_schedule_enables_only_the_programmed_months_and_days(): void
+    {
+        $user = User::factory()->create([
+            'account_kind' => User::KIND_FIELD,
+            'field_day_start' => 1,
+            'field_day_end' => 5,
+            'field_period_months' => 3,
+            'field_period_start' => '2026-01-01',
+        ]);
+
+        $this->assertTrue(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-04-03')));
+        $this->assertTrue(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-07-05')));
+        $this->assertFalse(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-04-06')));
+        $this->assertFalse(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-05-03')));
+        $this->assertFalse(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-06-03')));
+
+        $next = FieldAccessSchedule::nextWindow($user, \Carbon\Carbon::parse('2026-04-10'));
+        $this->assertSame('2026-07-01', $next['start']->toDateString());
+        $this->assertSame('2026-07-05', $next['end']->toDateString());
+    }
+
+    public function test_user_form_stores_the_schedule(): void
+    {
+        [$owner] = $this->responsibleWithWeapon('SCH-1');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'account_kind' => User::KIND_FIELD,
+            'email' => 'programado@arzen.test',
+            'zone' => 'Sur',
+            'field_owner_id' => $owner->id,
+            'field_day_start' => 2,
+            'field_day_end' => 6,
+            'field_period_months' => 4,
+            'field_period_start' => '2026-03',
+            'is_active' => '1',
+        ])->assertRedirect(route('users.index'));
+
+        $field = User::query()->where('email', 'programado@arzen.test')->firstOrFail();
+        $this->assertSame(4, (int) $field->field_period_months);
+        $this->assertSame('2026-03-01', $field->field_period_start->toDateString());
+    }
+
+    public function test_list_filters_search_and_status(): void
+    {
+        [$responsible, $weaponA] = $this->responsibleWithWeapon('FLT-A');
+        $weaponB = $this->extraWeapon($responsible, 'FLT-B');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach([$weaponA->id, $weaponB->id], ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weaponA);
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.index', ['estado' => 'revision']))
+            ->assertOk()->assertSee('FLT-A')->assertDontSee('FLT-B');
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.index', ['estado' => 'pendientes']))
+            ->assertOk()->assertSee('FLT-B')->assertDontSee('FLT-A');
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.index', ['q' => 'FLT-B']))
+            ->assertOk()->assertSee('FLT-B')->assertDontSee('FLT-A');
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.index', ['usuario' => $field->id]))
+            ->assertOk()->assertSee('FLT-A')->assertSee('FLT-B');
+    }
+
+    public function test_bulk_accept_promotes_photos_marks_imprint_and_generates_both_reports(): void
+    {
+        [$responsible, $weaponA] = $this->responsibleWithWeapon('ACC-A');
+        $weaponB = $this->extraWeapon($responsible, 'ACC-B');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach([$weaponA->id, $weaponB->id], ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weaponA);
+        $this->stageComplete($field, $weaponB);
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])
+            ->assertRedirect()
+            ->assertSessionHas('revista_reports');
+
+        foreach ([$weaponA, $weaponB] as $weapon) {
+            $weapon->refresh();
+            $this->assertSame(now()->format('Y-m'), $weapon->imprint_month);
+            $this->assertSame($responsible->id, (int) $weapon->imprint_received_by);
+            $this->assertSame(5, WeaponPhoto::query()->where('weapon_id', $weapon->id)->count());
+        }
+        $this->assertSame(0, WeaponPhotoStaging::query()->count());
+
+        $report = RevistaReport::query()->firstOrFail();
+        $this->assertSame(2, $report->weapons_count);
+        $this->assertNotNull($report->pdfFile);
+        $this->assertNotNull($report->docxFile);
+        $this->assertTrue(Storage::disk('local')->exists($report->pdfFile->path));
+        $this->assertTrue(Storage::disk('local')->exists($report->docxFile->path));
+        $this->assertStringStartsWith('%PDF', Storage::disk('local')->get($report->pdfFile->path));
+
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open(Storage::disk('local')->path($report->docxFile->path)) === true);
+        $this->assertStringContainsString('REVISTA DE ARMAMENTO', (string) $zip->getFromName('word/document.xml'));
+        $zip->close();
+
+        $this->actingAs($responsible)->get(route('revista-armas.informes.download', [$report, 'pdf']))->assertOk();
+        $this->actingAs($responsible)->get(route('revista-armas.informes.download', [$report, 'word']))->assertOk();
+        $this->actingAs($responsible)->get(route('revista-armas.informes.index'))->assertOk()->assertSee('PDF');
+
+        $outsider = $this->responsibleWithWeapon('ACC-OUT')[0];
+        $this->actingAs($outsider)->get(route('revista-armas.informes.download', [$report, 'pdf']))->assertForbidden();
+    }
+
+    public function test_incomplete_photos_are_not_accepted_in_bulk(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('INC-A');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stage($field, $weapon, array_slice(RevistaWeaponPhotoSlots::keys(), 0, 3));
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]])
+            ->assertRedirect()
+            ->assertSessionHas('revista_warning');
+
+        $this->assertNull($weapon->refresh()->imprint_month);
+        $this->assertSame(0, RevistaReport::query()->count());
+        $this->assertSame(3, WeaponPhotoStaging::query()->count());
+    }
+
+    public function test_monthly_pdf_delivery_never_marks_the_imprint_and_feeds_the_checklist(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('DEL-A');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $period = now()->format('Y-m');
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.entregas.index'))
+            ->assertOk()->assertSee($field->email)->assertSee(__('Pendiente'));
+
+        $this->actingAs($responsible)->post(route('revista-armas.entregas.store'), [
+            'field_user_id' => $field->id,
+            'period' => $period,
+            'pdf' => UploadedFile::fake()->create('revista.pdf', 120, 'application/pdf'),
+        ])->assertRedirect();
+
+        $delivery = RevistaDelivery::query()->firstOrFail();
+        $this->assertSame($period, $delivery->period);
+        $this->assertTrue(Storage::disk('local')->exists($delivery->file->path));
+        $this->assertNull($weapon->refresh()->imprint_month);
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.entregas.index', ['periodo' => $period]))
+            ->assertOk()->assertSee(__('Entregada'));
+        $this->actingAs($responsible)->get(route('revista-armas.entregas.download', $delivery))->assertOk();
+
+        $this->actingAs($responsible)->post(route('revista-armas.entregas.store'), [
+            'field_user_id' => $field->id,
+            'period' => $period,
+            'pdf' => UploadedFile::fake()->create('otra.pdf', 80, 'application/pdf'),
+        ])->assertRedirect();
+        $this->assertSame(1, RevistaDelivery::query()->count());
+
+        $foreign = $this->responsibleWithWeapon('DEL-OUT')[0];
+        $this->actingAs($foreign)->post(route('revista-armas.entregas.store'), [
+            'field_user_id' => $field->id,
+            'period' => $period,
+            'pdf' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf'),
+        ])->assertForbidden();
+
+        $this->actingAs($responsible)->delete(route('revista-armas.entregas.destroy', $delivery))->assertRedirect();
+        $this->assertSame(0, RevistaDelivery::query()->count());
+    }
+
+    public function test_excel_format_downloads_empty_and_with_data(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('XLS-A');
+
+        $this->actingAs($responsible)->get(route('revista-armas.formato.vacio'))->assertOk();
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.formato.datos'), ['weapon_ids' => [$weapon->id]])
+            ->assertOk();
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.formato.datos'))
+            ->assertOk();
+    }
+
+    public function test_revalidation_document_survives_unsupported_images_and_missing_letterhead_file(): void
+    {
+        [, $weapon] = $this->responsibleWithWeapon('WAR-A');
+
+        Storage::disk('public')->put('weapons/svg-photo.jpg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>');
+        $svg = File::create([
+            'disk' => 'public', 'path' => 'weapons/svg-photo.jpg', 'original_name' => 'x.svg',
+            'mime_type' => 'image/svg+xml', 'size' => 10, 'checksum' => 'x', 'uploaded_by' => null,
+        ]);
+        $weapon->photos()->create(['file_id' => $svg->id, 'description' => 'lado_derecho']);
+
+        Storage::disk('public')->put('weapons/permit.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        $permit = File::create([
+            'disk' => 'public', 'path' => 'weapons/permit.svg', 'original_name' => 'p.svg',
+            'mime_type' => 'image/svg+xml', 'size' => 10, 'checksum' => 'y', 'uploaded_by' => null,
+        ]);
+        $weapon->forceFill(['permit_file_id' => $permit->id])->save();
+
+        $company = CompanySetting::firstOrCreateSingleton();
+        $broken = File::create([
+            'disk' => 'local', 'path' => 'company/broken.docx', 'original_name' => 'm.docx',
+            'mime_type' => 'application/octet-stream', 'size' => 5, 'checksum' => 'z', 'uploaded_by' => null,
+        ]);
+        Storage::disk('local')->put('company/broken.docx', 'no es un zip');
+        $company->update(['legal_name' => 'Arzen Seguridad', 'nit' => '900123', 'letterhead_file_id' => $broken->id]);
+
+        $output = Storage::disk('local')->path('tmp/war.docx');
+        app(RevalidationDocumentBuilder::class)->buildForWeapons(collect([$weapon->fresh()]), $output);
+
+        $this->assertFileExists($output);
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($output) === true);
+        $headers = collect(range(0, $zip->numFiles - 1))
+            ->map(fn (int $index) => (string) $zip->getNameIndex($index))
+            ->filter(fn (string $name) => str_starts_with($name, 'word/header'));
+        $this->assertNotEmpty($headers, 'El membrete de respaldo debe estar presente.');
+        $this->assertStringContainsString('ARZEN SEGURIDAD', (string) $zip->getFromName($headers->first()));
+        $zip->close();
+    }
+
+    /**
+     * @return array{0: User, 1: Weapon}
+     */
+    private function responsibleWithWeapon(string $serial): array
+    {
+        $responsible = User::factory()->create([
+            'role' => User::ROLE_RESPONSABLE,
+            'account_kind' => User::KIND_PLATFORM,
+        ]);
+        $responsible->syncModuleLevels([
+            'weapons' => ModuleAccess::MANAGE,
+            'revista' => ModuleAccess::MANAGE,
+        ]);
+
+        $weapon = $this->extraWeapon($responsible, $serial);
+
+        return [$responsible, $weapon];
+    }
+
+    private function extraWeapon(User $responsible, string $serial): Weapon
+    {
+        $client = Client::create(['name' => 'Cliente '.$serial, 'nit' => '900'.$serial]);
+
+        $weapon = Weapon::create([
+            'internal_code' => $serial,
+            'serial_number' => $serial,
+            'weapon_type' => 'Pistola',
+            'caliber' => '9MM',
+            'brand' => 'Glock',
+            'capacity' => '15',
+            'permit_type' => 'porte',
+            'permit_number' => 'P-'.$serial,
+            'permit_expires_at' => now()->addYear(),
+        ]);
+
+        WeaponClientAssignment::create([
+            'weapon_id' => $weapon->id,
+            'client_id' => $client->id,
+            'responsible_user_id' => $responsible->id,
+            'start_at' => now()->toDateString(),
+            'is_active' => true,
+            'assigned_by' => $responsible->id,
+        ]);
+
+        return $weapon;
+    }
+
+    private function fieldUser(User $owner): User
+    {
+        return User::factory()->create([
+            'account_kind' => User::KIND_FIELD,
+            'role' => User::ROLE_RESPONSABLE,
+            'field_owner_id' => $owner->id,
+            'field_day_start' => 1,
+            'field_day_end' => 31,
+            'name' => 'Zona Norte',
+        ]);
+    }
+
+    private function stageComplete(User $field, Weapon $weapon): void
+    {
+        $this->stage($field, $weapon, RevistaWeaponPhotoSlots::keys());
+    }
+
+    /**
+     * @param  list<string>  $descriptions
+     */
+    private function stage(User $field, Weapon $weapon, array $descriptions): void
+    {
+        foreach ($descriptions as $description) {
+            $path = 'weapons/'.$weapon->id.'/staging/'.$field->id.'/'.$description.'.png';
+            Storage::disk('public')->put($path, $this->png());
+            $file = File::create([
+                'disk' => 'public', 'path' => $path, 'original_name' => $description.'.png',
+                'mime_type' => 'image/png', 'size' => 100, 'checksum' => md5($path), 'uploaded_by' => null,
+            ]);
+            WeaponPhotoStaging::create([
+                'user_id' => $field->id,
+                'weapon_id' => $weapon->id,
+                'description' => $description,
+                'file_id' => $file->id,
+            ]);
+        }
+    }
+
+    private function png(): string
+    {
+        $image = imagecreatetruecolor(40, 30);
+        imagefill($image, 0, 0, (int) imagecolorallocate($image, 30, 90, 140));
+        ob_start();
+        imagepng($image);
+        $contents = (string) ob_get_clean();
+        imagedestroy($image);
+
+        return $contents;
+    }
+}

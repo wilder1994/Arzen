@@ -1,7 +1,7 @@
 <x-revista-guest-layout :title="__('Mis armas')">
     <div class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <p class="text-sm text-slate-700">{{ __('Hola :name', ['name' => $fieldUser->name]) }}</p>
-        <p class="mt-1 text-xs text-slate-500">{{ __('Ingreso del día :start al día :end de cada mes.', ['start' => $fieldUser->field_day_start, 'end' => $fieldUser->field_day_end]) }}</p>
+        <p class="mt-1 text-xs text-slate-500">{{ \App\Support\FieldAccessSchedule::describe($fieldUser) }}</p>
     </div>
 
     <div class="space-y-3">
