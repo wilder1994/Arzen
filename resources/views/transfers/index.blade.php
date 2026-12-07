@@ -199,6 +199,15 @@
                                                 {{ __('Aceptar') }}
                                             </button>
                                         @endif
+                                        @if ($canAcceptRow)
+                                            <form method="POST" action="{{ route('transfers.reject', $transfer) }}" class="inline" data-confirm="{{ __('¿Rechazar esta transferencia? La munición y los cargadores reservados vuelven al origen.') }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm border-2">
+                                                    {{ __('Rechazar') }}
+                                                </button>
+                                            </form>
+                                        @endif
                                         @if ($canCancelRow)
                                             <button type="button"
                                                 class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm border-2"
@@ -271,7 +280,7 @@
         ];
     @endphp
 
-    <x-modal name="transfer-history" maxWidth="6xl">
+    <x-modal name="transfer-history" maxWidth="7xl">
         <div class="max-h-[85vh] overflow-y-auto p-6 text-gray-900">
             <div class="flex items-center justify-between">
                 <h3 class="sj-type-section">{{ __('Historial de transferencias') }}</h3>
@@ -292,12 +301,14 @@
                                 <th>{{ __('Fecha') }}</th>
                                 <th>{{ __('Estado') }}</th>
                                 <th>{{ __('Serie') }}</th>
-                                <th>{{ __('Munición') }}</th>
-                                <th>{{ __('Prov.') }}</th>
-                                <th>{{ __('Origen') }}</th>
-                                <th>{{ __('Remitente') }}</th>
+                                <th>{{ __('Munición (marca · calibre · lote)') }}</th>
+                                <th>{{ __('Cargadores') }}</th>
+                                <th>{{ __('Origen (cliente / armerillo)') }}</th>
+                                <th>{{ __('Responsable anterior') }}</th>
+                                <th>{{ __('Solicitó') }}</th>
                                 <th>{{ __('Destinatario') }}</th>
-                                <th>{{ __('Cliente destino') }}</th>
+                                <th>{{ __('Destino (cliente / puesto)') }}</th>
+                                <th>{{ __('Respondió') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -312,16 +323,47 @@
                                             {{ __('Munición de caja') }}
                                         @endif
                                     </td>
-                                    <td class="px-2 py-2">{{ $h->ammo_count ?? '—' }}</td>
+                                    <td class="px-2 py-2">
+                                        @forelse ($h->ammunitions as $ammoRow)
+                                            <div class="whitespace-nowrap">
+                                                <strong>{{ $ammoRow->quantity }}</strong>
+                                                {{ $ammoRow->brand?->name ?? '—' }} · {{ $ammoRow->caliber?->name ?? '—' }}@if ($ammoRow->lot !== '') · {{ $ammoRow->lot }}@endif
+                                            </div>
+                                        @empty
+                                            {{ $h->ammo_count ?? '—' }}
+                                        @endforelse
+                                    </td>
                                     <td class="px-2 py-2">{{ $h->provider_count ?? '—' }}</td>
-                                    <td class="px-2 py-2">{{ $h->fromClient?->name ?? '—' }}</td>
-                                    <td class="px-2 py-2">{{ $h->requestedBy?->name ?? $h->fromUser?->name ?? '—' }}</td>
+                                    <td class="px-2 py-2">
+                                        <div>{{ $h->fromClient?->name ?? '—' }}</div>
+                                        @php
+                                            $originNames = $h->ammunitions->map(fn ($r) => $r->originPost?->name)
+                                                ->push($h->providerOriginPost?->name)
+                                                ->filter()->unique()->values();
+                                        @endphp
+                                        @if ($originNames->isNotEmpty())
+                                            <div class="text-xs text-gray-500">{{ $originNames->implode(', ') }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-2 py-2">{{ $h->fromUser?->name ?? '—' }}</td>
+                                    <td class="px-2 py-2">{{ $h->requestedBy?->name ?? '—' }}</td>
                                     <td class="px-2 py-2">{{ $h->toUser?->name ?? '—' }}</td>
                                     <td class="px-2 py-2">
                                         @if ($h->newClient)
-                                            {{ $h->newClient->name }}
+                                            <div>{{ $h->newClient->name }}</div>
+                                            @if ($h->destinationPost || $h->destinationWorker)
+                                                <div class="text-xs text-gray-500">{{ $h->destinationPost?->name ?? $h->destinationWorker?->name }}</div>
+                                            @endif
                                         @elseif ($h->status === \App\Models\WeaponTransfer::STATUS_PENDING)
                                             <span class="text-gray-500">{{ __('Pendiente de asignar') }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="whitespace-nowrap px-2 py-2">
+                                        @if ($h->answeredBy)
+                                            <div>{{ $h->answeredBy->name }}</div>
+                                            <div class="text-xs text-gray-500">{{ $h->answered_at?->format('Y-m-d H:i') }}</div>
                                         @else
                                             —
                                         @endif

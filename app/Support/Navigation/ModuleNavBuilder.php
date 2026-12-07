@@ -236,6 +236,13 @@ class ModuleNavBuilder
                 $user->canViewModule('settings'),
                 $catalogTab === 'novedades',
             ),
+            $this->link(
+                'auditoria',
+                __('Auditoría'),
+                route('audit.index'),
+                $user->isAdmin() || $user->isAuditor(),
+                request()->routeIs('audit.*'),
+            ),
         ]);
     }
 

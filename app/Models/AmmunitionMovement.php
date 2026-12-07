@@ -17,6 +17,7 @@ class AmmunitionMovement extends Model
         'quantity',
         'observation',
         'weapon_id',
+        'weapon_transfer_id',
         'user_id',
     ];
 

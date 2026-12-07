@@ -1,61 +1,36 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <p class="sj-section-header__eyebrow">{{ __('Centro de reportes') }}</p>
-                <h2 class="sj-section-header__title">{{ __('Reportes') }}</h2>
-                <p class="sj-section-header__subtitle">
-                    {{ __('Centro gerencial para revisar estado, historial y novedades operativas.') }}
-                </p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Reportes') }}</h2>
+                <span class="pf-head__sub">{{ __('Estado, historial y novedades operativas en un solo lugar.') }}</span>
+            </div>
+
+            <div class="pf-keystats">
+                @foreach ($stats as $stat)
+                    <span class="pf-keystats__item">
+                        <span class="pf-keystats__value">{{ $stat['value'] }}</span>
+                        <span class="pf-keystats__label">{{ $stat['label'] }}</span>
+                    </span>
+                @endforeach
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide space-y-6">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <a href="{{ route('reports.assignments') }}" class="sj-ui-card sj-ui-card--link sj-report-card">
-                    <span class="sj-report-card__eyebrow">{{ __('Consulta') }}</span>
-                    <div class="sj-report-card__title">{{ __('Armas por cliente') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Destino activo y responsable asignado.') }}</div>
-                </a>
-
-                <a href="{{ route('reports.no_destination') }}" class="sj-ui-card sj-ui-card--link sj-report-card">
-                    <span class="sj-report-card__eyebrow">{{ __('Control') }}</span>
-                    <div class="sj-report-card__title">{{ __('Armas sin destino') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Inventario que requiere seguimiento operativo.') }}</div>
-                </a>
-
-                <a href="{{ route('reports.history') }}" class="sj-ui-card sj-ui-card--link sj-report-card">
-                    <span class="sj-report-card__eyebrow">{{ __('Seguimiento') }}</span>
-                    <div class="sj-report-card__title">{{ __('Historial por arma') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Asignaciones, documentos y lectura de novedades.') }}</div>
-                </a>
-
-                <a href="{{ route('reports.audit') }}" class="sj-ui-card sj-ui-card--link sj-report-card">
-                    <span class="sj-report-card__eyebrow">{{ __('Trazabilidad') }}</span>
-                    <div class="sj-report-card__title">{{ __('Auditoria reciente') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Ultimos cambios y actividad del sistema.') }}</div>
-                </a>
-
-                <a href="{{ route('alerts.documents') }}" class="sj-ui-card sj-ui-card--link sj-report-card">
-                    <span class="sj-report-card__eyebrow">{{ __('Prevencion') }}</span>
-                    <div class="sj-report-card__title">{{ __('Alertas documentales') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Vencimientos, revalidaciones y documentos vigentes.') }}</div>
-                </a>
-
-                <a href="{{ route('reports.weapon-incidents.index') }}" class="sj-ui-card sj-ui-card--link sj-report-card sj-report-card--accent">
-                    <div class="sj-report-card__title">{{ __('Novedades operativas') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Hurtos, pérdidas, incautaciones y bajas. Excluye mantenimiento y armerillo.') }}</div>
-                    <span class="sj-report-card__footer">{{ __('Ver análisis') }}</span>
-                </a>
-
-                <a href="{{ route('reports.weapon-custody.index') }}" class="sj-ui-card sj-ui-card--link sj-report-card">
-                    <span class="sj-report-card__eyebrow">{{ __('Operación') }}</span>
-                    <div class="sj-report-card__title">{{ __('Custodia y taller') }}</div>
-                    <div class="sj-report-card__subtitle">{{ __('Armerillo, pendiente de mantenimiento y armeros por responsable.') }}</div>
-                </a>
-            </div>
+    <div class="py-4">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                <div class="hub-grid">
+                    @foreach ($cards as $card)
+                        <a href="{{ $card['route'] }}" class="hub-card {{ $card['accent'] ? 'hub-card--accent' : '' }}">
+                            <span class="hub-card__eyebrow">{{ $card['eyebrow'] }}</span>
+                            <span class="hub-card__title">{{ $card['title'] }}</span>
+                            <span class="hub-card__subtitle">{{ $card['subtitle'] }}</span>
+                            <span class="hub-card__metric pf-num">{{ $card['metric'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
         </div>
     </div>
 </x-app-layout>

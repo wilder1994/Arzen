@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Post;
+use App\Models\ProviderMovement;
 use App\Models\ProviderStock;
 use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponProviderLine;
+use App\Models\WeaponTransfer;
 use App\Support\Installations\InstallationAudit;
 use App\Support\PostCustodyRole;
 use Illuminate\Support\Collection;
@@ -17,7 +19,23 @@ use Illuminate\Validation\ValidationException;
 
 class ProviderStockService
 {
-    public function receive(Post $post, int $brandId, string $weaponType, int $quantity, ?User $actor = null): void
+    private ?int $transferId = null;
+
+    private ?string $reasonOverride = null;
+
+    /**
+     * Copia del servicio cuyos movimientos quedan ligados a una transferencia.
+     */
+    public function forTransfer(?WeaponTransfer $transfer, ?string $reason = 'transferencia'): static
+    {
+        $clone = clone $this;
+        $clone->transferId = $transfer?->id;
+        $clone->reasonOverride = $transfer ? $reason : null;
+
+        return $clone;
+    }
+
+    public function receive(Post $post, int $brandId, string $weaponType, int $quantity, ?User $actor = null, ?string $reason = null, ?Weapon $weapon = null): void
     {
         if ($quantity < 1) {
             return;
@@ -27,7 +45,7 @@ class ProviderStockService
         $this->assertArmerillo($post);
         $this->assertBrandAndType($brandId, $weaponType);
 
-        DB::transaction(function () use ($post, $brandId, $weaponType, $quantity, $actor) {
+        DB::transaction(function () use ($post, $brandId, $weaponType, $quantity, $actor, $reason, $weapon) {
             $stock = ProviderStock::query()->firstOrCreate(
                 [
                     'post_id' => $post->id,
@@ -40,6 +58,7 @@ class ProviderStockService
             $stock->quantity += $quantity;
             $stock->save();
 
+            $this->recordMovement($post, 'in', $reason ?? 'alta', $brandId, $weaponType, $quantity, $actor, $weapon);
             $this->auditMovement($post, 'in', $quantity, $actor);
         });
     }
@@ -72,6 +91,7 @@ class ProviderStockService
             $stock->quantity -= $quantity;
             $stock->save();
 
+            $this->recordMovement($post, 'out', 'baja', $brandId, $weaponType, $quantity, $actor);
             $this->auditMovement($post, 'out', $quantity, $actor);
         });
     }
@@ -128,6 +148,7 @@ class ProviderStockService
                 $stock->quantity -= $take;
                 $stock->save();
                 $remaining -= $take;
+                $this->recordMovement($post, 'out', 'baja', (int) $stock->brand_id, (string) $stock->weapon_type, $take, $actor);
             }
 
             if ($remaining > 0) {
@@ -193,6 +214,8 @@ class ProviderStockService
                 $stock->save();
                 $total += $quantity;
 
+                $this->recordMovement($post, 'out', 'asignacion', (int) $stock->brand_id, (string) $stock->weapon_type, $quantity, $actor, $weapon);
+
                 WeaponProviderLine::query()->create([
                     'weapon_id' => $weapon->id,
                     'brand_id' => $stock->brand_id,
@@ -234,7 +257,7 @@ class ProviderStockService
 
         DB::transaction(function () use ($lines, $destination, $weapon, $actor) {
             foreach ($lines as $line) {
-                $this->receive($destination, (int) $line->brand_id, (string) $line->weapon_type, (int) $line->quantity, $actor);
+                $this->receive($destination, (int) $line->brand_id, (string) $line->weapon_type, (int) $line->quantity, $actor, 'regreso', $weapon);
                 $line->update(['is_active' => false]);
             }
             $this->syncProviderCount($weapon, null);
@@ -252,7 +275,7 @@ class ProviderStockService
         DB::transaction(function () use ($lines, $weapon, $actor) {
             foreach ($lines as $line) {
                 if ($line->originPost) {
-                    $this->receive($line->originPost, (int) $line->brand_id, (string) $line->weapon_type, (int) $line->quantity, $actor);
+                    $this->receive($line->originPost, (int) $line->brand_id, (string) $line->weapon_type, (int) $line->quantity, $actor, 'regreso', $weapon);
                 }
                 $line->update(['is_active' => false]);
             }
@@ -266,6 +289,25 @@ class ProviderStockService
             ->where('weapon_id', $weapon->id)
             ->where('is_active', true)
             ->sum('quantity');
+    }
+
+    private function recordMovement(Post $post, string $direction, string $reason, ?int $brandId, ?string $weaponType, int $quantity, ?User $actor, ?Weapon $weapon = null): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        ProviderMovement::query()->create([
+            'post_id' => $post->id,
+            'direction' => $direction,
+            'reason' => $this->reasonOverride ?? $reason,
+            'brand_id' => $brandId,
+            'weapon_type' => $weaponType,
+            'quantity' => $quantity,
+            'weapon_id' => $weapon?->id,
+            'weapon_transfer_id' => $this->transferId,
+            'user_id' => $actor?->id,
+        ]);
     }
 
     private function auditMovement(Post $post, string $direction, int $quantity, ?User $actor): void

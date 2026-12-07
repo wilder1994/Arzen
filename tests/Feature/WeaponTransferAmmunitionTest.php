@@ -124,6 +124,144 @@ class WeaponTransferAmmunitionTest extends TestCase
         $this->assertSame(0, ProviderStock::query()->where('post_id', $destination->id)->value('quantity') ?? 0);
     }
 
+    public function test_cancelling_a_weapon_transfer_gives_the_returned_ammunition_back_to_the_weapon(): void
+    {
+        [$sender, $recipient, $origin, , $weapon, $line] = $this->context();
+
+        $this->actingAs($sender)->post(route('transfers.bulk'), [
+            'weapon_ids' => [$weapon->id],
+            'to_user_id' => $recipient->id,
+            'send_ammo' => 1,
+            'ammo_explicit' => 1,
+            'ammo_lines' => [['line_id' => $line->id, 'quantity' => 9]],
+        ])->assertRedirect();
+
+        $this->assertSame(9, $line->fresh()->quantity);
+        $this->assertSame(11, AmmunitionStock::query()->where('post_id', $origin->id)->value('quantity'));
+
+        $transfer = WeaponTransfer::query()->where('weapon_id', $weapon->id)->firstOrFail();
+        $this->assertSame(9, (int) $transfer->ammunitions()->first()->returned_quantity);
+
+        $this->actingAs($sender)->patch(route('transfers.cancel', $transfer))->assertRedirect();
+
+        $this->assertSame(18, $line->fresh()->quantity);
+        $this->assertTrue($line->fresh()->is_active);
+        $this->assertSame(2, AmmunitionStock::query()->where('post_id', $origin->id)->value('quantity'));
+        $this->assertSame(WeaponTransfer::STATUS_CANCELLED, $transfer->fresh()->status);
+        $this->assertSame($sender->id, $transfer->fresh()->answered_by);
+        $this->assertNull($transfer->fresh()->accepted_by);
+        $this->assertSame(
+            2,
+            \App\Models\AmmunitionMovement::query()->where('weapon_transfer_id', $transfer->id)->count(),
+        );
+    }
+
+    public function test_unsent_weapon_line_is_restored_when_the_transfer_is_cancelled(): void
+    {
+        [$sender, $recipient, $origin, , $weapon, $line] = $this->context();
+
+        $this->actingAs($sender)->post(route('transfers.bulk'), [
+            'weapon_ids' => [$weapon->id],
+            'to_user_id' => $recipient->id,
+            'send_ammo' => 1,
+            'ammo_explicit' => 1,
+            'ammo_lines' => [],
+        ])->assertRedirect();
+
+        $this->assertFalse($line->fresh()->is_active);
+        $this->assertSame(20, AmmunitionStock::query()->where('post_id', $origin->id)->value('quantity'));
+
+        $transfer = WeaponTransfer::query()->where('weapon_id', $weapon->id)->firstOrFail();
+        $this->actingAs($sender)->patch(route('transfers.cancel', $transfer))->assertRedirect();
+
+        $this->assertTrue($line->fresh()->is_active);
+        $this->assertSame(18, $line->fresh()->quantity);
+        $this->assertSame(2, AmmunitionStock::query()->where('post_id', $origin->id)->value('quantity'));
+    }
+
+    public function test_recipient_can_reject_and_everything_returns_to_the_origin(): void
+    {
+        [$sender, $recipient, $origin, , $weapon, $line] = $this->context();
+
+        $this->actingAs($sender)->post(route('transfers.bulk'), [
+            'weapon_ids' => [$weapon->id],
+            'to_user_id' => $recipient->id,
+            'send_ammo' => 1,
+            'ammo_explicit' => 1,
+            'ammo_lines' => [['line_id' => $line->id, 'quantity' => 9]],
+            'send_provider' => 1,
+            'providers_explicit' => 1,
+            'providers' => [$weapon->id => 2],
+        ])->assertRedirect();
+
+        $transfer = WeaponTransfer::query()->where('weapon_id', $weapon->id)->firstOrFail();
+
+        $this->actingAs($recipient)->patch(route('transfers.reject', $transfer))->assertRedirect();
+
+        $transfer->refresh();
+        $this->assertSame(WeaponTransfer::STATUS_REJECTED, $transfer->status);
+        $this->assertSame($recipient->id, $transfer->answered_by);
+        $this->assertSame(18, $line->fresh()->quantity);
+        $this->assertSame(2, AmmunitionStock::query()->where('post_id', $origin->id)->value('quantity'));
+        $this->assertSame(3, ProviderStock::query()->where('post_id', $origin->id)->value('quantity'));
+        $this->assertSame(
+            2,
+            \App\Models\ProviderMovement::query()->where('weapon_transfer_id', $transfer->id)->where('direction', 'in')->sum('quantity') > 0 ? 2 : 0,
+        );
+
+        $this->actingAs($recipient)->patch(route('transfers.reject', $transfer))->assertRedirect();
+        $this->assertSame(WeaponTransfer::STATUS_REJECTED, $transfer->fresh()->status);
+    }
+
+    public function test_provider_movements_and_history_detail_are_recorded_on_accept(): void
+    {
+        [$sender, $recipient, $origin, $destination, $weapon, $line] = $this->context();
+
+        $this->actingAs($sender)->post(route('transfers.bulk'), [
+            'weapon_ids' => [$weapon->id],
+            'to_user_id' => $recipient->id,
+            'send_ammo' => 1,
+            'ammo_explicit' => 1,
+            'ammo_lines' => [['line_id' => $line->id, 'quantity' => 9]],
+            'send_provider' => 1,
+            'providers_explicit' => 1,
+            'providers' => [$weapon->id => 2],
+        ])->assertRedirect();
+
+        $transfer = WeaponTransfer::query()->where('weapon_id', $weapon->id)->firstOrFail();
+
+        $this->actingAs($recipient)->patch(route('transfers.accept', $transfer), [
+            'client_id' => $destination->client_id,
+            'post_id' => $destination->id,
+        ])->assertRedirect();
+
+        $transfer->refresh();
+        $this->assertSame($destination->id, $transfer->destination_post_id);
+        $this->assertSame($recipient->id, $transfer->answered_by);
+
+        $movements = \App\Models\ProviderMovement::query()->where('weapon_transfer_id', $transfer->id)->get();
+        $this->assertTrue($movements->contains(fn ($m) => $m->direction === 'in' && $m->post_id === $destination->id && (int) $m->quantity === 2));
+
+        $this->actingAs($sender)
+            ->get(route('transfers.index'))
+            ->assertOk()
+            ->assertSee('Aguila')
+            ->assertSee('Caja destino')
+            ->assertSee('Caja origen');
+    }
+
+    public function test_ammunition_stock_and_weapon_lines_never_overlap(): void
+    {
+        [$sender, , $origin, , $weapon] = $this->context();
+
+        $inStock = (int) AmmunitionStock::query()->where('post_id', $origin->id)->sum('quantity');
+        $onWeapons = (int) WeaponAmmunitionLine::query()->where('is_active', true)->sum('quantity');
+
+        $this->assertSame(2, $inStock);
+        $this->assertSame(18, $onWeapons);
+        $this->assertSame(20, $inStock + $onWeapons);
+    }
+
     public function test_box_provider_stock_moves_on_accept(): void
     {
         [$sender, $recipient, $origin, $destination] = $this->context();

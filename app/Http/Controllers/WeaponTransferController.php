@@ -52,7 +52,11 @@ class WeaponTransferController extends Controller
             $status = WeaponTransfer::STATUS_PENDING;
         }
 
-        $transferRelations = ['weapon', 'fromUser', 'toUser', 'fromClient', 'newClient', 'toUser.clients', 'requestedBy'];
+        $transferRelations = [
+            'weapon', 'fromUser', 'toUser', 'fromClient', 'newClient', 'toUser.clients', 'requestedBy',
+            'answeredBy', 'destinationPost', 'destinationWorker', 'providerOriginPost',
+            'ammunitions' => fn ($query) => $query->where('quantity', '>', 0)->with(['brand', 'caliber', 'originPost']),
+        ];
 
         $transfersQuery = WeaponTransfer::with($transferRelations)
             ->where('status', $status);
@@ -60,6 +64,7 @@ class WeaponTransferController extends Controller
         if (! $user->isAdmin() && ! $user->isAuditor()) {
             $transfersQuery->where(function ($q) use ($user) {
                 $q->where('to_user_id', $user->id)
+                    ->orWhere('from_user_id', $user->id)
                     ->orWhere('requested_by', $user->id);
             });
         }
@@ -86,6 +91,7 @@ class WeaponTransferController extends Controller
         if (! $user->isAdmin() && ! $user->isAuditor()) {
             $historyQuery->where(function ($q) use ($user) {
                 $q->where('to_user_id', $user->id)
+                    ->orWhere('from_user_id', $user->id)
                     ->orWhere('requested_by', $user->id);
             });
         }
@@ -567,8 +573,11 @@ class WeaponTransferController extends Controller
             $transfer->update([
                 'status' => WeaponTransfer::STATUS_ACCEPTED,
                 'accepted_by' => $user->id,
+                'answered_by' => $user->id,
                 'answered_at' => now(),
                 'new_client_id' => $clientId,
+                'destination_post_id' => $postId,
+                'destination_worker_id' => $workerId,
             ]);
 
             AuditLog::create([
@@ -626,10 +635,50 @@ class WeaponTransferController extends Controller
             abort(403);
         }
 
+        $this->closePending($transfer, $user, $service, WeaponTransfer::STATUS_CANCELLED);
+
+        return redirect()->route('transfers.index')->with('status', __('Transferencia cancelada.'));
+    }
+
+    public function reject(Request $request, WeaponTransfer $transfer, WeaponAssignmentService $service)
+    {
+        $user = $request->user();
+        if (! $user) {
+            abort(403);
+        }
+        if (! $user->isAdmin() && ! $user->isResponsibleLevelOne()) {
+            abort(403);
+        }
+
+        if ($transfer->status !== WeaponTransfer::STATUS_PENDING) {
+            return redirect()
+                ->route('transfers.index', $request->only(['q', 'status']))
+                ->with('transfer_flash_error', __('Esta transferencia ya no está pendiente.'));
+        }
+
+        $allowed = $user->isAdmin()
+            || (int) $transfer->to_user_id === (int) $user->id
+            || ($transfer->isForMaintenance() && $this->custody->canAcceptMaintenanceTransfer($user, $transfer));
+
+        if (! $allowed) {
+            abort(403);
+        }
+
+        $this->closePending($transfer, $user, $service, WeaponTransfer::STATUS_REJECTED);
+
+        return redirect()->route('transfers.index')->with('status', __('Transferencia rechazada.'));
+    }
+
+    /**
+     * Cancela o rechaza una transferencia pendiente: libera reservas y devuelve munición y cargadores.
+     */
+    private function closePending(WeaponTransfer $transfer, User $user, WeaponAssignmentService $service, string $finalStatus): void
+    {
+        $rejected = $finalStatus === WeaponTransfer::STATUS_REJECTED;
         $weapon = $transfer->weapon()->first();
         $transfer->setRelation('weapon', $weapon);
 
-        DB::transaction(function () use ($transfer, $weapon, $user, $service) {
+        DB::transaction(function () use ($transfer, $weapon, $user, $service, $finalStatus, $rejected) {
             $this->dispatch->release($transfer, $user);
 
             if ($weapon !== null) {
@@ -646,46 +695,47 @@ class WeaponTransferController extends Controller
                             $fromResponsible,
                             $user,
                             now()->toDateString(),
-                            __('Reversión por cancelación de transferencia.')
+                            $rejected
+                                ? __('Reversión por rechazo de transferencia.')
+                                : __('Reversión por cancelación de transferencia.')
                         );
                     }
                 }
             }
 
             $transfer->update([
-                'status' => WeaponTransfer::STATUS_CANCELLED,
-                'accepted_by' => $user->id,
+                'status' => $finalStatus,
+                'answered_by' => $user->id,
                 'answered_at' => now(),
             ]);
 
             AuditLog::create([
                 'user_id' => $user->id,
-                'action' => 'transfer_cancelled',
+                'action' => $rejected ? 'transfer_rejected' : 'transfer_cancelled',
                 'auditable_type' => WeaponTransfer::class,
                 'auditable_id' => $transfer->id,
                 'before' => ['status' => WeaponTransfer::STATUS_PENDING],
-                'after' => ['status' => WeaponTransfer::STATUS_CANCELLED],
+                'after' => ['status' => $finalStatus],
             ]);
 
             if ($weapon) {
                 $this->weaponHistory->recordTransfer(
                     $weapon,
                     $user,
-                    __('Transferencia cancelada.'),
+                    $rejected ? __('Transferencia rechazada.') : __('Transferencia cancelada.'),
                     $transfer->note,
-                    __('Cancelada por: :name', ['name' => $user->name]),
+                    ($rejected ? __('Rechazada por: :name', ['name' => $user->name]) : __('Cancelada por: :name', ['name' => $user->name])),
                 );
             }
         });
 
+        $action = $rejected ? 'rejected' : 'cancelled';
         if ($weapon) {
-            event(new TransferChanged('cancelled', $transfer->id, ['weapon_id' => $weapon->id]));
+            event(new TransferChanged($action, $transfer->id, ['weapon_id' => $weapon->id]));
             event(new AssignmentChanged('updated', $weapon->id, ['transfer_id' => $transfer->id]));
         } else {
-            event(new TransferChanged('cancelled', $transfer->id, []));
+            event(new TransferChanged($action, $transfer->id, []));
         }
-
-        return redirect()->route('transfers.index')->with('status', __('Transferencia cancelada.'));
     }
 
     /**
@@ -798,6 +848,7 @@ class WeaponTransferController extends Controller
             $transfer->update([
                 'status' => WeaponTransfer::STATUS_ACCEPTED,
                 'accepted_by' => $user->id,
+                'answered_by' => $user->id,
                 'answered_at' => now(),
                 'new_client_id' => $clientId,
             ]);

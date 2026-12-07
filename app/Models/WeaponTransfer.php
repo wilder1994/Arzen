@@ -31,6 +31,8 @@ class WeaponTransfer extends Model
         'provider_origin_post_id',
         'for_maintenance',
         'destination_post_id',
+        'destination_worker_id',
+        'answered_by',
     ];
 
     protected $casts = [
@@ -87,6 +89,16 @@ class WeaponTransfer extends Model
     public function destinationPost()
     {
         return $this->belongsTo(Post::class, 'destination_post_id');
+    }
+
+    public function destinationWorker()
+    {
+        return $this->belongsTo(Worker::class, 'destination_worker_id');
+    }
+
+    public function answeredBy()
+    {
+        return $this->belongsTo(User::class, 'answered_by');
     }
 
     public function isForMaintenance(): bool

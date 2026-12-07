@@ -23,6 +23,7 @@ class WeaponTransferAmmunition extends Model
         'caliber_id',
         'lot',
         'quantity',
+        'returned_quantity',
         'status',
     ];
 

@@ -2,63 +2,44 @@
     <x-slot name="header">
         @php
             $selectedYear = $filters['year'] ?? null;
+            $incidentsUrl = $selectedType ? route('reports.weapon-incidents.show', $selectedType) : route('reports.weapon-incidents.index');
         @endphp
 
-        <div class="sj-incident-header">
-            <div class="sj-incident-header__main">
-                <p class="sj-incident-header__eyebrow">{{ __('Centro de reportes') }}</p>
-                <h2 class="sj-incident-header__title">
-                    {{ $selectedType ? __('Novedades: ') . $selectedType->name : __('Novedades operativas') }}
-                </h2>
-                <p class="sj-incident-header__subtitle">
-                    {{ __('Consolidado histórico por tipo, modalidad y arma para seguimiento gerencial.') }}
-                </p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ $selectedType ? __('Novedades: ') . $selectedType->name : __('Novedades operativas') }}</h2>
+                <span class="pf-head__sub">{{ __('Consolidado histórico por tipo, modalidad y arma.') }}</span>
             </div>
 
-            <div class="sj-incident-header__side">
-                <div class="sj-incident-header__actions">
-                    <a href="{{ route('reports.index') }}" class="sj-ui-btn sj-ui-btn--ghost">
-                        {{ __('Volver a reportes') }}
-                    </a>
+            <div class="pf-toolbar pf-toolbar--inline">
+                <a href="{{ route('reports.index') }}" class="pf-link">{{ __('Volver a reportes') }}</a>
 
-                    <form
-                        method="GET"
-                        action="{{ $selectedType ? route('reports.weapon-incidents.show', $selectedType) : route('reports.weapon-incidents.index') }}"
-                        class="sj-incident-header__filter"
-                    >
-                        <div class="sj-incident-header__filter-group">
-                            <span class="sj-incident-header__inline-label">{{ __('Año') }}</span>
-                            <select id="incident-year" name="year" class="sj-dashboard-filter__select sj-incident-header__control">
-                                <option value="" @selected($selectedYear === null)>{{ __('Todos') }}</option>
-                                @foreach ($years as $year)
-                                    <option value="{{ $year }}" @selected($selectedYear === (int) $year)>{{ $year }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                <form method="GET" action="{{ $incidentsUrl }}" class="pf-toolbar pf-toolbar--inline">
+                    <select id="incident-year" name="year" class="pf-select" aria-label="{{ __('Año') }}" onchange="this.form.submit()">
+                        <option value="" @selected($selectedYear === null)>{{ __('Todos los años') }}</option>
+                        @foreach ($years as $year)
+                            <option value="{{ $year }}" @selected($selectedYear === (int) $year)>{{ $year }}</option>
+                        @endforeach
+                    </select>
+                    @if ($selectedYear !== null)
+                        <a href="{{ $incidentsUrl }}" class="pf-link">{{ __('Limpiar') }}</a>
+                    @endif
+                </form>
 
-                        <a href="{{ $selectedType ? route('reports.weapon-incidents.show', $selectedType) : route('reports.weapon-incidents.index') }}" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">
-                            {{ __('Limpiar') }}
-                        </a>
-                        <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">
-                            {{ __('Aplicar') }}
-                        </button>
-                    </form>
+                <button
+                    type="button"
+                    class="pf-btn"
+                    x-data=""
+                    x-on:click.prevent="$dispatch('open-modal', 'weapon-incidents-list')"
+                >
+                    {{ __('Lista') }}
+                </button>
 
-                    <button
-                        type="button"
-                        class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm"
-                        x-data=""
-                        x-on:click.prevent="$dispatch('open-modal', 'weapon-incidents-list')"
-                    >
-                        {{ __('Lista') }}
+                @can('create', App\Models\WeaponIncident::class)
+                    <button type="button" class="pf-btn pf-btn--primary" data-open-modal="weapon-incident-modal">
+                        {{ __('Agregar reporte') }}
                     </button>
-
-                    @can('create', App\Models\WeaponIncident::class)
-                        <button type="button" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" data-open-modal="weapon-incident-modal">
-                            {{ __('Agregar reporte') }}
-                        </button>
-                    @endcan
-                </div>
+                @endcan
             </div>
         </div>
     </x-slot>

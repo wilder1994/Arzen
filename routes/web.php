@@ -20,7 +20,6 @@ use App\Http\Controllers\WeaponCustodyReportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResponsiblePortfolioController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VestController;
@@ -259,6 +258,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/transfers/bulk', [WeaponTransferController::class, 'bulkStore'])->name('transfers.bulk');
         Route::patch('/transfers/{transfer}/accept', [WeaponTransferController::class, 'accept'])->name('transfers.accept');
         Route::patch('/transfers/{transfer}/cancel', [WeaponTransferController::class, 'cancel'])->name('transfers.cancel');
+        Route::patch('/transfers/{transfer}/reject', [WeaponTransferController::class, 'reject'])->name('transfers.reject');
     });
 
     Route::middleware('module:map')->group(function () {
@@ -286,12 +286,18 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('module:reports')->group(function () {
-    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('/reports/assignments', [ReportController::class, 'weaponsByClient'])->name('reports.assignments');
-    Route::get('/reports/no-destination', [ReportController::class, 'weaponsWithoutDestination'])->name('reports.no_destination');
-    Route::get('/reports/history', [ReportController::class, 'history'])->name('reports.history');
-    Route::get('/reports/audit', [ReportController::class, 'audit'])->name('reports.audit');
+    Route::get('/reports', [\App\Http\Controllers\ReportHubController::class, 'index'])->name('reports.index');
+    Route::get('/reports/inventory', [\App\Http\Controllers\ResponsibleInventoryController::class, 'index'])->name('reports.inventory');
+
+    // URLs antiguas: conservan los marcadores de quien ya las guardó.
+    Route::redirect('/reports/assignments', '/reports/inventory', 301);
+    Route::redirect('/reports/no-destination', '/reports/inventory', 301);
+    Route::redirect('/reports/history', '/reports', 301);
+    Route::redirect('/reports/audit', '/ajustes/auditoria', 301);
     });
+
+    // Auditoría del sistema: solo administrador y auditor (la política vive en el controlador).
+    Route::get('/ajustes/auditoria', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit.index');
 
     Route::middleware('module:reports,weapons')->group(function () {
         Route::get('/reports/weapon-incidents/weapons/search', [WeaponIncidentReportController::class, 'searchWeapons'])->name('reports.weapon-incidents.weapons.search');
@@ -317,6 +323,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/entrega/{delivery}/descargar', [\App\Http\Controllers\RevistaEntregaController::class, 'download'])->name('entregas.download');
         Route::delete('/entrega/{delivery}', [\App\Http\Controllers\RevistaEntregaController::class, 'destroy'])->name('entregas.destroy');
 
+        Route::get('/cumplimiento', [\App\Http\Controllers\RevistaCumplimientoController::class, 'index'])->name('cumplimiento.index');
+        Route::get('/cumplimiento/exportar', [\App\Http\Controllers\RevistaCumplimientoController::class, 'export'])->name('cumplimiento.export');
         Route::get('/informes', [\App\Http\Controllers\RevistaInformeController::class, 'index'])->name('informes.index');
         Route::get('/informes/{report}/{format}', [\App\Http\Controllers\RevistaInformeController::class, 'download'])
             ->whereIn('format', ['pdf', 'word'])

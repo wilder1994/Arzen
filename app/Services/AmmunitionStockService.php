@@ -9,12 +9,38 @@ use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponAmmunitionLine;
 use App\Models\WeaponCaliber;
+use App\Models\WeaponTransfer;
 use App\Support\Installations\InstallationAudit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AmmunitionStockService
 {
+    private ?int $transferId = null;
+
+    /**
+     * Copia del servicio cuyos movimientos quedan ligados a una transferencia.
+     */
+    public function forTransfer(?WeaponTransfer $transfer): static
+    {
+        $clone = clone $this;
+        $clone->transferId = $transfer?->id;
+
+        return $clone;
+    }
+
+    /**
+     * Revierte hacia el arma lo que se había devuelto al armerillo al solicitar una transferencia.
+     */
+    public function restoreToWeapon(Post $post, int $brandId, int $caliberId, ?string $lot, int $quantity, User $actor, ?Weapon $weapon): void
+    {
+        if ($quantity < 1) {
+            return;
+        }
+
+        $this->change($post, $brandId, $caliberId, $lot, $quantity, 'out', 'reversion', $actor, null, $weapon);
+    }
+
     public function receive(Post $post, int $brandId, int $caliberId, ?string $lot, int $quantity, User $actor): void
     {
         $this->change($post, $brandId, $caliberId, $lot, $quantity, 'in', 'alta', $actor, null, null);
@@ -265,6 +291,7 @@ class AmmunitionStockService
             'quantity' => $quantity,
             'observation' => $observation,
             'weapon_id' => $weapon?->id,
+            'weapon_transfer_id' => $this->transferId,
             'user_id' => $actor->id,
         ]);
 

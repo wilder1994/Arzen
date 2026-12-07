@@ -9396,3 +9396,40 @@ html[data-theme="dark"] .uf-calendar__day.is-selected { color: #04181c; }
 
 .uf-upcoming { border-top: 1px solid var(--pf-line); display: flex; flex-direction: column; gap: 0.25rem; padding-top: 0.5rem; }
 .uf-upcoming ul { color: var(--pf-text-2); display: grid; font-size: 0.71875rem; gap: 0.1rem 1rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); list-style: disc; margin: 0; padding-left: 1.1rem; }
+/* ── Reportes (compacto) ─────────────────────────────── */
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; padding: 0.75rem 0; }
+.hub-card { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.85rem 1rem; border: 1px solid var(--pf-line, rgba(15, 23, 42, 0.12)); border-radius: 8px; background: var(--pf-surface, #fff); color: inherit; text-decoration: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.hub-card:hover, .hub-card:focus-visible { border-color: var(--pf-accent, #0f766e); box-shadow: 0 1px 6px rgba(15, 23, 42, 0.08); }
+.hub-card--accent { border-left: 3px solid var(--pf-accent, #0f766e); }
+.hub-card__eyebrow { font-size: 0.65rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; }
+.hub-card__title { font-size: 0.95rem; font-weight: 600; }
+.hub-card__subtitle { font-size: 0.75rem; opacity: 0.7; line-height: 1.35; }
+.hub-card__metric { margin-top: 0.4rem; font-size: 0.78rem; font-weight: 600; color: var(--pf-accent, #0f766e); }
+
+.inv-table { overflow-x: auto; }
+.inv-row { display: grid; grid-template-columns: minmax(12rem, 1.8fr) repeat(7, minmax(6.5rem, 1fr)); gap: 0.5rem; align-items: center; min-width: 60rem; }
+.inv-row small { display: block; font-size: 0.65rem; line-height: 1.25; }
+.inv-row--total { border-top: 2px solid var(--pf-line, rgba(15, 23, 42, 0.18)); background: var(--pf-head-bg, rgba(15, 23, 42, 0.03)); }
+.inv-row--muted { opacity: 0.85; font-style: italic; }
+.inv-legend { margin-top: 0.75rem; font-size: 0.75rem; opacity: 0.8; }
+.inv-legend summary { cursor: pointer; }
+.inv-legend ul { margin: 0.4rem 0 0 1rem; list-style: disc; }
+
+.aud-row { display: grid; grid-template-columns: 8.5rem minmax(8rem, 1fr) minmax(10rem, 1.2fr) minmax(12rem, 2fr); gap: 0.5rem; align-items: center; }
+.cus-row { display: grid; grid-template-columns: 10rem minmax(8rem, 1fr) 8rem minmax(8rem, 1fr) minmax(8rem, 1fr) 5rem; gap: 0.5rem; align-items: center; }
+@media (max-width: 760px) {
+    .aud-row, .cus-row { grid-template-columns: 1fr; }
+}.pf-toolbar--inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; padding: 0; }
+
+/* ── Cumplimiento de revistas ────────────────────────── */
+.cmp-row { display: grid; grid-template-columns: minmax(11rem, 1.4fr) minmax(9rem, 1.2fr) minmax(10rem, 2fr) 4rem 3rem 7rem; gap: 0.5rem; align-items: center; }
+.cmp-post-row { display: grid; grid-template-columns: minmax(9rem, 1.2fr) minmax(9rem, 1.4fr) 4rem 5rem 7rem; gap: 0.5rem; align-items: center; }
+.cmp-bar { display: flex; height: 0.7rem; border-radius: 999px; overflow: hidden; background: rgba(15, 23, 42, 0.08); }
+.cmp-bar__seg { display: block; height: 100%; }
+.cmp-bar__seg--ok, .cmp-dot--ok { background: #16a34a; }
+.cmp-bar__seg--review, .cmp-dot--review { background: #f59e0b; }
+.cmp-bar__seg--missing, .cmp-dot--missing { background: #dc2626; }
+.cmp-legend { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; opacity: 0.8; }
+.cmp-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-left: 0.35rem; }
+.cmp-subtitle { margin: 1rem 0 0.4rem; font-size: 0.8rem; font-weight: 600; }
+@media (max-width: 760px) { .cmp-row, .cmp-post-row { grid-template-columns: 1fr; } }

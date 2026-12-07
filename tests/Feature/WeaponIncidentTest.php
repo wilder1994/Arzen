@@ -547,14 +547,6 @@ class WeaponIncidentTest extends TestCase
             ->assertDontSee('Registrar novedad')
             ->assertDontSee('Expediente vivo')
             ->assertDontSee('Reintegracion condicionada despues de validacion.');
-
-        $this->actingAs($admin)
-            ->get(route('reports.history', ['weapon_id' => $weapon->id]))
-            ->assertOk()
-            ->assertSee('Novedades')
-            ->assertSee('Perdida en traslado')
-            ->assertSee('Caso inicial')
-            ->assertDontSee('Expediente vivo');
     }
 
     private function createWeaponContext(User $responsible): array

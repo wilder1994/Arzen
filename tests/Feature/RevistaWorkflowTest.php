@@ -425,6 +425,62 @@ class RevistaWorkflowTest extends TestCase
     /**
      * @return array{0: User, 1: Weapon}
      */
+    public function test_compliance_report_classifies_users_and_posts(): void
+    {
+        [$responsible, $weaponA] = $this->responsibleWithWeapon('CMP-A');
+        $weaponB = $this->extraWeapon($responsible, 'CMP-B');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach([$weaponA->id, $weaponB->id], ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weaponA);
+        $this->stageComplete($field, $weaponB);
+
+        $service = app(\App\Services\Revista\RevistaComplianceService::class);
+        $period = now()->format('Y-m');
+
+        $inReview = $service->report($responsible, $period);
+        $this->assertSame('partial', $inReview['users']->first()['status']);
+        $this->assertSame(2, $inReview['users']->first()['review']);
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])
+            ->assertRedirect();
+
+        $done = $service->report($responsible, $period);
+        $this->assertSame('complete', $done['users']->first()['status']);
+        $this->assertSame(100, $done['users']->first()['percent']);
+        $this->assertCount(2, $done['posts']);
+        $this->assertSame(1, $done['totals']['complete']);
+
+        $notDue = $service->report($responsible, now()->subYear()->format('Y-m'));
+        $this->assertSame(0, $notDue['users']->first()['accepted']);
+    }
+
+    public function test_compliance_page_and_excel_export(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('CMP-X');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+
+        $this->actingAs($responsible)
+            ->get(route('revista-armas.cumplimiento.index'))
+            ->assertOk()
+            ->assertSee('Zona Norte')
+            ->assertSee('Descargar Excel');
+
+        $response = $this->actingAs($responsible)
+            ->get(route('revista-armas.cumplimiento.export', ['periodo' => now()->format('Y-m')]));
+
+        $response->assertOk();
+        $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
+
+        $path = $response->baseResponse->getFile()->getPathname();
+        $copy = tempnam(sys_get_temp_dir(), 'cmp_').'.xlsx';
+        copy($path, $copy);
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($copy);
+        $this->assertGreaterThanOrEqual(3, $book->getSheetCount());
+        @unlink($copy);
+    }
+
     private function responsibleWithWeapon(string $serial): array
     {
         $responsible = User::factory()->create([

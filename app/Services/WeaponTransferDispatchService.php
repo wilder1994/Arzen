@@ -49,29 +49,24 @@ class WeaponTransferDispatchService
                 ]);
             }
 
+            $original = (int) $line->quantity;
+
             if ($quantity < 1) {
-                $this->returnLine($line, (int) $line->quantity, $weapon, $actor);
+                $this->returnLine($transfer, $line, $original, $weapon, $actor);
                 $line->update(['is_active' => false]);
+
+                $this->registerLineRow($transfer, $line, 0, $original);
 
                 continue;
             }
 
-            $remainder = (int) $line->quantity - $quantity;
+            $remainder = $original - $quantity;
             if ($remainder > 0) {
-                $this->returnLine($line, $remainder, $weapon, $actor);
+                $this->returnLine($transfer, $line, $remainder, $weapon, $actor);
                 $line->update(['quantity' => $quantity]);
             }
 
-            WeaponTransferAmmunition::query()->create([
-                'weapon_transfer_id' => $transfer->id,
-                'weapon_ammunition_line_id' => $line->id,
-                'origin_post_id' => $line->post_id,
-                'brand_id' => $line->brand_id,
-                'caliber_id' => $line->caliber_id,
-                'lot' => $line->lot,
-                'quantity' => $quantity,
-                'status' => WeaponTransferAmmunition::STATUS_RESERVED,
-            ]);
+            $this->registerLineRow($transfer, $line, $quantity, max($remainder, 0));
 
             $sent += $quantity;
         }
@@ -105,7 +100,7 @@ class WeaponTransferDispatchService
                 ]);
             }
 
-            $this->ammunition->takeFromPost($post, (int) $stock->brand_id, (int) $stock->caliber_id, $stock->lot, $quantity, $actor, null);
+            $this->ammunition->forTransfer($transfer)->takeFromPost($post, (int) $stock->brand_id, (int) $stock->caliber_id, $stock->lot, $quantity, $actor, null);
 
             WeaponTransferAmmunition::query()->create([
                 'weapon_transfer_id' => $transfer->id,
@@ -150,9 +145,9 @@ class WeaponTransferDispatchService
 
             if (isset($row['stock_id'])) {
                 $stock = \App\Models\ProviderStock::query()->lockForUpdate()->findOrFail($row['stock_id']);
-                $this->providers->take($post, (int) $stock->brand_id, (string) $stock->weapon_type, $quantity, $actor);
+                $this->providers->forTransfer($transfer)->take($post, (int) $stock->brand_id, (string) $stock->weapon_type, $quantity, $actor);
             } else {
-                $this->providers->takeLoose($post, $quantity, $actor);
+                $this->providers->forTransfer($transfer)->takeLoose($post, $quantity, $actor);
             }
             $originPostId ??= $post->id;
             $sent += $quantity;
@@ -190,7 +185,7 @@ class WeaponTransferDispatchService
 
         if ($originPost) {
             if ($remainder > 0) {
-                $this->providers->receiveLoose($originPost, $remainder, $actor);
+                $this->providers->forTransfer($transfer, 'regreso')->receiveLoose($originPost, $remainder, $actor);
             }
             $assignment->update(['provider_count' => 0]);
             $transfer->update(['provider_origin_post_id' => $originPost->id]);
@@ -209,7 +204,7 @@ class WeaponTransferDispatchService
         if ($transfer->provider_origin_post_id) {
             $origin = Post::query()->find($transfer->provider_origin_post_id);
             if ($origin) {
-                $this->providers->receiveLoose($origin, $sent, $actor);
+                $this->providers->forTransfer($transfer, 'regreso')->receiveLoose($origin, $sent, $actor);
 
                 return;
             }
@@ -241,10 +236,16 @@ class WeaponTransferDispatchService
             }
 
             foreach ($rows as $row) {
+                if ($row->weapon_ammunition_line_id && (int) $row->quantity < 1) {
+                    $row->update(['status' => WeaponTransferAmmunition::STATUS_DELIVERED]);
+
+                    continue;
+                }
+
                 if ($row->weapon_ammunition_line_id) {
                     $line = WeaponAmmunitionLine::query()->lockForUpdate()->find($row->weapon_ammunition_line_id);
                     if ($line && $toArmerillo && $destination) {
-                        $this->ammunition->deliverToPost(
+                        $this->ammunition->forTransfer($transfer)->deliverToPost(
                             $destination,
                             (int) $row->brand_id,
                             (int) $row->caliber_id,
@@ -256,7 +257,7 @@ class WeaponTransferDispatchService
                         $line->update(['is_active' => false]);
                     }
                 } elseif ($destination) {
-                    $this->ammunition->deliverToPost(
+                    $this->ammunition->forTransfer($transfer)->deliverToPost(
                         $destination,
                         (int) $row->brand_id,
                         (int) $row->caliber_id,
@@ -280,7 +281,7 @@ class WeaponTransferDispatchService
             }
 
             if ($toArmerillo && $destination) {
-                $this->providers->receiveLoose($destination, $providerCount, $actor);
+                $this->providers->forTransfer($transfer)->receiveLoose($destination, $providerCount, $actor);
             }
         }
 
@@ -297,8 +298,12 @@ class WeaponTransferDispatchService
             ->get();
 
         foreach ($rows as $row) {
+            if ($row->weapon_ammunition_line_id !== null) {
+                $this->restoreWeaponLine($transfer, $row, $actor);
+            }
+
             if ($row->weapon_ammunition_line_id === null && $row->originPost) {
-                $this->ammunition->returnToPost(
+                $this->ammunition->forTransfer($transfer)->returnToPost(
                     $row->originPost,
                     (int) $row->brand_id,
                     (int) $row->caliber_id,
@@ -319,7 +324,7 @@ class WeaponTransferDispatchService
             } elseif ($transfer->provider_origin_post_id) {
                 $origin = Post::query()->find($transfer->provider_origin_post_id);
                 if ($origin) {
-                    $this->providers->receiveLoose($origin, (int) $transfer->provider_count, $actor);
+                    $this->providers->forTransfer($transfer, 'regreso')->receiveLoose($origin, (int) $transfer->provider_count, $actor);
                 }
             }
         }
@@ -343,7 +348,66 @@ class WeaponTransferDispatchService
         return $count;
     }
 
-    private function returnLine(WeaponAmmunitionLine $line, int $quantity, Weapon $weapon, User $actor): void
+    private function registerLineRow(WeaponTransfer $transfer, WeaponAmmunitionLine $line, int $sent, int $returned): void
+    {
+        WeaponTransferAmmunition::query()->create([
+            'weapon_transfer_id' => $transfer->id,
+            'weapon_ammunition_line_id' => $line->id,
+            'origin_post_id' => $line->post_id,
+            'brand_id' => $line->brand_id,
+            'caliber_id' => $line->caliber_id,
+            'lot' => $line->lot,
+            'quantity' => $sent,
+            'returned_quantity' => $returned,
+            'status' => WeaponTransferAmmunition::STATUS_RESERVED,
+        ]);
+    }
+
+    /**
+     * Cancelar o rechazar: la munición que se devolvió al armerillo al solicitar vuelve al arma.
+     */
+    private function restoreWeaponLine(WeaponTransfer $transfer, WeaponTransferAmmunition $row, User $actor): void
+    {
+        $returned = (int) $row->returned_quantity;
+        if ($returned < 1 || ! $row->weapon_ammunition_line_id || ! $row->originPost) {
+            return;
+        }
+
+        $line = WeaponAmmunitionLine::query()->lockForUpdate()->find($row->weapon_ammunition_line_id);
+        if (! $line) {
+            return;
+        }
+
+        $stock = AmmunitionStock::query()
+            ->where('post_id', $row->origin_post_id)
+            ->where('brand_id', $row->brand_id)
+            ->where('caliber_id', $row->caliber_id)
+            ->where('lot', trim((string) $row->lot))
+            ->lockForUpdate()
+            ->first();
+
+        $restore = min($returned, (int) ($stock?->quantity ?? 0));
+        if ($restore < 1) {
+            return;
+        }
+
+        $this->ammunition->forTransfer($transfer)->restoreToWeapon(
+            $row->originPost,
+            (int) $row->brand_id,
+            (int) $row->caliber_id,
+            $row->lot,
+            $restore,
+            $actor,
+            $transfer->weapon,
+        );
+
+        $line->update([
+            'is_active' => true,
+            'quantity' => ((int) $row->quantity < 1 ? 0 : (int) $line->quantity) + $restore,
+        ]);
+    }
+
+    private function returnLine(WeaponTransfer $transfer, WeaponAmmunitionLine $line, int $quantity, Weapon $weapon, User $actor): void
     {
         $line->loadMissing('post');
         if (! $line->post || $quantity < 1) {
@@ -352,7 +416,7 @@ class WeaponTransferDispatchService
             ]);
         }
 
-        $this->ammunition->returnToPost(
+        $this->ammunition->forTransfer($transfer)->returnToPost(
             $line->post,
             (int) $line->brand_id,
             (int) $line->caliber_id,
