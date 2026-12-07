@@ -69,8 +69,8 @@ return [
     |
     */
 
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
+    // Intencionalmente vacío: ningún archivo se publica por /storage. Las imágenes se sirven por
+    // rutas autenticadas (ver App\Services\Media\PrivateImageResponder). No ejecutar storage:link.
+    'links' => [],
 
 ];

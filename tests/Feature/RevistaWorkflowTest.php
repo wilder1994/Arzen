@@ -481,6 +481,166 @@ class RevistaWorkflowTest extends TestCase
         @unlink($copy);
     }
 
+    public function test_no_code_builds_public_storage_urls(): void
+    {
+        $offenders = [];
+        $roots = [app_path(), resource_path('views')];
+
+        foreach ($roots as $root) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                if (! in_array($file->getExtension(), ['php'], true)) {
+                    continue;
+                }
+
+                $source = (string) file_get_contents($file->getPathname());
+                if (preg_match('/Storage::(?:disk\([^)]*\)->)?url\(|asset\(\s*[\'"]storage|[\'"]\/storage\//', $source)) {
+                    $offenders[] = str_replace(base_path().DIRECTORY_SEPARATOR, '', $file->getPathname());
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders, 'Las imágenes deben servirse por rutas autenticadas, nunca por /storage: '.implode(', ', $offenders));
+    }
+
+    public function test_staging_photos_are_served_only_to_authorized_users(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('PRV-A');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+        $staging = WeaponPhotoStaging::query()->where('weapon_id', $weapon->id)->firstOrFail();
+
+        $otherField = $this->fieldUser($responsible);
+        $otherField->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $outsider = User::factory()->create(['role' => User::ROLE_RESPONSABLE, 'account_kind' => User::KIND_PLATFORM]);
+        $outsider->syncModuleLevels(['revista' => ModuleAccess::MANAGE, 'weapons' => ModuleAccess::MANAGE]);
+
+        $staffUrl = route('revista-armas.photos.staging', [$weapon, $staging]);
+
+        $this->get($staffUrl)->assertRedirect();
+        $this->actingAs($outsider)->get($staffUrl)->assertForbidden();
+
+        $response = $this->actingAs($responsible)->get($staffUrl);
+        $response->assertOk();
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        $this->assertStringStartsWith('image/', (string) $response->headers->get('Content-Type'));
+
+        $guestUrl = route('revista-armas.guest.weapons.photos.show', [$weapon, $staging]);
+        auth()->logout();
+        $this->flushSession();
+        $this->get($guestUrl)->assertRedirect();
+
+        $this->withSession(['revista_field_user_id' => $field->id])->get($guestUrl)->assertOk();
+        $this->withSession(['revista_field_user_id' => $otherField->id])->get($guestUrl)->assertNotFound();
+    }
+
+    public function test_review_modal_urls_point_to_authenticated_routes(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('PRV-B');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+
+        $payload = $this->actingAs($responsible)->getJson(route('revista-armas.photos', $weapon))->assertOk()->json();
+
+        foreach ($payload['reviews'][0]['slots'] as $slot) {
+            $this->assertStringContainsString('/revista-armas/armas/'.$weapon->id.'/fotos/revision/', $slot['url']);
+            $this->assertStringNotContainsString('/storage/', $slot['url']);
+        }
+    }
+
+    public function test_accepting_weapons_already_in_a_period_report_asks_for_a_decision(): void
+    {
+        [$responsible, $weaponA] = $this->responsibleWithWeapon('DUP-A');
+        $weaponB = $this->extraWeapon($responsible, 'DUP-B');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach([$weaponA->id, $weaponB->id], ['assigned_by_user_id' => $responsible->id]);
+
+        $this->stageComplete($field, $weaponA);
+        $this->stageComplete($field, $weaponB);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id, $weaponB->id]])->assertRedirect();
+        $first = RevistaReport::query()->firstOrFail();
+
+        $this->stageComplete($field, $weaponA);
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id]])
+            ->assertSessionHas('revista_conflict', fn (array $conflict) => $conflict['reports'][0]['id'] === $first->id
+                && $conflict['reports'][0]['serials'] === ['DUP-A']);
+
+        $this->assertSame(1, RevistaReport::query()->count());
+        $this->assertSame(5, WeaponPhotoStaging::query()->where('weapon_id', $weaponA->id)->count());
+
+        $this->actingAs($responsible)
+            ->post(route('revista-armas.accept'), ['weapon_ids' => [$weaponA->id], 'report_decision' => 'replace'])
+            ->assertSessionHas('status');
+
+        $this->assertNull(RevistaReport::query()->find($first->id));
+        $this->assertSame(1, RevistaReport::query()->count());
+        $replacement = RevistaReport::query()->firstOrFail();
+        $this->assertEqualsCanonicalizing([$weaponA->id, $weaponB->id], $replacement->weapon_ids);
+        $this->assertFalse(Storage::disk('local')->exists('revista/informes/'.$first->id));
+    }
+
+    public function test_creating_another_report_keeps_the_existing_one(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('DUP-C');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+
+        $this->stageComplete($field, $weapon);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
+        $this->stageComplete($field, $weapon);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id], 'report_decision' => 'new'])
+            ->assertSessionHas('status');
+
+        $this->assertSame(2, RevistaReport::query()->count());
+    }
+
+    public function test_single_approval_returns_conflict_json_before_accepting(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('DUP-D');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+
+        $this->stageComplete($field, $weapon);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
+        $this->stageComplete($field, $weapon);
+
+        $this->actingAs($responsible)
+            ->postJson(route('revista-armas.review.approve', ['weapon' => $weapon->id, 'fieldUser' => $field->id]))
+            ->assertStatus(409)
+            ->assertJsonPath('conflict.reports.0.serials.0', 'DUP-D');
+
+        $this->assertSame(5, WeaponPhotoStaging::query()->where('weapon_id', $weapon->id)->count());
+    }
+
+    public function test_only_admin_can_delete_reports_and_files_are_removed(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('DEL-A');
+        $field = $this->fieldUser($responsible);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $this->stageComplete($field, $weapon);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]]);
+
+        $report = RevistaReport::query()->with(['pdfFile', 'docxFile'])->firstOrFail();
+        $pdfPath = $report->pdfFile->path;
+        $this->assertTrue(Storage::disk('local')->exists($pdfPath));
+
+        $this->actingAs($responsible)->delete(route('revista-armas.informes.destroy', $report))->assertForbidden();
+        $this->assertSame(1, RevistaReport::query()->count());
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->actingAs($admin)->get(route('revista-armas.informes.index'))->assertOk()->assertSee('Eliminar');
+        $this->actingAs($admin)->delete(route('revista-armas.informes.destroy', $report))->assertRedirect();
+
+        $this->assertSame(0, RevistaReport::query()->count());
+        $this->assertFalse(Storage::disk('local')->exists($pdfPath));
+        $this->assertSame(0, File::query()->whereIn('id', [$report->pdf_file_id, $report->docx_file_id])->count());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'delete_revista_report', 'auditable_id' => $report->id]);
+    }
+
     private function responsibleWithWeapon(string $serial): array
     {
         $responsible = User::factory()->create([

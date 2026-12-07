@@ -16,7 +16,6 @@ use App\Support\RevistaWeaponPhotoSlots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class RevistaArmasController extends Controller
@@ -92,7 +91,23 @@ class RevistaArmasController extends Controller
             'weapon_ids.*' => ['integer', 'min:1'],
         ]);
 
-        $result = $this->acceptance->acceptMany($request->user(), array_map('intval', $data['weapon_ids']));
+        $weaponIds = array_map('intval', $data['weapon_ids']);
+        $decision = $this->acceptance->resolveDecision($request->user(), $weaponIds, $request->input('report_decision'));
+
+        if ($decision['blocked']) {
+            return back()->with('revista_warning', __('No tiene permiso para reemplazar alguno de los informes existentes. Cree un informe nuevo o pida a un administrador.'));
+        }
+
+        if ($decision['needs_decision']) {
+            return back()->with('revista_conflict', [
+                'action' => route('revista-armas.accept'),
+                'weapon_ids' => $weaponIds,
+                'filters' => $request->only(['q', 'estado', 'usuario', 'impronta']),
+                'reports' => $decision['conflicts'],
+            ]);
+        }
+
+        $result = $this->acceptance->acceptMany($request->user(), $weaponIds, $decision['replace']);
 
         if ($result['accepted'] === 0) {
             return back()->with('revista_warning', __('Ninguna de las armas seleccionadas tiene las cinco fotos completas para aceptar.'));
@@ -263,16 +278,16 @@ class RevistaArmasController extends Controller
                 'id' => $weapon->id,
                 'serial_number' => $weapon->serial_number,
             ],
-            'slots' => collect(RevistaWeaponPhotoSlots::descriptions())->map(function (string $label, string $description) use ($official) {
+            'slots' => collect(RevistaWeaponPhotoSlots::descriptions())->map(function (string $label, string $description) use ($official, $weapon) {
                 $photo = $official->get($description);
 
                 return [
                     'description' => $description,
                     'label' => $label,
-                    'url' => $photo?->file ? Storage::disk($photo->file->disk)->url($photo->file->path) : null,
+                    'url' => $photo?->file ? route('revista-armas.photos.official', [$weapon, $photo]).'?v='.($photo->file->updated_at?->timestamp ?? 0) : null,
                 ];
             })->values(),
-            'reviews' => $staging->map(function ($rows, $userId) {
+            'reviews' => $staging->map(function ($rows, $userId) use ($weapon) {
                 $fieldUser = $rows->first()?->fieldUser;
                 $byDescription = $rows->keyBy('description');
 
@@ -280,13 +295,13 @@ class RevistaArmasController extends Controller
                     'field_user_id' => (int) $userId,
                     'name' => $fieldUser?->name ?? '—',
                     'complete' => $rows->pluck('description')->unique()->count() >= RevistaWeaponPhotoSlots::requiredCount(),
-                    'slots' => collect(RevistaWeaponPhotoSlots::descriptions())->map(function (string $label, string $description) use ($byDescription) {
+                    'slots' => collect(RevistaWeaponPhotoSlots::descriptions())->map(function (string $label, string $description) use ($byDescription, $weapon) {
                         $row = $byDescription->get($description);
 
                         return [
                             'description' => $description,
                             'label' => $label,
-                            'url' => $row?->file ? Storage::disk($row->file->disk)->url($row->file->path) : null,
+                            'url' => $row?->file ? route('revista-armas.photos.staging', [$weapon, $row]).'?v='.($row->file->updated_at?->timestamp ?? 0) : null,
                         ];
                     })->values(),
                 ];

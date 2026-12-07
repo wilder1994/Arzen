@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Revista\RevistaReportService;
 use App\Services\RevistaArmasScopeService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -61,6 +62,15 @@ class RevistaInformeController extends Controller
             $this->reports->fileName($report, $format === 'pdf' ? 'pdf' : 'docx'),
             ['Content-Type' => $file->mime_type],
         );
+    }
+
+    public function destroy(Request $request, RevistaReport $report): RedirectResponse
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $this->reports->delete($report, $request->user());
+
+        return back()->with('status', __('Informe eliminado.'));
     }
 
     private function authorizeReport(User $staff, RevistaReport $report): void

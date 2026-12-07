@@ -67,7 +67,9 @@
         @foreach ($photoDescriptions as $description => $label)
             @php
                 $photo = $photosByDescription->get($description);
-                $photoUrl = $photo?->file ? Storage::disk($photo->file->disk)->url($photo->file->path) : null;
+                $photoUrl = $photo?->file
+                    ? route('vests.photos.show', [$vest, $photo]).'?v='.($photo->file->updated_at?->timestamp ?? time())
+                    : null;
             @endphp
             <div
                 class="relative rounded-lg border {{ $photoCardPadding }} weapon-photo-card"

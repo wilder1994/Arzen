@@ -7,7 +7,6 @@ use App\Models\Weapon;
 use App\Services\WeaponPhotoStagingService;
 use App\Support\RevistaWeaponPhotoSlots;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class RevistaGuestWeaponController extends Controller
@@ -55,14 +54,14 @@ class RevistaGuestWeaponController extends Controller
         $staging = $this->stagingService->stagingByDescription($fieldUser, $weapon);
 
         return response()->json([
-            'slots' => collect(RevistaWeaponPhotoSlots::descriptions())->map(function ($label, $description) use ($staging) {
+            'slots' => collect(RevistaWeaponPhotoSlots::descriptions())->map(function ($label, $description) use ($staging, $weapon) {
                 $row = $staging[$description] ?? null;
 
                 return [
                     'description' => $description,
                     'label' => $label,
                     'url' => $row?->file
-                        ? Storage::disk($row->file->disk)->url($row->file->path)
+                        ? route('revista-armas.guest.weapons.photos.show', [$weapon, $row]).'?v='.($row->file->updated_at?->timestamp ?? 0)
                         : null,
                 ];
             })->values(),

@@ -9116,7 +9116,7 @@ html[data-theme="dark"].wd-help-on [data-help-mark]::before { color: #04181c; }
 }
 .rv-row--assign { grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1.2fr) 5.5rem 6.5rem; min-height: 1.75rem; }
 .rv-row--entregas { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.3fr) 4rem 11rem 9.5rem; }
-.rv-row--informes { grid-template-columns: 8rem 9rem minmax(0, 1.2fr) minmax(0, 1fr) 4rem 8rem; }
+.rv-row--informes { grid-template-columns: 8rem 9rem minmax(0, 1.2fr) minmax(0, 1fr) 4rem 12rem; }
 .rv-row input[type="checkbox"] {
     accent-color: var(--pf-accent);
     border-color: var(--pf-line-strong);

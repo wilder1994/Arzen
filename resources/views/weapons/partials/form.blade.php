@@ -108,8 +108,8 @@
         @foreach ($photoDescriptions as $description => $label)
             @php
                 $photo = $existingPhotos->get($description);
-                $photoUrl = $photo?->file
-                    ? Storage::disk($photo->file->disk)->url($photo->file->path)
+                $photoUrl = $photo?->file && $weapon
+                    ? route('weapons.photos.show', [$weapon, $photo]).'?v='.($photo->file->updated_at?->timestamp ?? time())
                     : null;
             @endphp
             <div class="block cursor-pointer" data-photo-picker-zone data-drop-zone tabindex="0" title="{{ __('Tomar foto, elegir de galería, arrastrar o pegar') }}">

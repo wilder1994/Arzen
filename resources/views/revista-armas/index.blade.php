@@ -253,6 +253,32 @@
         </div>
     </div>
 
+    <div id="revista-conflict" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-conflict-title">
+        <div class="pf-modal__backdrop" data-revista-close></div>
+        <div class="pf pf-modal__dialog pf-modal__dialog--md">
+            <div class="pf-modal__header">
+                <h3 class="pf-modal__title" id="revista-conflict-title">{{ __('Hay armas que ya están en un informe') }}</h3>
+                <button type="button" class="pf-modal__close" data-revista-close aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+            <form method="POST" id="revista-conflict-form" action="#">
+                @csrf
+                <div class="pf-modal__body">
+                    <p class="pf-modal__note" style="font-size: .75rem; color: var(--pf-text);">{{ __('Algunas armas que va a aceptar ya figuran en un informe de este periodo. ¿Desea crear otro informe o reemplazar el informe existente?') }}</p>
+                    <div id="revista-conflict-list" style="display:grid;gap:.4rem;margin-top:.5rem"></div>
+                    <p class="pf-modal__note" id="revista-conflict-warning" style="margin-top:.5rem"></p>
+                    <div id="revista-conflict-fields"></div>
+                </div>
+                <div class="pf-modal__footer">
+                    <span class="pf-modal__note">{{ __('Al reemplazar, el informe anterior se elimina y sus armas pasan al informe nuevo.') }}</span>
+                    <span class="pf-modal__actions">
+                        <button type="button" class="pf-btn" data-revista-close>{{ __('Cancelar') }}</button>
+                        <button type="submit" name="report_decision" value="new" class="pf-btn">{{ __('Crear otro informe') }}</button>
+                        <button type="submit" name="report_decision" value="replace" class="pf-btn pf-btn--primary" id="revista-conflict-replace">{{ __('Reemplazar informe') }}</button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    </div>
     @if ($assignmentNotice)
         <div id="revista-notice" class="pf-modal wd" role="dialog" aria-modal="true">
             <div class="pf-modal__backdrop" data-revista-close></div>
@@ -284,6 +310,12 @@
                 const i18n = {
                     noResults: @json(__('Sin resultados.')),
                     noPhoto: @json(__('Sin foto')),
+                    unavailable: @json(__('Foto no disponible')),
+                    report: @json(__('Informe')),
+                    serials: @json(__('Armas en común')),
+                    replaceReport: @json(__('Reemplazar informe')),
+                    replaceReports: @json(__('Reemplazar informes')),
+                    cannotReplace: @json(__('No tiene permiso para reemplazar alguno de estos informes; cree uno nuevo.')),
                     official: @json(__('Fotos oficiales')),
                     pending: @json(__('Pendientes de aceptar')),
                     accept: @json(__('Aceptar fotos')),
@@ -402,10 +434,34 @@
                     loadWeapons();
                 });
 
+                // Informes ya existentes con las mismas armas en el periodo
+                const conflictForm = document.getElementById('revista-conflict-form');
+                const showConflict = (conflict) => {
+                    if (!conflict || !conflictForm) return;
+                    conflictForm.action = conflict.action;
+                    const fields = [];
+                    (conflict.weapon_ids || []).forEach((id) => fields.push(['weapon_ids[]', id]));
+                    Object.entries(conflict.filters || {}).forEach(([name, value]) => fields.push([name, value]));
+                    document.getElementById('revista-conflict-fields').innerHTML = fields
+                        .map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`).join('');
+                    document.getElementById('revista-conflict-list').innerHTML = (conflict.reports || []).map((report) => `
+                        <div class="rv-review"><strong>${i18n.report} ${escapeHtml(report.label)}</strong>
+                        <div class="pf-cell-muted">${i18n.serials}: ${escapeHtml((report.serials || []).join(', '))}</div></div>`).join('');
+                    const blocked = (conflict.reports || []).some((report) => !report.can_replace);
+                    const replace = document.getElementById('revista-conflict-replace');
+                    replace.disabled = blocked;
+                    replace.textContent = (conflict.reports || []).length === 1
+                        ? `${i18n.replaceReport} #${conflict.reports[0].id}`
+                        : i18n.replaceReports;
+                    document.getElementById('revista-conflict-warning').textContent = blocked ? i18n.cannotReplace : '';
+                    open('revista-conflict');
+                };
+                const flashedConflict = @json(session('revista_conflict'));
+                if (flashedConflict) showConflict(flashedConflict);
                 // Revisión de fotos
                 const slotCard = (slot) => `
                     <figure class="rv-slot">
-                        <div class="rv-slot__frame">${slot.url ? `<img src="${escapeHtml(slot.url)}" alt="" loading="lazy">` : `<span class="rv-slot__empty">${i18n.noPhoto}</span>`}</div>
+                        <div class="rv-slot__frame">${slot.url ? `<img src="${escapeHtml(slot.url)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'rv-slot__empty',textContent:'${i18n.unavailable}'}))">` : `<span class="rv-slot__empty">${i18n.noPhoto}</span>`}</div>
                         <figcaption>${escapeHtml(slot.label)}</figcaption>
                     </figure>`;
 
@@ -434,7 +490,16 @@
                             const url = template.replace('__W__', data.weapon.id).replace('__U__', button.dataset.user);
                             button.disabled = true;
                             fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' } })
-                                .then(() => window.location.reload());
+                                .then(async (response) => {
+                                    if (response.status === 409) {
+                                        const payload = await response.json();
+                                        button.disabled = false;
+                                        closeModal(document.getElementById('revista-photos'));
+                                        showConflict(payload.conflict);
+                                        return;
+                                    }
+                                    window.location.reload();
+                                });
                         });
                     });
                 };

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Revista;
 
+use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\RevistaReport;
 use App\Models\User;
@@ -14,6 +15,7 @@ use App\Support\RevistaWeaponPhotoSlots;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
@@ -50,6 +52,43 @@ final class RevistaReportService
         ]);
 
         return $this->ensureFiles($report);
+    }
+
+    /**
+     * Elimina el informe con sus archivos PDF y Word. No revierte fotos oficiales ni impronta.
+     */
+    public function delete(RevistaReport $report, ?User $actor = null, string $reason = 'delete'): void
+    {
+        $report->loadMissing(['pdfFile', 'docxFile']);
+        $files = array_values(array_filter([$report->pdfFile, $report->docxFile]));
+
+        DB::transaction(function () use ($report, $files, $actor, $reason): void {
+            AuditLog::create([
+                'user_id' => $actor?->id,
+                'action' => 'delete_revista_report',
+                'auditable_type' => RevistaReport::class,
+                'auditable_id' => $report->id,
+                'before' => [
+                    'period' => $report->period,
+                    'field_user_id' => $report->field_user_id,
+                    'weapon_ids' => $report->weapon_ids,
+                    'weapons_count' => $report->weapons_count,
+                ],
+                'after' => ['reason' => $reason],
+            ]);
+
+            $report->delete();
+
+            foreach ($files as $file) {
+                $file->delete();
+            }
+        });
+
+        foreach ($files as $file) {
+            Storage::disk($file->disk)->delete($file->path);
+        }
+
+        Storage::disk('local')->deleteDirectory('revista/informes/'.$report->id);
     }
 
     /**

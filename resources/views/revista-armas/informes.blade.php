@@ -13,6 +13,10 @@
             <section class="pf wd rv">
                 @include('revista-armas.partials.tabs', ['active' => 'informes'])
 
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+
                 <div class="pf-table">
                     <div class="pf-row pf-row--head rv-row rv-row--informes">
                         <span>{{ __('Generado') }}</span>
@@ -33,6 +37,13 @@
                             <span class="rv-actions">
                                 <a class="pf-link" href="{{ route('revista-armas.informes.download', [$report, 'pdf']) }}">PDF</a>
                                 <a class="pf-link" href="{{ route('revista-armas.informes.download', [$report, 'word']) }}">Word</a>
+                                @if (auth()->user()->isAdmin())
+                                    <form method="POST" action="{{ route('revista-armas.informes.destroy', $report) }}" class="inline" data-confirm="{{ __('¿Eliminar este informe? Se borran sus archivos PDF y Word. Las fotos oficiales y la impronta ya aceptadas no se revierten.') }}" data-confirm-tone="danger">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="pf-link" style="color: var(--pf-danger, #b91c1c)">{{ __('Eliminar') }}</button>
+                                    </form>
+                                @endif
                             </span>
                         </div>
                     @empty

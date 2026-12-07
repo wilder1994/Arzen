@@ -22,7 +22,30 @@ class RevistaPhotoReviewController extends Controller
     public function approve(Request $request, Weapon $weapon, User $fieldUser)
     {
         $this->assertReview($request->user(), $weapon, $fieldUser);
-        $report = $this->acceptance->acceptOne($request->user(), $fieldUser, $weapon);
+        $decision = $this->acceptance->resolveDecision($request->user(), [$weapon->id], $request->input('report_decision'));
+
+        if ($decision['blocked']) {
+            $warning = __('No tiene permiso para reemplazar alguno de los informes existentes. Cree un informe nuevo o pida a un administrador.');
+
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => $warning], 403)
+                : back()->with('revista_warning', $warning);
+        }
+
+        if ($decision['needs_decision']) {
+            $conflict = [
+                'action' => route('revista-armas.review.approve', ['weapon' => $weapon->id, 'fieldUser' => $fieldUser->id]),
+                'weapon_ids' => [$weapon->id],
+                'filters' => [],
+                'reports' => $decision['conflicts'],
+            ];
+
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'conflict' => $conflict], 409)
+                : back()->with('revista_conflict', $conflict);
+        }
+
+        $report = $this->acceptance->acceptOne($request->user(), $fieldUser, $weapon, $decision['replace']);
         $message = __('Fotos aceptadas. Se generó el informe.');
 
         if ($request->expectsJson()) {

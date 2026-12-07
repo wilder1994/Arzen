@@ -96,7 +96,9 @@ class User extends Authenticatable
 
     public function portraitUrl(): ?string
     {
-        return $this->photo_path ? asset('storage/'.$this->photo_path) : null;
+        return $this->photo_path && $this->exists
+            ? route('users.portrait', $this).'?v='.($this->updated_at?->timestamp ?? 0)
+            : null;
     }
 
     public function position()

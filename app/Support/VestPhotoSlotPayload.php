@@ -4,8 +4,6 @@ namespace App\Support;
 
 use App\Models\VestPhoto;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Storage;
-
 class VestPhotoSlotPayload
 {
     public static function json(array $slot): JsonResponse
@@ -26,7 +24,9 @@ class VestPhotoSlotPayload
             'type' => 'vest',
             'description' => $photo->description,
             'label' => $label,
-            'url' => self::fileUrl($photo->file),
+            'url' => $photo->file
+                ? route('vests.photos.show', [$photo->vest_id, $photo->id]).'?v='.($photo->file->updated_at?->timestamp ?? time())
+                : null,
             'created_at' => $photo->created_at?->format('Y-m-d'),
             'empty' => false,
             'destroy_url' => route('vests.photos.destroy', [$photo->vest_id, $photo->id]),
@@ -45,16 +45,5 @@ class VestPhotoSlotPayload
             'empty' => true,
             'destroy_url' => null,
         ];
-    }
-
-    private static function fileUrl(?\App\Models\File $file): ?string
-    {
-        if (! $file) {
-            return null;
-        }
-
-        $version = $file->updated_at?->timestamp ?? time();
-
-        return Storage::disk($file->disk)->url($file->path).'?v='.$version;
     }
 }

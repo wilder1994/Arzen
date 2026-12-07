@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\Vest;
 use App\Models\VestPhoto;
+use App\Services\Media\PrivateImageResponder;
 use App\Services\VestPhotoService;
 use App\Support\VestPhotoSlotPayload;
 use Illuminate\Http\Request;
@@ -18,6 +19,14 @@ class VestPhotoController extends Controller
     public function __construct(
         private readonly VestPhotoService $photoService,
     ) {
+    }
+
+    public function show(Vest $vest, VestPhoto $photo, PrivateImageResponder $images)
+    {
+        $this->authorize('view', $vest);
+        abort_unless((int) $photo->vest_id === (int) $vest->id, 404);
+
+        return $images->respond($photo->file);
     }
 
     public function store(Request $request, Vest $vest)

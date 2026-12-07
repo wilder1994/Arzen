@@ -73,6 +73,7 @@ Route::prefix('revista-armas')->name('revista-armas.')->group(function () {
         Route::get('/mis-armas', [RevistaGuestWeaponController::class, 'index'])->name('guest.weapons.index');
         Route::get('/mis-armas/{weapon}/estado', [RevistaGuestWeaponController::class, 'stagingState'])->name('guest.weapons.staging-state');
         Route::post('/mis-armas/{weapon}/fotos', [RevistaPhotoStagingController::class, 'storeGuest'])->name('guest.weapons.photos.store');
+        Route::get('/mis-armas/{weapon}/fotos/{staging}', [\App\Http\Controllers\RevistaPhotoFileController::class, 'guestStaging'])->name('guest.weapons.photos.show');
     });
 });
 
@@ -152,6 +153,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('module:vests')->group(function () {
         Route::get('/vests/form-options', [VestController::class, 'formOptionsJson'])->name('vests.form-options');
         Route::resource('vests', VestController::class);
+        Route::get('/vests/{vest}/photos/{photo}', [VestPhotoController::class, 'show'])->name('vests.photos.show');
         Route::post('/vests/{vest}/photos', [VestPhotoController::class, 'store'])->name('vests.photos.store');
         Route::patch('/vests/{vest}/photos/{photo}', [VestPhotoController::class, 'update'])->name('vests.photos.update');
         Route::delete('/vests/{vest}/photos/{photo}', [VestPhotoController::class, 'destroy'])->name('vests.photos.destroy');
@@ -186,6 +188,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('module:users')->group(function () {
         Route::resource('users', UserController::class)->except(['show']);
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+        Route::get('/users/{user}/portrait', [\App\Http\Controllers\UserPortraitController::class, 'show'])->name('users.portrait');
         Route::post('/users/{user}/send-access-credentials', [UserController::class, 'sendAccessCredentials'])->name('users.send-access-credentials');
     });
 
@@ -311,6 +314,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/armas/buscar', [RevistaArmasController::class, 'searchAssignableWeapons'])->name('weapons.search');
         Route::post('/enviar', [RevistaArmasController::class, 'assign'])->name('assign');
         Route::get('/armas/{weapon}/fotos', [RevistaArmasController::class, 'photos'])->name('photos');
+        Route::get('/armas/{weapon}/fotos/oficial/{photo}', [\App\Http\Controllers\RevistaPhotoFileController::class, 'official'])->name('photos.official');
+        Route::get('/armas/{weapon}/fotos/revision/{staging}', [\App\Http\Controllers\RevistaPhotoFileController::class, 'staging'])->name('photos.staging');
         Route::post('/armas/{weapon}/revision/{fieldUser}/aprobar', [RevistaPhotoReviewController::class, 'approve'])->name('review.approve');
         Route::post('/armas/{weapon}/revision/{fieldUser}/rechazar', [RevistaPhotoReviewController::class, 'reject'])->name('review.reject');
         Route::post('/aceptar', [RevistaArmasController::class, 'accept'])->name('accept');
@@ -326,6 +331,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/cumplimiento', [\App\Http\Controllers\RevistaCumplimientoController::class, 'index'])->name('cumplimiento.index');
         Route::get('/cumplimiento/exportar', [\App\Http\Controllers\RevistaCumplimientoController::class, 'export'])->name('cumplimiento.export');
         Route::get('/informes', [\App\Http\Controllers\RevistaInformeController::class, 'index'])->name('informes.index');
+        Route::delete('/informes/{report}', [\App\Http\Controllers\RevistaInformeController::class, 'destroy'])->whereNumber('report')->name('informes.destroy');
         Route::get('/informes/{report}/{format}', [\App\Http\Controllers\RevistaInformeController::class, 'download'])
             ->whereIn('format', ['pdf', 'word'])
             ->name('informes.download');

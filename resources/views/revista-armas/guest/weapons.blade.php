@@ -75,6 +75,8 @@
 
             const gridHint = document.getElementById('revista-guest-grid-hint');
             const txtRefreshing = @json(__('Actualizando fotos…'));
+            const txtRetake = @json(__('✓ Guardada · toque para retomar'));
+            const txtTake = @json(__('Toque para tomar la foto'));
             const txtGridError = @json(__('No se pudieron actualizar las miniaturas. Cierre y vuelva a abrir.'));
 
             const setGridBusy = (busy) => {
@@ -134,7 +136,7 @@
                         ? `${slot.url}${slot.url.includes('?') ? '&' : '?'}t=${Date.now()}`
                         : '';
                     const camera = '<span class="revista-slot-camera" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/></svg></span>';
-                    cell.innerHTML = `<div class="revista-slot-frame">${slot.url ? `<img src="${thumbUrl}" alt="">` : ''}${camera}</div><div class="mt-1 text-xs font-semibold">${label}</div>`;
+                    cell.innerHTML = `<div class="revista-slot-frame">${slot.url ? `<img src="${thumbUrl}" alt="" onerror="this.remove()">` : ''}${camera}</div><div class="mt-1 text-xs font-semibold">${label}</div><div class="text-xs ${slot.url ? 'text-emerald-700' : 'text-slate-500'}">${slot.url ? txtRetake : txtTake}</div>`;
                     cell.addEventListener('click', () => {
                         if (capture.isUploading?.()) return;
                         capture.openSlot(activeStoreUrl, slot.description);
