@@ -1,58 +1,44 @@
-<div class="space-y-4">
-    <!-- Current Assignment Status -->
-    <div class="bg-white rounded-lg border border-gray-200 p-4">
-        <div class="text-xs font-semibold text-gray-500 mb-2">{{ __('weapons.internal_assignment_current') }}</div>
-        <div class="sj-type-section text-gray-900 space-y-1">
+<div class="wd-stack">
+    <div class="wd-strip {{ ($weapon->activePostAssignment || $weapon->activeWorkerAssignment) ? 'wd-strip--ok' : '' }}">
+        <div class="wd-strip__label">{{ __('weapons.internal_assignment_current') }}</div>
+        <div class="wd-strip__value">
             @if ($weapon->activePostAssignment || $weapon->activeWorkerAssignment)
                 @if ($weapon->activeWorkerAssignment)
-                    <div>{{ __('Trabajador:') }} {{ $weapon->activeWorkerAssignment->worker?->name }}
+                    <span>{{ __('Trabajador:') }} {{ $weapon->activeWorkerAssignment->worker?->name }}
                         @if ($weapon->activeWorkerAssignment->worker?->document)
-                            <span class="text-gray-600">({{ $weapon->activeWorkerAssignment->worker->document }})</span>
+                            <span class="wd-strip__sub">({{ $weapon->activeWorkerAssignment->worker->document }})</span>
                         @endif
-                    </div>
+                    </span>
                 @endif
                 @if ($weapon->activePostAssignment)
-                    <div>{{ __('Puesto:') }} {{ $weapon->activePostAssignment->post?->name }}</div>
-                @endif
-                @if ($weapon->activePostAssignment && $weapon->activeWorkerAssignment)
-                    <div class="text-xs font-normal text-gray-500">{{ __('weapons.internal_assignment_map_uses_post') }}</div>
+                    <span>{{ __('Puesto:') }} {{ $weapon->activePostAssignment->post?->name }}</span>
                 @endif
             @else
-                <div>{{ __('weapons.internal_assignment_none') }}</div>
+                <span>{{ __('weapons.internal_assignment_none') }}</span>
             @endif
         </div>
+        @if ($weapon->activePostAssignment && $weapon->activeWorkerAssignment)
+            <p class="wd-strip__note">{{ __('weapons.internal_assignment_map_uses_post') }}</p>
+        @endif
     </div>
 
     @if (!$weapon->activeClientAssignment)
-        <div class="bg-amber-50 rounded-lg border border-amber-200 p-4">
-            <div class="text-sm text-amber-700">
-                {{ __('Debe asignar un cliente/responsable antes de asignar puesto o trabajador.') }}
-            </div>
-        </div>
+        <p class="wd-note wd-note--warn">{{ __('Debe asignar un cliente/responsable antes de asignar puesto o trabajador.') }}</p>
     @endif
 
     @if (session('replace_warning'))
-        <div class="bg-amber-50 rounded-lg border border-amber-200 p-4">
-            <div class="text-sm text-amber-700">
-                {{ session('replace_message') }}
-            </div>
-        </div>
+        <p class="wd-note wd-note--warn">{{ session('replace_message') }}</p>
     @endif
 
-    @if ($weapon->activeClientAssignment)
-        <p class="text-xs text-gray-500 px-1">{{ __('weapons.internal_assignment_hint') }}</p>
-    @endif
-
-    <!-- Assignment Form -->
-    <div class="bg-white rounded-lg border border-gray-200 p-4">
-        <form method="POST" action="{{ route('weapons.internal_assignments.store', $weapon) }}" class="space-y-4" data-has-active="{{ $weapon->activePostAssignment || $weapon->activeWorkerAssignment ? '1' : '0' }}" data-internal-assignment-form>
+    <div class="wd-iform">
+        <form method="POST" action="{{ route('weapons.internal_assignments.store', $weapon) }}" class="wd-stack" data-has-active="{{ $weapon->activePostAssignment || $weapon->activeWorkerAssignment ? '1' : '0' }}" data-internal-assignment-form>
             @csrf
             <input type="hidden" name="replace" value="0">
 
             <div
                 id="internal-assignment-form-error"
                 @class([
-                    'rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700',
+                    'wd-flash wd-flash--danger wd-flash--inline',
                     'hidden' => ! $errors->has('assignment'),
                 ])
                 @if ($errors->has('assignment')) data-server-error="1" @endif
@@ -61,11 +47,11 @@
                 {{ $errors->first('assignment') ?: $errors->first('post_id') }}
             </div>
 
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+<div class="wd-cols wd-cols--3">
                 <div>
-                    <label class="text-sm text-gray-600" for="internal-post-search">{{ __('Puesto') }}</label>
+                    <label class="wd-label" for="internal-post-search">{{ __('Puesto') }}</label>
                     <div
-                        class="relative mt-1"
+                        class="relative"
                         data-assignment-combobox
                         data-empty-message="{{ __('No se encontraron puestos.') }}"
                     >
@@ -118,9 +104,9 @@
                     <x-input-error :messages="$errors->get('post_id')" class="mt-2" />
                 </div>
                 <div>
-                    <label class="text-sm text-gray-600" for="internal-worker-search">{{ __('Trabajador') }}</label>
+                    <label class="wd-label" for="internal-worker-search">{{ __('Trabajador') }}</label>
                     <div
-                        class="relative mt-1"
+                        class="relative"
                         data-assignment-combobox
                         data-empty-message="{{ __('No se encontraron trabajadores.') }}"
                     >
@@ -181,37 +167,41 @@
                     <x-input-error :messages="$errors->get('worker_id')" class="mt-2" />
                 </div>
                 <div>
-                    <label class="text-sm text-gray-600">{{ __('Fecha de entrega') }}</label>
-                    <input type="date" name="start_at" value="{{ old('start_at') }}" class="sj-ui-field__control mt-1 block w-full">
+                    <label class="wd-label">{{ __('Fecha de entrega') }}</label>
+                    <input type="date" name="start_at" value="{{ old('start_at') }}" class="sj-ui-field__control block w-full">
                     <x-input-error :messages="$errors->get('start_at')" class="mt-2" />
                 </div>
                 <div>
-                    <label class="text-sm text-gray-600">{{ __('Observaciones') }}</label>
-                    <input type="text" name="reason" value="{{ old('reason') }}" spellcheck="true" class="sj-ui-field__control mt-1 block w-full">
+                    <label class="wd-label">{{ __('Observaciones') }}</label>
+                    <input type="text" name="reason" value="{{ old('reason') }}" spellcheck="true" class="sj-ui-field__control block w-full">
                 </div>
                 <div>
-                    <label class="text-sm text-gray-600">{{ __('weapons.ammo_count') }}</label>
-                    <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm mt-1" data-ammo-modal-open>{{ __('Asignar munición') }}</button>
-                    <p class="mt-1 text-xs text-slate-500" data-ammo-summary>{{ __('Sin munición seleccionada') }}</p>
+                    <span class="wd-label">{{ __('weapons.ammo_count') }}</span>
+                    <button type="button" class="wd-pick" data-ammo-modal-open>
+                        <span class="wd-pick__action">{{ __('Asignar') }}</span>
+                        <span class="wd-pick__summary"><i class="pf-dot" aria-hidden="true"></i><span data-ammo-summary>{{ __('Sin munición seleccionada') }}</span></span>
+                    </button>
                     <div data-ammo-fields></div>
                     <x-input-error :messages="$errors->get('ammo')" class="mt-2" />
                 </div>
                 <div>
-                    <label class="text-sm text-gray-600">{{ __('Proveedores') }}</label>
-                    <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm mt-1" data-provider-modal-open>{{ __('Asignar proveedores') }}</button>
-                    <p class="mt-1 text-xs text-slate-500" data-provider-summary>{{ __('Sin proveedores seleccionados') }}</p>
+                    <span class="wd-label">{{ __('Proveedores') }}</span>
+                    <button type="button" class="wd-pick" data-provider-modal-open>
+                        <span class="wd-pick__action">{{ __('Asignar') }}</span>
+                        <span class="wd-pick__summary"><i class="pf-dot" aria-hidden="true"></i><span data-provider-summary>{{ __('Sin proveedores seleccionados') }}</span></span>
+                    </button>
                     <div data-provider-fields></div>
                     <x-input-error :messages="$errors->get('providers')" class="mt-2" />
                 </div>
             </div>
 
-            <div class="flex items-center justify-end gap-2 pt-2">
+            <div class="wd-iform__actions">
                 @if ($weapon->activePostAssignment || $weapon->activeWorkerAssignment)
-                    <a href="#" class="text-sm text-red-600 hover:text-red-900" onclick="event.preventDefault(); document.getElementById('retire-internal-form').submit();">
+                    <a href="#" class="wd-link wd-link--danger" onclick="event.preventDefault(); document.getElementById('retire-internal-form').submit();">
                         {{ __('weapons.internal_assignment_retire') }}
                     </a>
                 @endif
-                <button type="submit" class="sj-ui-btn sj-ui-btn--primary" @disabled(!$weapon->activeClientAssignment)>
+                <button type="submit" class="wd-btn wd-btn--primary" @disabled(!$weapon->activeClientAssignment)>
                     {{ $weapon->activePostAssignment || $weapon->activeWorkerAssignment ? __('Reemplazar') : __('Asignar') }}
                 </button>
             </div>

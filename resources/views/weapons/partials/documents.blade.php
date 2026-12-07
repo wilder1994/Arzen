@@ -3,20 +3,22 @@
 @endphp
 
 <div @class([
-    'sj-weapon-detail-section sj-weapon-detail-section--documents' => $embedded,
+    'wd-panel wd-panel--docs' => $embedded,
     'sj-weapon-detail-section' => ! $embedded,
     'bg-white overflow-hidden shadow-lg rounded-xl border border-gray-200' => ! $embedded,
-])>
+])
+    @if ($embedded) data-help-mark="1" @endif
+>
     @if ($embedded)
-        <div class="sj-weapon-detail-documents__static">
-            <h4 class="sj-weapon-detail-section__title">{{ __('Documentos') }}</h4>
-            <p class="sj-weapon-detail-section__hint mb-0">
+        <header class="wd-panel__head">
+            <h4 class="wd-panel__title">{{ __('Documentos') }}</h4>
+            <span class="wd-panel__aside">
                 {{ __('Soporte operativo interno. Novedades van en su módulo.') }}
                 @can('update', $weapon)
-                    <span class="text-gray-500">· {{ $weapon->documents->count() }}</span>
+                    <span class="pf-num">· {{ $weapon->documents->count() }}</span>
                 @endcan
-            </p>
-        </div>
+            </span>
+        </header>
     @else
         <div class="bg-gradient-to-r from-gray-50 to-white border-b border-gray-200 px-6 py-5">
             <div class="flex items-center justify-between gap-4">
@@ -43,7 +45,7 @@
 
     <div @class([
         'p-6' => ! $embedded,
-        'sj-weapon-detail-documents__body flex min-h-0 flex-col' => $embedded,
+        'wd-docs' => $embedded,
     ])>
         @if ($embedded)
             @can('update', $weapon)
@@ -53,36 +55,34 @@
                         'En proceso',
                     ];
                 @endphp
-                <div class="sj-weapon-detail-documents__static mt-3">
-                    <form method="POST" action="{{ route('weapons.documents.store', $weapon) }}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+                <div class="wd-docs__upload">
+                    <form method="POST" action="{{ route('weapons.documents.store', $weapon) }}" enctype="multipart/form-data" class="wd-docs__form">
                         @csrf
-                        <label class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm cursor-pointer">
-                            <span class="mr-2">{{ __('Seleccionar archivo') }}</span>
-                            <span class="text-xs text-gray-500" data-document-file-name>{{ __('Ningún archivo') }}</span>
+                        <label class="wd-btn wd-docs__file">
+                            <span>{{ __('Seleccionar archivo') }}</span>
+                            <span class="wd-docs__file-name" data-document-file-name>{{ __('Ningún archivo') }}</span>
                             <input type="file" name="document" required class="hidden" accept=".pdf,.doc,.docx,image/jpeg,image/png,image/webp" data-document-file-input>
                         </label>
-                        <input type="date" name="valid_until" class="sj-ui-field__control w-auto" placeholder="{{ __('Vence') }}">
-                        <select name="status" class="sj-ui-field__control w-auto" required>
+                        <input type="date" name="valid_until" class="sj-ui-field__control" placeholder="{{ __('Vence') }}">
+                        <select name="status" class="sj-ui-field__control" required>
                             <option value="">{{ __('Estado') }}</option>
                             @foreach ($statusOptions as $option)
                                 <option value="{{ $option }}" @selected(old('status') === $option)>{{ $option }}</option>
                             @endforeach
                         </select>
-                        <select name="observations" class="sj-ui-field__control w-auto" required>
+                        <select name="observations" class="sj-ui-field__control" required>
                             <option value="">{{ __('Observaciones') }}</option>
                             <option value="En Armerillo" @selected(old('observations') === 'En Armerillo')>{{ __('En Armerillo') }}</option>
                             <option value="En Mantenimiento" @selected(old('observations') === 'En Mantenimiento')>{{ __('En Mantenimiento') }}</option>
                             <option value="Para Mantenimiento" @selected(old('observations') === 'Para Mantenimiento')>{{ __('Para Mantenimiento') }}</option>
                         </select>
-                        <x-primary-button class="sj-ui-btn--sm">
-                            {{ __('Subir') }}
-                        </x-primary-button>
+                        <button type="submit" class="wd-btn wd-btn--primary">{{ __('Subir') }}</button>
                     </form>
                 </div>
             @endcan
 
             @if ($errors->has('document'))
-                <div class="sj-weapon-detail-documents__static mt-2 text-sm text-red-600">{{ $errors->first('document') }}</div>
+                <div class="wd-docs__error">{{ $errors->first('document') }}</div>
             @endif
         @else
             @can('update', $weapon)
@@ -125,17 +125,17 @@
 
         <div @class([
             'mt-4 overflow-x-auto sj-table-wrap' => ! $embedded,
-            'sj-weapon-detail-documents__table-scroll sj-table-wrap' => $embedded,
+            'wd-docs__scroll' => $embedded,
         ])>
             <table @class([
-                'sj-table sj-table--align-left min-w-full text-sm',
-                'sj-table--sticky-head' => $embedded,
+                'sj-table sj-table--align-left min-w-full text-sm' => ! $embedded,
+                'wd-table' => $embedded,
             ])>
                 <thead>
                     <tr>
                         <th>{{ __('Documento') }}</th>
-                        <th>{{ __('Fecha de vencimiento') }}</th>
-                        <th>{{ __('Tipo de permiso') }}</th>
+                        <th>{{ $embedded ? __('Vence') : __('Fecha de vencimiento') }}</th>
+                        <th>{{ $embedded ? __('Permiso') : __('Tipo de permiso') }}</th>
                         <th>{{ __('Estado') }}</th>
                         <th>{{ __('Observaciones') }}</th>
                         <th>{{ __('Descargar') }}</th>

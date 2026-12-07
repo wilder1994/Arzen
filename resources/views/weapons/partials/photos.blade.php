@@ -1,4 +1,4 @@
-﻿@php
+@php
     $compact = $compact ?? false;
     $photoEditorConfig = [
         'csrfToken' => csrf_token(),
@@ -30,7 +30,7 @@
 
 <div
     @class([
-        'sj-weapon-detail-section sj-weapon-detail-photos' => $compact,
+        'wd-panel wd-panel--photos' => $compact,
         'bg-white overflow-hidden shadow-lg rounded-xl border border-gray-200' => ! $compact,
     ])
     @can('updatePhotos', $weapon)
@@ -39,11 +39,10 @@
     @endcan
 >
     @if ($compact)
-        <div class="sj-weapon-detail-section__head">
-            <div>
-                <h4 class="sj-weapon-detail-section__title mb-0">{{ __('Fotos') }}</h4>
-                <p class="sj-weapon-detail-section__hint mt-1 mb-0">{{ __('Fotografías del arma y permisos asociados') }}</p>
-            </div>
+        <header class="wd-panel__head">
+            <h4 class="wd-panel__title">{{ __('Fotos') }}</h4>
+            <div class="wd-panel__tools">
+            <span class="wd-panel__aside">{{ __('Fotografías del arma y permisos asociados') }}</span>
             @can('updatePhotos', $weapon)
                 <label class="sj-toggle sj-toggle--photo-mode shrink-0" title="{{ __('Modo edición de fotos') }}">
                     <input id="photo_edit_toggle" type="checkbox" class="sj-toggle-input" aria-label="{{ __('Activar edición de fotos') }}">
@@ -54,7 +53,8 @@
                     </span>
                 </label>
             @endcan
-        </div>
+            </div>
+        </header>
     @else
         <div class="bg-gradient-to-r from-gray-50 to-white border-b border-gray-200 px-6 py-5">
             <div class="flex items-center justify-between">
@@ -83,7 +83,7 @@
         </div>
     @endif
 
-    <div @class(['p-6' => ! $compact])>
+    <div @class(['p-6' => ! $compact, 'wd-photos' => $compact])>
 
         @if ($errors->has('photo'))
             <div class="mt-2 text-sm text-red-600">{{ $errors->first('photo') }}</div>
