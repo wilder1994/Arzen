@@ -1366,7 +1366,7 @@ Listado de eventos para control interno.
 #### Qué hacer
 
 1. Abra **Novedades operativas**.
-2. Revise las cifras de estado y los gráficos (tipo, tendencia y antigüedad).
+2. Revise las cifras de estado y los gráficos (tipo, reportadas/cerradas y abiertas por dias).
 3. Filtre por estado, tipo, año, cliente o texto; la lista está paginada.
 4. Use **Nueva novedad** para registrar un caso (varios soportes si hace falta).
 5. En cada fila, **Gestionar** abre el expediente: historial, documentos con vista previa, seguimiento, cierre o reapertura.

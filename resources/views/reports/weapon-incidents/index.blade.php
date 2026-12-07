@@ -81,9 +81,9 @@
     <x-slot name="header">
         <div class="pf pf-head">
             <div class="pf-head__title">
+                <a href="{{ route('reports.index') }}" class="pf-head__back">&larr; {{ __('Reportes') }}</a>
                 <h2>{{ $selectedType ? __('Novedades: ') . $selectedType->name : __('Novedades operativas') }}</h2>
-                <span class="pf-head__sub">{{ __('Consolidado histórico por tipo, modalidad y arma.') }}</span>
-                <a href="{{ route('reports.index') }}" class="pf-head__back">&larr; {{ __('Volver a reportes') }}</a>
+                <span class="pf-head__sub">{{ __('Hurtos, pérdidas, incautaciones y bajas') }}</span>
             </div>
 
             <div class="pf-keystats" id="incidents-stats" data-live-region>
@@ -107,15 +107,15 @@
         </div>
     </x-slot>
 
-    <div class="py-4" data-incident-module>
+    <div class="ni-page" data-incident-module>
         <div class="sj-page-shell sj-page-shell--wide">
-            <section class="pf wd ni">
+            <section class="pf wd ni ni-viewport">
                 @if (session('status'))
-                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                    <div class="wd-flash wd-flash--ok ni-viewport__flash" role="status"><p>{{ session('status') }}</p></div>
                 @endif
 
                 @if ($errors->any())
-                    <div class="wd-flash wd-flash--danger" role="alert">
+                    <div class="wd-flash wd-flash--danger ni-viewport__flash" role="alert">
                         <p class="wd-flash__title">{{ __('No fue posible completar la operación.') }}</p>
                         @foreach ($errors->all() as $message)
                             <p>{{ $message }}</p>
@@ -123,57 +123,7 @@
                     </div>
                 @endif
 
-                <div id="incidents-charts" class="ni-charts" data-live-region>
-                    <article class="ni-chart-card">
-                        <header class="ni-chart-card__head">
-                            <strong>{{ __('Novedades por tipo') }}</strong>
-                            <span class="pf-cell-muted">{{ $selectedType ? __('Distribución de modalidades') : __('Distribución actual') }}</span>
-                        </header>
-                        <div class="ni-chart">
-                            <canvas id="ni-chart-types" role="img" aria-label="{{ __('Novedades por tipo') }}"></canvas>
-                        </div>
-                    </article>
-
-                    <article class="ni-chart-card">
-                        <header class="ni-chart-card__head">
-                            <strong>{{ __('Tendencia') }}</strong>
-                            <span class="pf-cell-muted">{{ __('Reportadas y cerradas por periodo') }}</span>
-                        </header>
-                        <div class="ni-chart">
-                            <canvas id="ni-chart-timeline" role="img" aria-label="{{ __('Tendencia de novedades') }}"></canvas>
-                        </div>
-                    </article>
-
-                    <article class="ni-chart-card">
-                        <header class="ni-chart-card__head">
-                            <strong>{{ __('Antigüedad de abiertas') }}</strong>
-                            <span class="pf-cell-muted">{{ __('Casos abiertos por días transcurridos') }}</span>
-                        </header>
-                        <div class="ni-chart">
-                            <canvas id="ni-chart-aging" role="img" aria-label="{{ __('Antigüedad de novedades abiertas') }}"></canvas>
-                        </div>
-                    </article>
-
-                    <script type="application/json" id="incidents-charts-data">@json($chartData)</script>
-                </div>
-
-                <div class="ni-period pf-modal__note" id="incidents-period" data-live-region>
-                    @if ($periodHelper)
-                        <span>{{ $periodHelper }}</span>
-                    @else
-                        @foreach ($kpis as $kpi)
-                            <span class="ni-period__item">
-                                <strong>{{ number_format((int) ($kpi['value'] ?? 0)) }}</strong>
-                                {{ $kpi['label'] ?? '' }}
-                                @if (! empty($kpi['helper']))
-                                    <em class="pf-cell-muted">{{ $kpi['helper'] }}</em>
-                                @endif
-                            </span>
-                        @endforeach
-                    @endif
-                </div>
-
-                <form method="GET" action="{{ $incidentsUrl }}" class="pf-toolbar" id="incidents-filters">
+                <form method="GET" action="{{ $incidentsUrl }}" class="pf-toolbar ni-viewport__toolbar" id="incidents-filters">
                     @if ($selectedStatus !== '')
                         <input type="hidden" name="status" value="{{ $selectedStatus }}">
                     @endif
@@ -195,7 +145,7 @@
                     @if ($selectedType)
                         <a href="{{ route('reports.weapon-incidents.index', array_filter(['year' => $selectedYear])) }}" class="pf-link" title="{{ __('Quitar filtro de tipo') }}">{{ $selectedType->name }} &times;</a>
                     @else
-                        <select id="incidents-filter-type" name="type_id" class="pf-select" aria-label="{{ __('Tipo') }}" onchange="this.form.submit()">
+                        <select id="incidents-filter-type" name="type_id" class="pf-select pf-select--type" aria-label="{{ __('Tipo') }}" onchange="this.form.submit()">
                             <option value="">{{ __('Todos los tipos') }}</option>
                             @foreach ($types as $type)
                                 <option value="{{ $type->id }}" @selected($selectedTypeId === (int) $type->id)>{{ $type->name }}</option>
@@ -203,7 +153,7 @@
                         </select>
                     @endif
 
-                    <select id="incidents-filter-year" name="year" class="pf-select" aria-label="{{ __('Año') }}" onchange="this.form.submit()">
+                    <select id="incidents-filter-year" name="year" class="pf-select pf-select--year" aria-label="{{ __('Año') }}" onchange="this.form.submit()">
                         <option value="" @selected($selectedYear === null)>{{ __('Todos los años') }}</option>
                         @foreach ($years as $year)
                             <option value="{{ $year }}" @selected($selectedYear === (int) $year)>{{ $year }}</option>
@@ -211,7 +161,7 @@
                     </select>
 
                     @if ($clients->isNotEmpty())
-                        <select id="incidents-filter-client" name="client_id" class="pf-select" aria-label="{{ __('Cliente') }}" onchange="this.form.submit()">
+                        <select id="incidents-filter-client" name="client_id" class="pf-select pf-select--client" aria-label="{{ __('Cliente') }}" onchange="this.form.submit()">
                             <option value="">{{ __('Todos los clientes') }}</option>
                             @foreach ($clients as $clientId => $clientName)
                                 @php
@@ -234,8 +184,56 @@
                     @endif
                 </form>
 
-                <div id="incidents-live" data-live-region>
-                    @include('reports.weapon-incidents.partials.list')
+                <div class="ni-viewport__split">
+                    <div class="ni-viewport__list" id="incidents-live" data-live-region>
+                        @include('reports.weapon-incidents.partials.list')
+                    </div>
+
+                    <div class="ni-viewport__charts">
+                        <div class="ni-period pf-modal__note" id="incidents-period" data-live-region>
+                            @if ($periodHelper)
+                                <span>{{ $periodHelper }}</span>
+                            @else
+                                @foreach ($kpis as $kpi)
+                                    <span class="ni-period__item">
+                                        <strong>{{ number_format((int) ($kpi['value'] ?? 0)) }}</strong>
+                                        {{ $kpi['label'] ?? '' }}
+                                        @if (! empty($kpi['helper']))
+                                            <em class="pf-cell-muted">{{ $kpi['helper'] }}</em>
+                                        @endif
+                                    </span>
+                                @endforeach
+                            @endif
+                        </div>
+
+                        <div id="incidents-charts" class="ni-charts" data-live-region>
+                            <article class="ni-chart-card">
+                                <header class="ni-chart-card__head">
+                                    <strong>{{ __('Novedades por tipo') }}</strong>
+                                    <span class="pf-cell-muted">{{ $selectedType ? __('Distribución de modalidades') : __('Casos reportados') }}</span>
+                                </header>
+                                <div class="ni-chart" id="ni-chart-types" role="img" aria-label="{{ __('Novedades por tipo') }}"></div>
+                            </article>
+
+                            <article class="ni-chart-card">
+                                <header class="ni-chart-card__head">
+                                    <strong>{{ __('Reportadas y cerradas') }}</strong>
+                                    <span class="pf-cell-muted">{{ __('Casos por mes') }}</span>
+                                </header>
+                                <div class="ni-chart" id="ni-chart-timeline" role="img" aria-label="{{ __('Reportadas y cerradas') }}"></div>
+                            </article>
+
+                            <article class="ni-chart-card">
+                                <header class="ni-chart-card__head">
+                                    <strong>{{ __('Abiertas por dias') }}</strong>
+                                    <span class="pf-cell-muted">{{ __('Casos abiertos por días desde el reporte') }}</span>
+                                </header>
+                                <div class="ni-chart" id="ni-chart-aging" role="img" aria-label="{{ __('Abiertas por dias') }}"></div>
+                            </article>
+
+                            <script type="application/json" id="incidents-charts-data">@json($chartData)</script>
+                        </div>
+                    </div>
                 </div>
             </section>
         </div>

@@ -6,7 +6,7 @@
             'where' => __('Cabecera y gráficas'),
             'steps' => [
                 __('Las cifras de arriba cuentan las novedades abiertas, en proceso, con plazo vencido y cerradas.'),
-                __('Las gráficas muestran la distribución por tipo, la tendencia de reportadas y cerradas, y la antigüedad de los casos abiertos.'),
+                __('Las gráficas muestran la distribución por tipo, reportadas y cerradas, y las abiertas por dias.'),
                 __('Si el filtro de año está en "Todos los años", las cifras incluyen todo el histórico.'),
             ],
         ],

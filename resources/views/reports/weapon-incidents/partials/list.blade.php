@@ -10,6 +10,8 @@
     ];
 @endphp
 
+<div class="ni-list">
+<div class="ni-list__scroll">
 <div class="pf-table">
     <div class="pf-row pf-row--head ni-row">
         <span>{{ __('Arma') }}</span>
@@ -117,7 +119,9 @@
         <p class="pf-empty">{{ __('No hay novedades con los filtros actuales.') }}</p>
     @endforelse
 </div>
+</div>
 
 @if ($incidents->hasPages())
     <div class="ni-pager">{{ $incidents->withQueryString()->links() }}</div>
 @endif
+</div>

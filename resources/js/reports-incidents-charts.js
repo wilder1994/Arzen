@@ -24,6 +24,37 @@ const cssVar = (name, fallback) => {
     return value || fallback;
 };
 
+const chartOpts = () => ({
+    renderer: 'canvas',
+    devicePixelRatio: Math.max(window.devicePixelRatio || 1, 1),
+});
+
+const disposeHostCharts = (host) => {
+    if (!host?.__niCharts) {
+        return;
+    }
+
+    host.__niCharts.forEach((chart) => {
+        try {
+            chart.dispose();
+        } catch (error) {
+            // ignore dispose races on live refresh
+        }
+    });
+
+    if (host.__niChartsRo) {
+        host.__niChartsRo.disconnect();
+        host.__niChartsRo = null;
+    }
+
+    if (host.__niChartsResize) {
+        window.removeEventListener('resize', host.__niChartsResize);
+        host.__niChartsResize = null;
+    }
+
+    host.__niCharts = [];
+};
+
 const standingCylinders = (values, colors) => {
     const width = 22;
     const cap = 9;
@@ -77,11 +108,11 @@ const renderTypes = (el, items, muted) => {
     const labels = items.map((item) => item.label);
     const values = items.map((item) => Number(item.value || 0));
     const colors = items.map((item) => item.color || cssVar('--pf-accent', '#1a6572'));
-    const chart = echarts.init(el);
+    const chart = echarts.init(el, null, chartOpts());
 
     chart.setOption({
         tooltip: { trigger: 'axis' },
-        grid: { left: 8, right: 8, top: 24, bottom: 8, containLabel: true },
+        grid: { left: 8, right: 8, top: 20, bottom: 4, containLabel: true },
         xAxis: { type: 'category', data: labels, ...baseAxis(muted), splitLine: { show: false } },
         yAxis: { type: 'value', name: 'Casos', nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
         series: standingCylinders(values, colors),
@@ -91,7 +122,7 @@ const renderTypes = (el, items, muted) => {
 };
 
 const renderTimeline = (el, timeline, i18n, muted, accent, secondary) => {
-    const chart = echarts.init(el);
+    const chart = echarts.init(el, null, chartOpts());
     chart.setOption({
         tooltip: { trigger: 'axis' },
         legend: {
@@ -101,7 +132,7 @@ const renderTimeline = (el, timeline, i18n, muted, accent, secondary) => {
             textStyle: { color: muted, fontSize: 11 },
             data: [i18n.reported || 'Reportadas', i18n.closed || 'Cerradas'],
         },
-        grid: { left: 8, right: 8, top: 28, bottom: 8, containLabel: true },
+        grid: { left: 8, right: 8, top: 26, bottom: 4, containLabel: true },
         xAxis: {
             type: 'category',
             data: timeline.labels || [],
@@ -139,23 +170,15 @@ const renderTimeline = (el, timeline, i18n, muted, accent, secondary) => {
 const renderAging = (el, items, muted, accent, danger) => {
     const labels = items.map((item) => item.label);
     const values = items.map((item) => Number(item.value || 0));
-    const chart = echarts.init(el);
+    const colors = values.map((_, index) => (index === values.length - 1 ? danger : accent));
+    const chart = echarts.init(el, null, chartOpts());
 
     chart.setOption({
         tooltip: { trigger: 'axis' },
-        grid: { left: 8, right: 8, top: 24, bottom: 8, containLabel: true },
+        grid: { left: 8, right: 8, top: 20, bottom: 4, containLabel: true },
         xAxis: { type: 'category', data: labels, ...baseAxis(muted), splitLine: { show: false } },
         yAxis: { type: 'value', name: 'Casos', nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
-        series: [
-            {
-                type: 'bar',
-                barWidth: 26,
-                data: values.map((value, index) => ({
-                    value,
-                    itemStyle: { color: index === values.length - 1 ? danger : accent, borderRadius: [3, 3, 0, 0] },
-                })),
-            },
-        ],
+        series: standingCylinders(values, colors),
     });
 
     return chart;
@@ -167,6 +190,8 @@ export function initIncidentCharts(config = {}) {
     if (!data || !host) {
         return;
     }
+
+    disposeHostCharts(host);
 
     const muted = cssVar('--pf-muted', '#6b7280');
     const accent = cssVar('--pf-accent', '#1a6572');
@@ -201,7 +226,15 @@ export function initIncidentCharts(config = {}) {
     }
 
     const resize = () => charts.forEach((chart) => chart.resize());
+    host.__niChartsResize = resize;
     window.addEventListener('resize', resize);
 
+    if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => resize());
+        observer.observe(host);
+        host.__niChartsRo = observer;
+    }
+
+    requestAnimationFrame(resize);
     host.__niCharts = charts;
 }
