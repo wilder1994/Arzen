@@ -241,35 +241,116 @@ const bindCloseStatusSelects = (root = document) => {
     });
 };
 
-const bindPreviewButtons = (root, i18n) => {
-    const frame = root.querySelector('#incident-preview-frame');
-    const empty = root.querySelector('#incident-preview-empty');
+const bindCaseActionTabs = (root = document) => {
+    root.querySelectorAll('[data-case-action-panel]').forEach((panel) => {
+        const tabs = [...panel.querySelectorAll('[data-case-action]')];
+        const panes = [...panel.querySelectorAll('[data-case-action-pane]')];
+        if (tabs.length === 0 || panes.length === 0) {
+            return;
+        }
 
+        const activate = (mode) => {
+            tabs.forEach((tab) => {
+                const on = tab.getAttribute('data-case-action') === mode;
+                tab.classList.toggle('is-active', on);
+                tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            panes.forEach((pane) => {
+                pane.hidden = pane.getAttribute('data-case-action-pane') !== mode;
+            });
+        };
+
+        tabs.forEach((tab) => {
+            tab.addEventListener('click', () => activate(tab.getAttribute('data-case-action') || 'follow'));
+        });
+
+        const initial = tabs.find((tab) => tab.classList.contains('is-active'))?.getAttribute('data-case-action') || 'follow';
+        activate(initial);
+    });
+};
+
+const closeIncidentPreview = () => {
+    const modal = document.getElementById('incident-preview-modal');
+    const frame = document.getElementById('incident-preview-frame');
+    const status = document.getElementById('incident-preview-status');
+    if (frame) {
+        frame.hidden = true;
+        frame.src = 'about:blank';
+    }
+    if (status) {
+        status.hidden = true;
+        status.textContent = '';
+    }
+    if (modal) {
+        modal.hidden = true;
+    }
+    document.body.classList.remove('overflow-hidden');
+};
+
+const openIncidentPreview = (url, name, i18n) => {
+    const modal = document.getElementById('incident-preview-modal');
+    const frame = document.getElementById('incident-preview-frame');
+    const status = document.getElementById('incident-preview-status');
+    const title = document.getElementById('incident-preview-title');
+    if (!modal || !frame) {
+        return;
+    }
+
+    if (title) {
+        title.textContent = name || i18n.previewTitle || 'Vista previa';
+    }
+
+    const looksPreviewable = String(url || '').toLowerCase().includes('/preview');
+    if (!looksPreviewable) {
+        frame.hidden = true;
+        frame.src = 'about:blank';
+        if (status) {
+            status.hidden = false;
+            status.textContent = i18n.previewUnavailable || 'Este formato no admite vista previa. Descárguelo para revisarlo.';
+        }
+    } else {
+        if (status) {
+            status.hidden = true;
+            status.textContent = '';
+        }
+        frame.hidden = false;
+        frame.src = url;
+    }
+
+    modal.hidden = false;
+    document.body.classList.add('overflow-hidden');
+};
+
+const bindPreviewButtons = (root, i18n) => {
     root.querySelectorAll('[data-incident-preview]').forEach((button) => {
         button.addEventListener('click', () => {
             const url = button.getAttribute('data-incident-preview');
-            if (!url || !frame) {
+            if (!url) {
                 return;
             }
-
-            const lower = url.toLowerCase();
-            const looksPreviewable = lower.includes('/preview');
-            if (!looksPreviewable) {
-                if (empty) {
-                    empty.hidden = false;
-                    empty.textContent = i18n.previewUnavailable || 'Este formato no admite vista previa.';
-                }
-                frame.hidden = true;
-                frame.removeAttribute('src');
-                return;
-            }
-
-            if (empty) {
-                empty.hidden = true;
-            }
-            frame.hidden = false;
-            frame.src = url;
+            openIncidentPreview(url, button.getAttribute('data-incident-preview-name') || '', i18n);
         });
+    });
+};
+
+const bindPreviewModalChrome = () => {
+    const modal = document.getElementById('incident-preview-modal');
+    if (!modal || modal.dataset.ready === '1') {
+        return;
+    }
+    modal.dataset.ready = '1';
+    modal.querySelectorAll('[data-incident-preview-close]').forEach((el) => {
+        el.addEventListener('click', () => closeIncidentPreview());
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modal.hidden) {
+            closeIncidentPreview();
+        }
+    });
+    window.addEventListener('close-modal', (event) => {
+        if (event.detail === 'weapon-incident-case') {
+            closeIncidentPreview();
+        }
     });
 };
 
@@ -303,6 +384,7 @@ const loadCase = async (config, incidentId) => {
         const html = await response.text();
         body.innerHTML = html;
         bindCloseStatusSelects(body);
+        bindCaseActionTabs(body);
         bindPreviewButtons(body, config.i18n || {});
 
         const panel = body.querySelector('[data-incident-case]');
@@ -329,6 +411,8 @@ const initReportsIncidents = () => {
     document.querySelectorAll('[data-weapon-picker]').forEach((picker) => initWeaponPicker(picker, i18n));
     initModalitySelects(config);
     bindCloseStatusSelects(document);
+    bindCaseActionTabs(document);
+    bindPreviewModalChrome();
 
     document.addEventListener('click', (event) => {
         const opener = event.target.closest('[data-open-case]');

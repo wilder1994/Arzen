@@ -24,6 +24,7 @@
     $closureOutcomeOptions = WeaponIncident::closureOutcomeOptionsForType($incident->type);
     $nowLocal = now()->format('Y-m-d\TH:i');
     $attachmentAccept = '.pdf,.doc,.docx,image/jpeg,image/png,image/webp';
+    $canClose = $isOpenIncident && auth()->user()?->can('close', $incident);
 
     $fileLabel = fn ($file): string => (string) (data_get($file, 'original_name') ?? data_get($file, 'name') ?? data_get($file, 'filename') ?? __('Adjunto'));
 
@@ -101,6 +102,7 @@
                             $eventTone = $eventToneMap[$update->event_type] ?? 'neutral';
                             $updateDownload = $update->attachmentFile ? route('weapon-incidents.updates.attachment', [$incident, $update]) : null;
                             $updatePreview = $update->attachmentFile ? $routeOrNull('weapon-incidents.updates.attachment.preview', [$incident, $update]) : null;
+                            $updateLabel = $update->attachmentFile ? $fileLabel($update->attachmentFile) : '';
                         @endphp
                         <article class="ni-timeline__item">
                             <span class="pf-dot ni-dot--{{ $eventTone }}" aria-hidden="true"></span>
@@ -119,7 +121,12 @@
                                     <span class="pf-cell-muted">{{ $update->creator?->name ?? __('Sistema') }}</span>
                                     @if ($updateDownload)
                                         @if ($updatePreview)
-                                            <button type="button" class="pf-link" data-incident-preview="{{ $updatePreview }}">{{ __('Vista previa') }}</button>
+                                            <button
+                                                type="button"
+                                                class="pf-link"
+                                                data-incident-preview="{{ $updatePreview }}"
+                                                data-incident-preview-name="{{ $updateLabel }}"
+                                            >{{ __('Vista previa') }}</button>
                                         @endif
                                         <a href="{{ $updateDownload }}" class="pf-link">{{ __('Descargar') }}</a>
                                     @endif
@@ -132,13 +139,15 @@
                 </div>
             </section>
 
-            <section class="ni-box">
-                <h4 class="ni-box__title">{{ __('Documentos') }}</h4>
+            <section class="ni-box ni-docs-box">
+                <div class="ni-docs-box__head">
+                    <h4 class="ni-box__title">{{ __('Documentos') }} · {{ $documents->count() }}</h4>
+                </div>
 
                 @if ($documents->isEmpty())
                     <p class="pf-empty">{{ __('Este expediente no tiene documentos.') }}</p>
                 @else
-                    <div class="pf-table ni-docs">
+                    <div class="pf-table ni-docs ni-docs--scroll">
                         @foreach ($documents as $document)
                             <div class="pf-row ni-doc-row">
                                 <div class="ni-stack">
@@ -147,7 +156,12 @@
                                 </div>
                                 <div class="pf-cell-r ni-actions">
                                     @if ($document['preview'])
-                                        <button type="button" class="pf-btn pf-btn--sm" data-incident-preview="{{ $document['preview'] }}">{{ __('Vista previa') }}</button>
+                                        <button
+                                            type="button"
+                                            class="pf-btn pf-btn--sm"
+                                            data-incident-preview="{{ $document['preview'] }}"
+                                            data-incident-preview-name="{{ $document['label'] }}"
+                                        >{{ __('Vista previa') }}</button>
                                     @endif
                                     <a href="{{ $document['download'] }}" class="pf-btn pf-btn--sm">{{ __('Descargar') }}</a>
                                 </div>
@@ -155,11 +169,6 @@
                         @endforeach
                     </div>
                 @endif
-
-                <div class="ni-preview" id="incident-preview">
-                    <p class="pf-empty" id="incident-preview-empty">{{ __('Seleccione un documento para previsualizarlo.') }}</p>
-                    <iframe id="incident-preview-frame" title="{{ __('Vista previa del documento') }}" src="about:blank" hidden></iframe>
-                </div>
             </section>
         </div>
 
@@ -178,108 +187,120 @@
 
             @can('update', $incident)
                 @if ($isOpenIncident)
-                    <form method="POST" action="{{ route('weapon-incidents.updates.store', $incident) }}" enctype="multipart/form-data" class="ni-box">
-                        @csrf
-                        <input type="hidden" name="return" value="{{ $returnPathValue }}">
-                        <input type="hidden" name="redirect_to" value="{{ $returnPathValue }}">
-                        <input type="hidden" name="focus_incident_id" value="{{ $incident->id }}">
-
-                        <h4 class="ni-box__title">{{ __('Seguimiento') }}</h4>
-
-                        <div class="ni-field">
-                            <label class="ni-field__label" for="incident_update_type_{{ $incident->id }}">{{ __('Tipo de seguimiento') }}</label>
-                            <select id="incident_update_type_{{ $incident->id }}" name="event_type" class="pf-select" required>
-                                <option value="">{{ __('Seleccione') }}</option>
-                                @foreach (WeaponIncidentUpdate::manualEventTypeOptions() as $value => $label)
-                                    <option value="{{ $value }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="ni-field">
-                            <label class="ni-field__label" for="incident_update_happened_at_{{ $incident->id }}">{{ __('Fecha y hora') }}</label>
-                            <input id="incident_update_happened_at_{{ $incident->id }}" name="happened_at" type="datetime-local" value="{{ $nowLocal }}" class="pf-input" required>
-                        </div>
-
-                        <div class="ni-field">
-                            <label class="ni-field__label" for="incident_update_status_{{ $incident->id }}">{{ __('Estado posterior') }}</label>
-                            <select id="incident_update_status_{{ $incident->id }}" name="status" class="pf-select">
-                                <option value="">{{ __('Conservar estado actual') }}</option>
-                                @foreach (WeaponIncident::initialStatusOptions() as $value => $label)
-                                    <option value="{{ $value }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="ni-field">
-                            <label class="ni-field__label" for="incident_update_note_{{ $incident->id }}">{{ __('Nota de seguimiento') }}</label>
-                            <textarea id="incident_update_note_{{ $incident->id }}" name="note" rows="3" maxlength="5000" class="pf-input pf-textarea"></textarea>
-                        </div>
-
-                        <div class="ni-field">
-                            <label class="ni-field__label" for="incident_update_attachments_{{ $incident->id }}">{{ __('Soportes') }}</label>
-                            <input id="incident_update_attachments_{{ $incident->id }}" name="attachments[]" type="file" multiple class="pf-input" accept="{{ $attachmentAccept }}">
-                        </div>
-
-                        <div class="ni-box__footer">
-                            <span class="pf-modal__note">{{ __('Usa recuperación cuando el arma aparezca. Si vuelve a control, cierra luego el expediente como resuelto.') }}</span>
-                            <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar seguimiento') }}</button>
-                        </div>
-                    </form>
-
-                    @can('close', $incident)
-                        <form method="POST" action="{{ route('weapon-incidents.close', $incident) }}" enctype="multipart/form-data" class="ni-box">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="return" value="{{ $returnPathValue }}">
-                            <input type="hidden" name="redirect_to" value="{{ $returnPathValue }}">
-                            <input type="hidden" name="focus_incident_id" value="{{ $incident->id }}">
-
-                            <h4 class="ni-box__title">{{ __('Cierre') }}</h4>
-
-                            <div class="ni-field">
-                                <label class="ni-field__label" for="incident_close_status_{{ $incident->id }}">{{ __('Estado final') }}</label>
-                                <select
-                                    id="incident_close_status_{{ $incident->id }}"
-                                    name="status"
-                                    class="pf-select"
-                                    data-close-status-select
-                                    data-target-outcome="incident_close_outcome_wrap_{{ $incident->id }}"
-                                    required
-                                >
-                                    <option value="{{ WeaponIncident::STATUS_RESOLVED }}" selected>{{ __('Cerrado') }}</option>
-                                    <option value="{{ WeaponIncident::STATUS_CANCELLED }}">{{ __('Cancelado') }}</option>
-                                </select>
-                                <p class="pf-modal__note">{{ __('Cancelado solo debe usarse para reportes errados, duplicados o anulados. Si el caso fue real, ciérralo como cerrado y define el resultado del cierre.') }}</p>
+                    <section class="ni-box ni-action" data-case-action-panel>
+                        <div class="ni-action__head">
+                            <h4 class="ni-box__title">{{ __('Acción del caso') }}</h4>
+                            <div class="pf-segmented" role="tablist" aria-label="{{ __('Acción del caso') }}">
+                                <button type="button" class="is-active" data-case-action="follow" aria-selected="true">{{ __('Seguimiento') }}</button>
+                                @if ($canClose)
+                                    <button type="button" data-case-action="close" aria-selected="false">{{ __('Cierre') }}</button>
+                                @endif
                             </div>
+                        </div>
 
-                            <div class="ni-field" id="incident_close_outcome_wrap_{{ $incident->id }}" data-close-outcome-wrap>
-                                <label class="ni-field__label" for="incident_close_outcome_{{ $incident->id }}">{{ __('Resultado del cierre') }}</label>
-                                <select id="incident_close_outcome_{{ $incident->id }}" name="closure_outcome" class="pf-select" data-close-outcome-select required>
-                                    <option value="">{{ __('Seleccione') }}</option>
-                                    @foreach ($closureOutcomeOptions as $value => $label)
-                                        <option value="{{ $value }}" @selected($incident->closure_outcome === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                                <p class="pf-modal__note">{{ __('Este resultado define si el arma vuelve a operación o permanece fuera de servicio después del cierre.') }}</p>
-                            </div>
+                        <div data-case-action-pane="follow">
+                            <form method="POST" action="{{ route('weapon-incidents.updates.store', $incident) }}" enctype="multipart/form-data" class="ni-action__form">
+                                @csrf
+                                <input type="hidden" name="return" value="{{ $returnPathValue }}">
+                                <input type="hidden" name="redirect_to" value="{{ $returnPathValue }}">
+                                <input type="hidden" name="focus_incident_id" value="{{ $incident->id }}">
 
-                            <div class="ni-field">
-                                <label class="ni-field__label" for="incident_resolution_note_{{ $incident->id }}">{{ __('Nota de cierre') }}</label>
-                                <textarea id="incident_resolution_note_{{ $incident->id }}" name="resolution_note" rows="3" maxlength="5000" class="pf-input pf-textarea"></textarea>
-                            </div>
+                                <div class="ni-field">
+                                    <label class="ni-field__label" for="incident_update_type_{{ $incident->id }}">{{ __('Tipo de seguimiento') }}</label>
+                                    <select id="incident_update_type_{{ $incident->id }}" name="event_type" class="pf-select" required>
+                                        <option value="">{{ __('Seleccione') }}</option>
+                                        @foreach (WeaponIncidentUpdate::manualEventTypeOptions() as $value => $label)
+                                            <option value="{{ $value }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
 
-                            <div class="ni-field">
-                                <label class="ni-field__label" for="incident_close_attachments_{{ $incident->id }}">{{ __('Soporte de cierre') }}</label>
-                                <input id="incident_close_attachments_{{ $incident->id }}" name="attachments[]" type="file" multiple class="pf-input" accept="{{ $attachmentAccept }}">
-                            </div>
+                                <div class="ni-field">
+                                    <label class="ni-field__label" for="incident_update_happened_at_{{ $incident->id }}">{{ __('Fecha y hora') }}</label>
+                                    <input id="incident_update_happened_at_{{ $incident->id }}" name="happened_at" type="datetime-local" value="{{ $nowLocal }}" class="pf-input" required>
+                                </div>
 
-                            <div class="ni-box__footer">
-                                <span class="pf-modal__note">{{ __('Si el arma ya fue localizada y quedó bajo control, primero registra la recuperación y después cierra el expediente.') }}</span>
-                                <button type="submit" class="pf-btn pf-btn--primary">{{ __('Cerrar expediente') }}</button>
+                                <div class="ni-field">
+                                    <label class="ni-field__label" for="incident_update_status_{{ $incident->id }}">{{ __('Estado posterior') }}</label>
+                                    <select id="incident_update_status_{{ $incident->id }}" name="status" class="pf-select">
+                                        <option value="">{{ __('Conservar estado actual') }}</option>
+                                        @foreach (WeaponIncident::initialStatusOptions() as $value => $label)
+                                            <option value="{{ $value }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div class="ni-field">
+                                    <label class="ni-field__label" for="incident_update_note_{{ $incident->id }}">{{ __('Nota de seguimiento') }}</label>
+                                    <textarea id="incident_update_note_{{ $incident->id }}" name="note" rows="3" maxlength="5000" class="pf-input pf-textarea"></textarea>
+                                </div>
+
+                                <div class="ni-field">
+                                    <label class="ni-field__label" for="incident_update_attachments_{{ $incident->id }}">{{ __('Soportes') }}</label>
+                                    <input id="incident_update_attachments_{{ $incident->id }}" name="attachments[]" type="file" multiple class="pf-input" accept="{{ $attachmentAccept }}">
+                                </div>
+
+                                <div class="ni-box__footer">
+                                    <span class="pf-modal__note">{{ __('Usa recuperación cuando el arma aparezca. Si vuelve a control, cierra luego el expediente como resuelto.') }}</span>
+                                    <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar seguimiento') }}</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        @if ($canClose)
+                            <div data-case-action-pane="close" hidden>
+                                <form method="POST" action="{{ route('weapon-incidents.close', $incident) }}" enctype="multipart/form-data" class="ni-action__form">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="return" value="{{ $returnPathValue }}">
+                                    <input type="hidden" name="redirect_to" value="{{ $returnPathValue }}">
+                                    <input type="hidden" name="focus_incident_id" value="{{ $incident->id }}">
+
+                                    <div class="ni-field">
+                                        <label class="ni-field__label" for="incident_close_status_{{ $incident->id }}">{{ __('Estado final') }}</label>
+                                        <select
+                                            id="incident_close_status_{{ $incident->id }}"
+                                            name="status"
+                                            class="pf-select"
+                                            data-close-status-select
+                                            data-target-outcome="incident_close_outcome_wrap_{{ $incident->id }}"
+                                            required
+                                        >
+                                            <option value="{{ WeaponIncident::STATUS_RESOLVED }}" selected>{{ __('Cerrado') }}</option>
+                                            <option value="{{ WeaponIncident::STATUS_CANCELLED }}">{{ __('Cancelado') }}</option>
+                                        </select>
+                                        <p class="pf-modal__note">{{ __('Cancelado solo debe usarse para reportes errados, duplicados o anulados. Si el caso fue real, ciérralo como cerrado y define el resultado del cierre.') }}</p>
+                                    </div>
+
+                                    <div class="ni-field" id="incident_close_outcome_wrap_{{ $incident->id }}" data-close-outcome-wrap>
+                                        <label class="ni-field__label" for="incident_close_outcome_{{ $incident->id }}">{{ __('Resultado del cierre') }}</label>
+                                        <select id="incident_close_outcome_{{ $incident->id }}" name="closure_outcome" class="pf-select" data-close-outcome-select required>
+                                            <option value="">{{ __('Seleccione') }}</option>
+                                            @foreach ($closureOutcomeOptions as $value => $label)
+                                                <option value="{{ $value }}" @selected($incident->closure_outcome === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                        <p class="pf-modal__note">{{ __('Este resultado define si el arma vuelve a operación o permanece fuera de servicio después del cierre.') }}</p>
+                                    </div>
+
+                                    <div class="ni-field">
+                                        <label class="ni-field__label" for="incident_resolution_note_{{ $incident->id }}">{{ __('Nota de cierre') }}</label>
+                                        <textarea id="incident_resolution_note_{{ $incident->id }}" name="resolution_note" rows="3" maxlength="5000" class="pf-input pf-textarea"></textarea>
+                                    </div>
+
+                                    <div class="ni-field">
+                                        <label class="ni-field__label" for="incident_close_attachments_{{ $incident->id }}">{{ __('Soporte de cierre') }}</label>
+                                        <input id="incident_close_attachments_{{ $incident->id }}" name="attachments[]" type="file" multiple class="pf-input" accept="{{ $attachmentAccept }}">
+                                    </div>
+
+                                    <div class="ni-box__footer">
+                                        <span class="pf-modal__note">{{ __('Si el arma ya fue localizada y quedó bajo control, primero registra la recuperación y después cierra el expediente.') }}</span>
+                                        <button type="submit" class="pf-btn pf-btn--primary">{{ __('Cerrar expediente') }}</button>
+                                    </div>
+                                </form>
                             </div>
-                        </form>
-                    @endcan
+                        @endif
+                    </section>
                 @else
                     <div class="wd-flash wd-flash--ok" role="status">
                         <p class="wd-flash__title">{{ __('Expediente cerrado') }}</p>

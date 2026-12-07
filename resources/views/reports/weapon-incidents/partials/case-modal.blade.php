@@ -20,3 +20,15 @@
         </span>
     </div>
 </x-modal>
+
+<div id="incident-preview-modal" class="ni-preview-modal" hidden>
+    <button type="button" class="ni-preview-modal__backdrop" data-incident-preview-close aria-label="{{ __('Cerrar') }}"></button>
+    <div class="ni-preview-modal__panel" role="dialog" aria-modal="true" aria-labelledby="incident-preview-title">
+        <div class="ni-preview-modal__bar">
+            <strong id="incident-preview-title" class="ni-preview-modal__name">{{ __('Vista previa') }}</strong>
+            <button type="button" class="pf-btn pf-btn--sm" data-incident-preview-close>{{ __('Cerrar') }}</button>
+        </div>
+        <p id="incident-preview-status" class="ni-preview-modal__status" hidden></p>
+        <iframe id="incident-preview-frame" class="ni-preview-modal__frame" title="{{ __('Vista previa del documento') }}" src="about:blank" hidden></iframe>
+    </div>
+</div>

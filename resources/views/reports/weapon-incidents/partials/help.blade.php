@@ -26,8 +26,8 @@
             'title' => __('Gestionar un caso y sus documentos'),
             'where' => __('Botón Gestionar o Ver caso'),
             'steps' => [
-                __('Abre el expediente con el resumen, la actividad y los documentos del caso.'),
-                __('Guardar seguimiento registra hitos como recuperación o reintegración, con soportes opcionales.'),
+                __('Abre el expediente con la actividad y los documentos (lista con scroll; la vista previa sale en un modal centrado).'),
+                __('En Acción del caso elija Seguimiento o Cierre. El seguimiento registra hitos como recuperación, con soportes opcionales.'),
                 __('Cerrar expediente exige definir el resultado del cierre; un expediente cerrado se puede reabrir.'),
                 __('Use Vista previa para revisar un documento sin salir del caso o Descargar para guardarlo.'),
             ],
