@@ -258,6 +258,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('module:transfers')->group(function () {
         Route::get('/transfers', [WeaponTransferController::class, 'index'])->name('transfers.index');
+        Route::get('/transfers/history', [WeaponTransferController::class, 'history'])->name('transfers.history');
         Route::post('/transfers/bulk', [WeaponTransferController::class, 'bulkStore'])->name('transfers.bulk');
         Route::patch('/transfers/{transfer}/accept', [WeaponTransferController::class, 'accept'])->name('transfers.accept');
         Route::patch('/transfers/{transfer}/cancel', [WeaponTransferController::class, 'cancel'])->name('transfers.cancel');

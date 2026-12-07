@@ -6,6 +6,7 @@ import './bootstrap';
 import './dashboard';
 import './realtime-portfolio-sync';
 import './realtime-weapons-sync';
+import './realtime-transfers-sync';
 import './realtime-posts-workers-sync';
 import './reports-incidents';
 import './nav-notifications-realtime';
@@ -39,6 +40,20 @@ document.addEventListener('DOMContentLoaded', () => {
         import('./worker-places.js').then(({ initWorkerPlaces }) => {
             initWorkerPlaces(workerPlaces);
         });
+    }
+
+    if (document.getElementById('transfers-config')) {
+        import('./transfers-page.js').then(({ initTransfersPage }) => {
+            initTransfersPage();
+        });
+
+        const historyRoot = document.querySelector('[data-transfers-history]');
+        if (historyRoot) {
+            const config = JSON.parse(document.getElementById('transfers-config').textContent || '{}');
+            import('./transfers-history.js').then(({ initTransfersHistory }) => {
+                initTransfersHistory(historyRoot, config.i18n ?? {});
+            });
+        }
     }
 
     const alertsPage = document.querySelector('[data-alerts-page]');

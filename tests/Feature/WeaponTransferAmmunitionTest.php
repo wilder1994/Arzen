@@ -242,12 +242,15 @@ class WeaponTransferAmmunitionTest extends TestCase
         $movements = \App\Models\ProviderMovement::query()->where('weapon_transfer_id', $transfer->id)->get();
         $this->assertTrue($movements->contains(fn ($m) => $m->direction === 'in' && $m->post_id === $destination->id && (int) $m->quantity === 2));
 
-        $this->actingAs($sender)
-            ->get(route('transfers.index'))
+        $history = $this->actingAs($sender)
+            ->getJson(route('transfers.history'))
             ->assertOk()
-            ->assertSee('Aguila')
-            ->assertSee('Caja destino')
-            ->assertSee('Caja origen');
+            ->assertJsonPath('total', 1)
+            ->json('html');
+
+        $this->assertStringContainsString('Aguila', $history);
+        $this->assertStringContainsString('Caja destino', $history);
+        $this->assertStringContainsString('Caja origen', $history);
     }
 
     public function test_ammunition_stock_and_weapon_lines_never_overlap(): void

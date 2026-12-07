@@ -101,6 +101,26 @@ class WeaponTransfer extends Model
         return $this->belongsTo(User::class, 'answered_by');
     }
 
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_ACCEPTED => __('Aceptada'),
+            self::STATUS_REJECTED => __('Rechazada'),
+            self::STATUS_CANCELLED => __('Cancelada'),
+            default => __('Pendiente'),
+        };
+    }
+
+    public function statusDotClass(): string
+    {
+        return match ($this->status) {
+            self::STATUS_ACCEPTED => 'pf-dot--ok',
+            self::STATUS_REJECTED => 'pf-dot--lock',
+            self::STATUS_PENDING => 'pf-dot--accent',
+            default => '',
+        };
+    }
+
     public function isForMaintenance(): bool
     {
         return (bool) $this->for_maintenance;

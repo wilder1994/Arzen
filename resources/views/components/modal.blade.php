@@ -3,6 +3,7 @@
     'show' => false,
     'maxWidth' => '2xl',
     'bodyScroll' => true,
+    'variant' => 'default',
 ])
 
 @php
@@ -18,6 +19,10 @@ $maxWidth = [
     '6xl' => 'sm:max-w-6xl',
     '7xl' => 'sm:max-w-7xl',
 ][$maxWidth];
+
+$isCompact = $variant === 'pf';
+$scrimClass = $isCompact ? 'pf-modal-scrim' : 'absolute inset-0 bg-gray-500 opacity-75';
+$panelSurfaceClass = $isCompact ? 'pf pf-modal-panel' : 'rounded-lg bg-white shadow-xl';
 
 $panelHeightClass = $bodyScroll
     ? 'max-h-[calc(100vh-2rem)] sm:max-h-[calc(100vh-3rem)]'
@@ -69,12 +74,12 @@ $panelHeightClass = $bodyScroll
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
     >
-        <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+        <div class="{{ $scrimClass }}"></div>
     </div>
 
     <div
         x-show="show"
-        class="flex w-full flex-col overflow-hidden rounded-lg bg-white shadow-xl transform transition-all sm:w-full {{ $maxWidth }} {{ $panelHeightClass }}"
+        class="flex w-full flex-col overflow-hidden {{ $panelSurfaceClass }} transform transition-all sm:w-full {{ $maxWidth }} {{ $panelHeightClass }}"
         x-transition:enter="ease-out duration-300"
         x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
         x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
