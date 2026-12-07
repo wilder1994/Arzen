@@ -24,6 +24,11 @@ final class FieldAccessSchedule
     {
         $at = self::at($at);
         $day = (int) $at->day;
+        $startsOn = self::startDate($user);
+
+        if ($startsOn !== null && $at->startOfDay()->lessThan($startsOn)) {
+            return false;
+        }
 
         return self::monthIsDue($user, $at)
             && $day >= (int) $user->field_day_start
@@ -63,20 +68,16 @@ final class FieldAccessSchedule
                 continue;
             }
 
-            $start = $month->day(min((int) $user->field_day_start, $month->daysInMonth))->startOfDay();
-            $end = $month->day(min((int) $user->field_day_end, $month->daysInMonth))->endOfDay();
+            $window = self::windowFor($user, $month);
+            $start = $window['start'];
+            $end = $window['end'];
 
-            if ($end->greaterThanOrEqualTo($at)) {
+            if ($end->greaterThanOrEqualTo($start) && $end->greaterThanOrEqualTo($at)) {
                 return ['start' => $start, 'end' => $end];
             }
         }
 
-        $month = $cursor->addMonthsNoOverflow(self::periodMonths($user));
-
-        return [
-            'start' => $month->day(min((int) $user->field_day_start, $month->daysInMonth))->startOfDay(),
-            'end' => $month->day(min((int) $user->field_day_end, $month->daysInMonth))->endOfDay(),
-        ];
+        return self::windowFor($user, $cursor->addMonthsNoOverflow(self::periodMonths($user)));
     }
 
     /**
@@ -107,11 +108,15 @@ final class FieldAccessSchedule
     public static function windowFor(User $user, ?CarbonInterface $at = null): array
     {
         $month = self::at($at)->startOfMonth();
+        $start = $month->day(min((int) $user->field_day_start, $month->daysInMonth))->startOfDay();
+        $end = $month->day(min((int) $user->field_day_end, $month->daysInMonth))->endOfDay();
+        $startsOn = self::startDate($user);
 
-        return [
-            'start' => $month->day(min((int) $user->field_day_start, $month->daysInMonth))->startOfDay(),
-            'end' => $month->day(min((int) $user->field_day_end, $month->daysInMonth))->endOfDay(),
-        ];
+        if ($startsOn !== null && $start->lessThan($startsOn) && $startsOn->isSameMonth($month)) {
+            $start = $startsOn;
+        }
+
+        return ['start' => $start, 'end' => $end];
     }
 
     public static function describe(User $user): string
@@ -123,6 +128,14 @@ final class FieldAccessSchedule
             'start' => (int) $user->field_day_start,
             'end' => (int) $user->field_day_end,
         ]);
+    }
+
+    /**
+     * Primer día en que el usuario puede subir fotos (fecha elegida en el calendario del programador).
+     */
+    public static function startDate(User $user): ?CarbonImmutable
+    {
+        return $user->field_period_start ? CarbonImmutable::instance($user->field_period_start)->startOfDay() : null;
     }
 
     private static function anchor(User $user): CarbonImmutable

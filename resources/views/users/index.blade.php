@@ -1,20 +1,30 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <h2 class="sj-section-header__title">{{ __('Usuarios') }}</h2>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Usuarios') }}</h2>
+                <span class="pf-head__sub">{{ __('Plataforma y campo, con su rol y acceso.') }}</span>
             </div>
 
-            <div class="sj-section-header__actions">
-                <a href="{{ route('users.create') }}" class="sj-ui-btn sj-ui-btn--primary">
-                    {{ __('Nuevo usuario') }}
-                </a>
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $stats['total'] }}</span>
+                    <span class="pf-keystats__label">{{ __('usuarios') }}</span>
+                </span>
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $stats['active'] }}</span>
+                    <span class="pf-keystats__label">{{ __('activos') }}</span>
+                </span>
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $stats['field'] }}</span>
+                    <span class="pf-keystats__label">{{ __('de campo') }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
     {{-- Delimitar x-data con comillas simples: @json() añade " y rompe un atributo x-data="..." --}}
-    <div class="py-8" x-data='{
+    <div class="py-4" x-data='{
         showClientsModal: false,
         modalUserName: "",
         modalClients: [],
@@ -25,151 +35,131 @@
             this.modalSeesAll = !!seesAll;
             this.showClientsModal = true;
         }
-    }'>
-        <div class="sj-page-shell sj-page-shell--wide space-y-6">
-            @if ($errors->has('email'))
-                <div class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-                    {{ $errors->first('email') }}
-                </div>
-            @endif
-            @if (session('generated_temporary_password'))
-                <div
-                    class="rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 space-y-3"
-                    x-data="{ copied: false }"
-                >
-                    @if (session('status'))
-                        <p class="font-medium">{{ session('status') }}</p>
+    }' @keydown.escape.window="showClientsModal = false">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd rv">
+                @if ($errors->has('email'))
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first('email') }}</p></div>
+                @endif
+
+                @if (session('generated_temporary_password'))
+                    <div class="wd-flash wd-flash--warn" role="status" x-data="{ copied: false }">
+                        @if (session('status'))
+                            <p class="wd-flash__title">{{ session('status') }}</p>
+                        @endif
+                        <p>{{ __('Contraseña temporal (cópiela ahora; no se volverá a mostrar)') }}</p>
+                        <p style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.35rem;">
+                            <code id="sj-temp-user-password" style="font-size: 0.75rem; word-break: break-all;">{{ session('generated_temporary_password') }}</code>
+                            <button
+                                type="button"
+                                class="pf-btn"
+                                @click="
+                                    const el = document.getElementById('sj-temp-user-password');
+                                    if (el) { navigator.clipboard.writeText(el.textContent.trim()); copied = true; setTimeout(() => copied = false, 2000); }
+                                "
+                            >
+                                <span x-text='copied ? @json(__("Copiado")) : @json(__("Copiar"))'></span>
+                            </button>
+                        </p>
+                    </div>
+                @elseif (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+
+                <form method="GET" action="{{ route('users.index') }}" class="pf-toolbar">
+                    <label class="pf-search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Nombre, correo o documento…') }}" aria-label="{{ __('Buscar usuarios') }}">
+                    </label>
+                    <select name="rol" class="pf-select" aria-label="{{ __('Filtrar por rol') }}" onchange="this.form.submit()">
+                        <option value="">{{ __('Todos los roles') }}</option>
+                        @foreach ($roles as $value => $label)
+                            <option value="{{ $value }}" @selected($roleFilter === $value)>{{ $label }}</option>
+                        @endforeach
+                        <option value="field" @selected($roleFilter === 'field')>{{ __('Campo') }}</option>
+                    </select>
+                    @if ($search !== '' || $roleFilter !== '')
+                        <a href="{{ route('users.index') }}" class="pf-link">{{ __('Limpiar') }}</a>
                     @endif
-                    <p>{{ __('Contraseña temporal (cópiela ahora; no se volverá a mostrar)') }}</p>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <code id="sj-temp-user-password" class="flex-1 min-w-[12rem] rounded bg-white px-3 py-2 text-xs tracking-wide border border-amber-100 break-all">
-                            {{ session('generated_temporary_password') }}
-                        </code>
-                        <button
-                            type="button"
-                            class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm"
-                            @click="
-                                const el = document.getElementById('sj-temp-user-password');
-                                if (el) { navigator.clipboard.writeText(el.textContent.trim()); copied = true; setTimeout(() => copied = false, 2000); }
-                            "
-                        >
-                            <span x-text='copied ? @json(__("Copiado")) : @json(__("Copiar"))'></span>
-                        </button>
-                    </div>
-                </div>
-            @elseif (session('status'))
-                <div class="rounded bg-green-50 p-3 text-sm text-green-700">
-                    {{ session('status') }}
-                </div>
-            @endif
+                    <span class="pf-toolbar__spacer"></span>
+                    <a href="{{ route('users.create') }}" class="pf-btn pf-btn--primary">{{ __('Nuevo usuario') }}</a>
+                </form>
 
-            <div class="sj-ui-card overflow-hidden">
-                <div class="sj-ui-card__body p-4">
-                    <div class="sj-table-wrap">
-                        <table class="sj-table sj-table--align-left sj-table--compact sj-user-list">
-                            <thead>
-                                <tr>
-                                    <th>{{ __('Nombre') }}</th>
-                                    <th>{{ __('Correo') }}</th>
-                                    <th>{{ __('Rol') }}</th>
-                                    <th>{{ __('Cargo') }}</th>
-                                    <th class="sj-user-list__clients">{{ __('Clientes') }}</th>
-                                    <th class="sj-user-list__state">{{ __('Estado') }}</th>
-                                    <th>{{ __('Acciones') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($users as $user)
-                                    <tr>
-                                        <td>{{ $user->name }}</td>
-                                        <td>{{ $user->email }}</td>
-                                        <td>{{ $user->isField() ? __('Campo') : ($roles[$user->role] ?? $user->role) }}</td>
-                                        <td>{{ $user->isField() ? \App\Support\FieldAccessSchedule::describe($user) : ($user->position?->name ?? '—') }}</td>
-                                        <td class="sj-user-list__clients">
-                                            <button
-                                                type="button"
-                                                class="sj-ui-link"
-                                                @click='openClientsModal(@json($user->name), @json($user->clients->pluck("name")->values()->all()), @json($user->isAdmin()))'
-                                            >
-                                                {{ $user->isAdmin() ? __('Todos') : $user->clients->count() }}
-                                            </button>
-                                        </td>
-                                        <td class="sj-user-list__state">
-                                            <form method="POST" action="{{ route('users.status', $user) }}">
-                                                @csrf
-                                                @method('PATCH')
-                                                <label class="sj-switch">
-                                                    <input
-                                                        type="checkbox"
-                                                        name="is_active"
-                                                        value="1"
-                                                        @checked($user->is_active)
-                                                        aria-label="{{ $user->is_active ? __('Activo') : __('Inactivo') }}"
-                                                        onchange="this.form.submit()"
-                                                    >
-                                                    <span class="sj-switch__track"></span>
-                                                </label>
-                                            </form>
-                                        </td>
-                                        <td>
-                                            <div class="sj-user-list__actions">
-                                                <a href="{{ route('users.edit', $user) }}" class="sj-ui-link">{{ __('Editar') }}</a>
-                                                <form method="POST" action="{{ route('users.destroy', $user) }}" data-confirm="{{ __('¿Eliminar usuario?') }}" data-confirm-tone="danger">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button class="sj-ui-link sj-ui-link--danger">{{ __('Eliminar') }}</button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="sj-user-list__empty">{{ __('Sin usuarios registrados.') }}</td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
+                <div class="pf-table">
+                    <div class="pf-row pf-row--head rv-row us-row">
+                        <span>{{ __('Nombre') }}</span>
+                        <span>{{ __('Rol') }}</span>
+                        <span>{{ __('Cargo / programación') }}</span>
+                        <span class="pf-cell-r">{{ __('Clientes') }}</span>
+                        <span>{{ __('Estado') }}</span>
+                        <span></span>
                     </div>
 
-                    <div class="mt-4">
-                        {{ $users->links() }}
-                    </div>
+                    @forelse ($users as $user)
+                        <div class="pf-row rv-row us-row">
+                            <span class="rv-cell-stack">
+                                <span><strong>{{ $user->name }}</strong></span>
+                                <span class="pf-cell-muted">{{ $user->email }}</span>
+                            </span>
+                            <span>
+                                <span class="pf-tag">{{ $user->isField() ? __('Campo') : ($roles[$user->role] ?? $user->role) }}</span>
+                            </span>
+                            <span class="pf-cell-trunc pf-cell-muted" title="{{ $user->isField() ? \App\Support\FieldAccessSchedule::describe($user) : '' }}">
+                                {{ $user->isField() ? \App\Support\FieldAccessSchedule::describe($user) : ($user->position?->name ?? '—') }}
+                            </span>
+                            <span class="pf-cell-r">
+                                <button
+                                    type="button"
+                                    class="pf-link"
+                                    @click='openClientsModal(@json($user->name), @json($user->clients->pluck("name")->values()->all()), @json($user->isAdmin()))'
+                                >
+                                    {{ $user->isAdmin() ? __('Todos') : $user->clients->count() }}
+                                </button>
+                            </span>
+                            <span>
+                                <form method="POST" action="{{ route('users.status', $user) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="is_active" value="{{ $user->is_active ? 0 : 1 }}">
+                                    <button type="submit" class="pf-state" style="background: transparent; border: 0; cursor: pointer; padding: 0;" title="{{ $user->is_active ? __('Clic para desactivar') : __('Clic para activar') }}" aria-label="{{ $user->is_active ? __('Activo') : __('Inactivo') }}">
+                                        <i class="pf-dot {{ $user->is_active ? 'pf-dot--ok' : '' }}"></i>
+                                        {{ $user->is_active ? __('Activo') : __('Inactivo') }}
+                                    </button>
+                                </form>
+                            </span>
+                            <span class="rv-actions">
+                                <a href="{{ route('users.edit', $user) }}" class="pf-link">{{ __('Editar') }}</a>
+                                <form method="POST" action="{{ route('users.destroy', $user) }}" data-confirm="{{ __('¿Eliminar usuario?') }}" data-confirm-tone="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="pf-link" style="color: var(--pf-lock)">{{ __('Eliminar') }}</button>
+                                </form>
+                            </span>
+                        </div>
+                    @empty
+                        <div class="pf-empty">{{ __('Sin usuarios registrados.') }}</div>
+                    @endforelse
                 </div>
-            </div>
+
+                <div class="mt-3">{{ $users->links() }}</div>
+            </section>
         </div>
 
-        <div
-            x-show="showClientsModal"
-            x-cloak
-            x-transition.opacity
-            class="fixed inset-0 z-[1300] flex items-center justify-center bg-black/50 p-4"
-            @click.self="showClientsModal = false"
-        >
-            <div class="w-full max-w-lg rounded-lg bg-white shadow-xl">
-                <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                    <h3 class="sj-type-section text-gray-900">
-                        {{ __('Clientes asignados') }}:
-                        <span class="font-medium" x-text="modalUserName"></span>
-                    </h3>
-                    <button
-                        type="button"
-                        class="text-lg leading-none text-gray-500 hover:text-gray-700"
-                        @click="showClientsModal = false"
-                        aria-label="{{ __('Cerrar') }}"
-                    >
-                        X
-                    </button>
+        <div class="pf-modal wd" x-show="showClientsModal" x-cloak role="dialog" aria-modal="true">
+            <div class="pf-modal__backdrop" @click="showClientsModal = false"></div>
+            <div class="pf pf-modal__dialog pf-modal__dialog--md">
+                <div class="pf-modal__header">
+                    <h3 class="pf-modal__title">{{ __('Clientes asignados') }} <small x-text="modalUserName"></small></h3>
+                    <button type="button" class="pf-modal__close" @click="showClientsModal = false" aria-label="{{ __('Cerrar') }}">&times;</button>
                 </div>
-                <div class="max-h-80 overflow-y-auto px-5 py-4">
-                    <p class="text-sm text-gray-700" x-show="modalSeesAll">{{ __('Ve todos los clientes.') }}</p>
-                    <ul class="space-y-2 text-sm text-gray-700" x-show="!modalSeesAll && modalClients.length > 0">
+                <div class="pf-modal__body">
+                    <p class="pf-modal__note" x-show="modalSeesAll">{{ __('Ve todos los clientes.') }}</p>
+                    <div class="pf-table" x-show="!modalSeesAll && modalClients.length > 0">
                         <template x-for="(clientName, idx) in modalClients" :key="idx">
-                            <li class="rounded border border-gray-200 px-3 py-2" x-text="clientName"></li>
+                            <div class="pf-row" style="min-height: 1.75rem;"><span x-text="clientName"></span></div>
                         </template>
-                    </ul>
-                    <p class="text-sm text-gray-500" x-show="!modalSeesAll && modalClients.length === 0">
-                        {{ __('Sin clientes asignados.') }}
-                    </p>
+                    </div>
+                    <p class="pf-modal__note" x-show="!modalSeesAll && modalClients.length === 0">{{ __('Sin clientes asignados.') }}</p>
                 </div>
             </div>
         </div>

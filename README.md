@@ -1043,7 +1043,7 @@ El campo usa una cuenta `users.account_kind = field`. El staff solo revisa.
 
 **Programador, entrega, aceptación e informes** (migración `2026_12_07_000001_revista_programador_entregas_informes.php`, tests `RevistaWorkflowTest`):
 
-- **Programador** (`users.field_period_months` 1–12, `field_period_start`): el campo solo sube fotos en los meses que le tocan (`App\Support\FieldAccessSchedule`) y dentro del rango de días.
+- **Programador** (botones Frecuencia y Calendario en Usuarios; modal con frecuencia mensual o cada N meses, rango de días y calendario para el primer día de inicio; `users.field_period_months` 1–12, `field_period_start` = fecha exacta de inicio, antes de la cual el campo no puede subir fotos): el campo solo sube fotos en los meses que le tocan (`App\Support\FieldAccessSchedule`) y dentro del rango de días.
 - **Listado** `/revista-armas`: búsqueda, filtros (estado, usuario de campo, impronta), Excel FO-OP-03 vacío o con datos (selección o filtro) y aceptación masiva.
 - **Revistas recibidas** `/revista-armas/entrega`: staff sube el PDF de la revista por usuario de campo y periodo (`revista_deliveries`) y ve la lista de chequeo. El periodo lo marca el programador de cada usuario (no siempre es mensual). El PDF **no** marca la impronta.
 - **Impronta**: la columna se marca solo al aceptar la foto de impronta del campo (`WeaponPhotoStagingService::approve`); ya no hay marcado manual.

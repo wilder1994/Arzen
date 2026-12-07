@@ -269,8 +269,8 @@ class RevistaWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Admin Unico')
             ->assertSee(__('Frecuencia'))
-            ->assertSee(__('Días habilitados'))
-            ->assertSee(__('Primer ciclo desde'))
+            ->assertSee(__('Calendario'))
+            ->assertSee(__('Programar subida de fotos'))
             ->assertDontSee(__('Días de cada mes'));
 
         $this->actingAs($admin)->post(route('users.store'), [
@@ -365,6 +365,62 @@ class RevistaWorkflowTest extends TestCase
 
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, 2);
         \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, fn ($mail) => $mail->extension && $mail->endsOn === '09/03/2026');
+    }
+
+    public function test_exact_start_date_gates_the_schedule_and_drives_the_cycle(): void
+    {
+        $user = User::factory()->create([
+            'account_kind' => User::KIND_FIELD,
+            'field_day_start' => 1,
+            'field_day_end' => 10,
+            'field_period_months' => 2,
+            'field_period_start' => '2026-03-05',
+        ]);
+
+        $this->assertFalse(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-03-04')));
+        $this->assertTrue(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-03-05')));
+        $this->assertTrue(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-03-10')));
+        $this->assertFalse(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-04-05')));
+        $this->assertTrue(FieldAccessSchedule::isOpen($user, \Carbon\Carbon::parse('2026-05-02')));
+
+        $window = FieldAccessSchedule::windowFor($user, \Carbon\Carbon::parse('2026-03-20'));
+        $this->assertSame('2026-03-05', $window['start']->toDateString());
+
+        $late = User::factory()->create([
+            'account_kind' => User::KIND_FIELD,
+            'field_day_start' => 1,
+            'field_day_end' => 10,
+            'field_period_months' => 1,
+            'field_period_start' => '2026-03-15',
+        ]);
+        $next = FieldAccessSchedule::nextWindow($late, \Carbon\Carbon::parse('2026-03-15'));
+        $this->assertSame('2026-04-01', $next['start']->toDateString());
+    }
+
+    public function test_user_form_stores_exact_start_date_and_users_index_is_compact(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'account_kind' => User::KIND_FIELD,
+            'email' => 'fecha@arzen.test',
+            'field_owner_id' => $admin->id,
+            'field_day_start' => 3,
+            'field_day_end' => 8,
+            'field_period_months' => 3,
+            'field_period_start' => '2026-02-12',
+            'is_active' => '1',
+        ])->assertRedirect(route('users.index'));
+
+        $field = User::query()->where('email', 'fecha@arzen.test')->firstOrFail();
+        $this->assertSame('2026-02-12', $field->field_period_start->toDateString());
+
+        $this->actingAs($admin)->get(route('users.index'))
+            ->assertOk()->assertSee('fecha@arzen.test')->assertSee('Cada 3 meses')->assertDontSee('sj-user-list');
+        $this->actingAs($admin)->get(route('users.index', ['q' => 'no-existe-xyz']))
+            ->assertOk()->assertDontSee('fecha@arzen.test');
+        $this->actingAs($admin)->get(route('users.index', ['rol' => 'field']))
+            ->assertOk()->assertSee('fecha@arzen.test');
     }
     /**
      * @return array{0: User, 1: Weapon}

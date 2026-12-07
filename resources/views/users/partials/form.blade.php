@@ -18,7 +18,7 @@
         'dayStart' => (int) old('field_day_start', $user->field_day_start ?: 1),
         'dayEnd' => (int) old('field_day_end', $user->field_day_end ?: 5),
         'periodMonths' => (int) old('field_period_months', $user->field_period_months ?: 1),
-        'periodStart' => (string) old('field_period_start', $user->field_period_start?->format('Y-m') ?? ''),
+        'periodStart' => (string) old('field_period_start', $user->field_period_start?->format('Y-m-d') ?? ($user->exists ? '' : now()->toDateString())),
     ];
 @endphp
 
@@ -202,42 +202,112 @@
 
         <div class="uf-subhead">
             <span>{{ __('Cuándo puede subir fotos') }}</span>
-            <x-help-tip :text="__('Programe cada cuántos meses se habilita este usuario y en qué días. Fuera de ese calendario no puede ingresar. Al habilitarse se avisa por correo al responsable y al usuario de campo.')" />
+            <x-help-tip :text="__('Programe la frecuencia, el rango de días y el primer día de inicio. Desde esa fecha el sistema calcula solo los periodos siguientes. Al habilitarse se avisa por correo al responsable y al usuario de campo.')" />
         </div>
-        <div class="uf-section__body">
-            <div class="uf-field">
-                <label for="field-period-months" class="uf-label">{{ __('Frecuencia') }}</label>
-                <div class="uf-inline">
-                    <span>{{ __('Cada') }}</span>
-                    <select id="field-period-months" name="field_period_months" class="pf-select uf-narrow" x-model.number="periodMonths">
-                        @for ($months = 1; $months <= \App\Support\FieldAccessSchedule::MAX_PERIOD_MONTHS; $months++)
-                            <option value="{{ $months }}">{{ $months }}</option>
-                        @endfor
-                    </select>
-                    <span x-text="periodMonths === 1 ? @js(__('mes')) : @js(__('meses'))"></span>
-                </div>
-                <x-input-error :messages="$errors->get('field_period_months')" />
+        <div class="uf-schedule">
+            <input type="hidden" name="field_period_months" :value="periodMonths">
+            <input type="hidden" name="field_day_start" :value="dayStart">
+            <input type="hidden" name="field_day_end" :value="dayEnd">
+            <input type="hidden" name="field_period_start" :value="periodStart">
+
+            <div class="uf-schedule__buttons">
+                <button type="button" class="uf-schedule__btn" @click="openSchedule('frequency')">
+                    <span class="uf-label">{{ __('Frecuencia') }}</span>
+                    <strong x-text="frequencyLabel()"></strong>
+                    <span class="uf-hint" x-text="dayRangeLabel()"></span>
+                </button>
+                <button type="button" class="uf-schedule__btn" @click="openSchedule('calendar')">
+                    <span class="uf-label">{{ __('Calendario') }}</span>
+                    <strong x-text="periodStart ? formatDate(periodStart) : @js(__('Elegir fecha de inicio'))"></strong>
+                    <span class="uf-hint">{{ __('Primer día de toma de fotos') }}</span>
+                </button>
             </div>
-            <div class="uf-field">
-                <span class="uf-label">{{ __('Días habilitados') }}</span>
-                <div class="uf-inline">
-                    <span>{{ __('Del día') }}</span>
-                    <input name="field_day_start" type="number" min="1" max="31" class="pf-input uf-narrow" x-model.number="dayStart" aria-label="{{ __('Día de inicio') }}">
-                    <span>{{ __('al día') }}</span>
-                    <input name="field_day_end" type="number" min="1" max="31" class="pf-input uf-narrow" x-model.number="dayEnd" aria-label="{{ __('Día de fin') }}">
-                </div>
-                <x-input-error :messages="$errors->get('field_day_start')" />
-                <x-input-error :messages="$errors->get('field_day_end')" />
-            </div>
-            <div class="uf-field" x-show="periodMonths > 1" x-cloak>
-                <label for="field-period-start" class="uf-label">{{ __('Primer ciclo desde') }}</label>
-                <input id="field-period-start" name="field_period_start" type="month" class="pf-input" x-model="periodStart" :disabled="periodMonths <= 1">
-                <p class="uf-hint">{{ __('Mes en que arranca el primer ciclo. Vacío: el mes de creación del usuario.') }}</p>
-                <x-input-error :messages="$errors->get('field_period_start')" />
-            </div>
-            <p class="uf-summary uf-field--wide" x-text="(periodMonths === 1 ? @js(__('Se habilita todos los meses')) : @js(__('Se habilita cada')) + ' ' + periodMonths + ' ' + @js(__('meses'))) + ', ' + @js(__('del día')) + ' ' + dayStart + ' ' + @js(__('al día')) + ' ' + dayEnd + '.'"></p>
+            <p class="uf-summary" x-text="scheduleSummary()"></p>
+            <x-input-error :messages="$errors->get('field_period_months')" />
+            <x-input-error :messages="$errors->get('field_day_start')" />
+            <x-input-error :messages="$errors->get('field_day_end')" />
+            <x-input-error :messages="$errors->get('field_period_start')" />
         </div>
-    </section>
+
+        <template x-teleport="body">
+            <div class="pf pf-modal wd" x-show="scheduleOpen" x-cloak role="dialog" aria-modal="true" aria-labelledby="schedule-title" @keydown.escape.window="scheduleOpen = false">
+                <div class="pf-modal__backdrop" @click="scheduleOpen = false"></div>
+                <div class="pf pf-modal__dialog pf-modal__dialog--md">
+                    <div class="pf-modal__header">
+                        <h3 class="pf-modal__title" id="schedule-title">{{ __('Programar subida de fotos') }}</h3>
+                        <button type="button" class="pf-modal__close" @click="scheduleOpen = false" aria-label="{{ __('Cerrar') }}">&times;</button>
+                    </div>
+                    <div class="pf-modal__body">
+                        <div class="uf-modal-row" x-ref="frequencyRow">
+                            <span class="uf-modal-row__label">{{ __('Frecuencia') }}</span>
+                            <select class="pf-select uf-modal-row__control" x-model.number="periodMonths" aria-label="{{ __('Frecuencia') }}">
+                                <option value="1">{{ __('Mensual') }}</option>
+                                @for ($months = 2; $months <= \App\Support\FieldAccessSchedule::MAX_PERIOD_MONTHS; $months++)
+                                    <option value="{{ $months }}">{{ __('Cada :n meses', ['n' => $months]) }}</option>
+                                @endfor
+                            </select>
+                        </div>
+
+                        <div class="uf-modal-row">
+                            <span class="uf-modal-row__label">{{ __('Rango de días en el mes para subir las fotos') }}</span>
+                            <span class="uf-inline">
+                                <span>{{ __('Desde') }}</span>
+                                <select class="pf-select uf-narrow" x-model.number="dayStart" @change="if (dayEnd < dayStart) dayEnd = dayStart" aria-label="{{ __('Desde el día') }}">
+                                    <template x-for="day in 31" :key="'ds' + day"><option :value="day" x-text="day" :selected="day === dayStart"></option></template>
+                                </select>
+                                <span>{{ __('hasta') }}</span>
+                                <select class="pf-select uf-narrow" x-model.number="dayEnd" @change="if (dayEnd < dayStart) dayStart = dayEnd" aria-label="{{ __('Hasta el día') }}">
+                                    <template x-for="day in 31" :key="'de' + day"><option :value="day" x-text="day" :selected="day === dayEnd"></option></template>
+                                </select>
+                            </span>
+                        </div>
+
+                        <div class="uf-calendar" x-ref="calendarBlock">
+                            <div class="uf-calendar__head">
+                                <span class="uf-modal-row__label">{{ __('Primer día de inicio de la toma de fotos') }}</span>
+                                <span class="uf-calendar__nav">
+                                    <button type="button" class="pf-btn" @click="shiftMonth(-1)" aria-label="{{ __('Mes anterior') }}">&lsaquo;</button>
+                                    <strong x-text="monthNames[calMonth] + ' ' + calYear"></strong>
+                                    <button type="button" class="pf-btn" @click="shiftMonth(1)" aria-label="{{ __('Mes siguiente') }}">&rsaquo;</button>
+                                </span>
+                            </div>
+                            <div class="uf-calendar__grid" role="grid">
+                                <template x-for="name in weekdayNames" :key="'wd' + name"><span class="uf-calendar__dow" x-text="name"></span></template>
+                                <template x-for="(cell, index) in calendarCells()" :key="'c' + index">
+                                    <button
+                                        type="button"
+                                        class="uf-calendar__day"
+                                        :class="{ 'is-empty': cell === null, 'is-selected': cell !== null && isSelectedDay(cell), 'is-window': cell !== null && isWindowDay(cell), 'is-today': cell !== null && isToday(cell) }"
+                                        :disabled="cell === null"
+                                        @click="cell !== null && pickDay(cell)"
+                                        x-text="cell === null ? '' : cell"
+                                    ></button>
+                                </template>
+                            </div>
+                            <p class="uf-hint">{{ __('Los días sombreados son los que se habilitan en los periodos que le tocan.') }}</p>
+                        </div>
+
+                        <div class="uf-upcoming">
+                            <span class="uf-modal-row__label">{{ __('Próximos periodos') }}</span>
+                            <template x-if="periodStart">
+                                <ul>
+                                    <template x-for="(window, index) in upcomingWindows(4)" :key="'u' + index">
+                                        <li x-text="window"></li>
+                                    </template>
+                                </ul>
+                            </template>
+                            <p class="uf-hint" x-show="!periodStart">{{ __('Elija la fecha de inicio para calcular los periodos.') }}</p>
+                        </div>
+                    </div>
+                    <div class="pf-modal__footer">
+                        <span class="pf-modal__note" x-text="scheduleSummary()"></span>
+                        <span class="pf-modal__actions">
+                            <button type="button" class="pf-btn pf-btn--primary" @click="scheduleOpen = false">{{ __('Listo') }}</button>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </template>    </section>
 
     <div x-show="accountKind === 'platform'">
         <section class="uf-section">
@@ -387,8 +457,129 @@
                     dayStart: cfg.dayStart || 1,
                     dayEnd: cfg.dayEnd || 5,
                     periodMonths: cfg.periodMonths || 1,
-                    periodStart: cfg.periodStart || '',
-                    levels: { ...cfg.levels },
+                    periodStart: (cfg.periodStart || '').length === 7 ? cfg.periodStart + '-01' : (cfg.periodStart || ''),
+                    scheduleOpen: false,
+                    calYear: 0,
+                    calMonth: 0,
+                    monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+                    weekdayNames: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
+                    init() {
+                        const base = this.parseDate(this.periodStart) || new Date();
+                        this.calYear = base.getFullYear();
+                        this.calMonth = base.getMonth();
+                    },
+                    parseDate(value) {
+                        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+
+                        return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+                    },
+                    pad(number) {
+                        return String(number).padStart(2, '0');
+                    },
+                    toIso(date) {
+                        return date.getFullYear() + '-' + this.pad(date.getMonth() + 1) + '-' + this.pad(date.getDate());
+                    },
+                    formatDate(value) {
+                        const date = this.parseDate(value);
+
+                        return date ? this.pad(date.getDate()) + '/' + this.pad(date.getMonth() + 1) + '/' + date.getFullYear() : '';
+                    },
+                    openSchedule(focus) {
+                        this.scheduleOpen = true;
+                        this.$nextTick(() => {
+                            const target = focus === 'calendar' ? this.$refs.calendarBlock : this.$refs.frequencyRow;
+                            if (target && target.scrollIntoView) {
+                                target.scrollIntoView({ block: 'nearest' });
+                            }
+                        });
+                    },
+                    frequencyLabel() {
+                        return this.periodMonths === 1 ? 'Mensual' : 'Cada ' + this.periodMonths + ' meses';
+                    },
+                    dayRangeLabel() {
+                        return 'Días ' + this.dayStart + ' a ' + this.dayEnd + ' del mes';
+                    },
+                    scheduleSummary() {
+                        const base = this.frequencyLabel() + ', del día ' + this.dayStart + ' al día ' + this.dayEnd + '.';
+
+                        return this.periodStart ? base + ' Inicia el ' + this.formatDate(this.periodStart) + '.' : base + ' Sin fecha de inicio.';
+                    },
+                    shiftMonth(step) {
+                        const date = new Date(this.calYear, this.calMonth + step, 1);
+                        this.calYear = date.getFullYear();
+                        this.calMonth = date.getMonth();
+                    },
+                    daysInMonth(year, month) {
+                        return new Date(year, month + 1, 0).getDate();
+                    },
+                    calendarCells() {
+                        const offset = (new Date(this.calYear, this.calMonth, 1).getDay() + 6) % 7;
+                        const cells = Array(offset).fill(null);
+                        for (let day = 1; day <= this.daysInMonth(this.calYear, this.calMonth); day++) {
+                            cells.push(day);
+                        }
+
+                        return cells;
+                    },
+                    pickDay(day) {
+                        this.periodStart = this.toIso(new Date(this.calYear, this.calMonth, day));
+                    },
+                    isSelectedDay(day) {
+                        return this.periodStart === this.toIso(new Date(this.calYear, this.calMonth, day));
+                    },
+                    isToday(day) {
+                        return this.toIso(new Date()) === this.toIso(new Date(this.calYear, this.calMonth, day));
+                    },
+                    monthIsDue(year, month) {
+                        const start = this.parseDate(this.periodStart);
+                        if (!start || this.periodMonths <= 1) {
+                            return true;
+                        }
+                        const distance = (year - start.getFullYear()) * 12 + (month - start.getMonth());
+
+                        return ((distance % this.periodMonths) + this.periodMonths) % this.periodMonths === 0;
+                    },
+                    windowFor(year, month) {
+                        const last = this.daysInMonth(year, month);
+                        let from = new Date(year, month, Math.min(this.dayStart, last));
+                        const to = new Date(year, month, Math.min(this.dayEnd, last));
+                        const start = this.parseDate(this.periodStart);
+                        if (start && from < start && start.getFullYear() === year && start.getMonth() === month) {
+                            from = start;
+                        }
+
+                        return { from, to };
+                    },
+                    isWindowDay(day) {
+                        if (!this.monthIsDue(this.calYear, this.calMonth)) {
+                            return false;
+                        }
+                        const { from, to } = this.windowFor(this.calYear, this.calMonth);
+                        const date = new Date(this.calYear, this.calMonth, day);
+                        const start = this.parseDate(this.periodStart);
+
+                        return date >= from && date <= to && (!start || date >= start);
+                    },
+                    upcomingWindows(count) {
+                        const start = this.parseDate(this.periodStart);
+                        if (!start) {
+                            return [];
+                        }
+                        const result = [];
+                        for (let step = 0; step < 240 && result.length < count; step++) {
+                            const month = new Date(start.getFullYear(), start.getMonth() + step, 1);
+                            if (!this.monthIsDue(month.getFullYear(), month.getMonth())) {
+                                continue;
+                            }
+                            const { from, to } = this.windowFor(month.getFullYear(), month.getMonth());
+                            if (to < from || to < start) {
+                                continue;
+                            }
+                            result.push('Del ' + this.formatDate(this.toIso(from)) + ' al ' + this.formatDate(this.toIso(to)));
+                        }
+
+                        return result;
+                    },                    levels: { ...cfg.levels },
                     clients: cfg.clients,
                     picked: cfg.picked,
                     clientsOpen: cfg.picked.length > 0,

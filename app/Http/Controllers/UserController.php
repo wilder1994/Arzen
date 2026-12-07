@@ -33,15 +33,30 @@ class UserController extends Controller
         });
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('q', ''));
+        $roleFilter = (string) $request->query('rol', '');
+        $roles = $this->roleOptions();
+
         $users = User::with(['position', 'clients'])
+            ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
+                ->where('name', 'like', '%'.$search.'%')
+                ->orWhere('email', 'like', '%'.$search.'%')
+                ->orWhere('document', 'like', '%'.$search.'%')))
+            ->when($roleFilter === User::KIND_FIELD, fn ($query) => $query->where('account_kind', User::KIND_FIELD))
+            ->when($roleFilter !== '' && array_key_exists($roleFilter, $roles), fn ($query) => $query->where('account_kind', '!=', User::KIND_FIELD)->where('role', $roleFilter))
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
-        $roles = $this->roleOptions();
 
-        return view('users.index', compact('users', 'roles'));
+        $stats = [
+            'total' => User::count(),
+            'active' => User::where('is_active', true)->count(),
+            'field' => User::where('account_kind', User::KIND_FIELD)->count(),
+        ];
+
+        return view('users.index', compact('users', 'roles', 'search', 'roleFilter', 'stats'));
     }
 
     public function create()
@@ -392,7 +407,7 @@ class UserController extends Controller
             'field_day_start' => ['required', 'integer', 'min:1', 'max:31'],
             'field_day_end' => ['required', 'integer', 'min:1', 'max:31', 'gte:field_day_start'],
             'field_period_months' => ['nullable', 'integer', 'min:1', 'max:'.FieldAccessSchedule::MAX_PERIOD_MONTHS],
-            'field_period_start' => ['nullable', 'date_format:Y-m'],
+            'field_period_start' => ['nullable', 'regex:/^\d{4}-\d{2}(-\d{2})?$/', 'date'],
             'is_active' => ['required', 'boolean'],
             'generate_temporary_password' => ['sometimes', 'boolean'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
@@ -480,7 +495,8 @@ class UserController extends Controller
         $data['position_id'] = null;
         $data['photo_path'] = null;
         $data['field_period_months'] = (int) ($data['field_period_months'] ?? 1) ?: 1;
-        $data['field_period_start'] = filled($data['field_period_start'] ?? null) ? $data['field_period_start'].'-01' : null;
+        $start = (string) ($data['field_period_start'] ?? '');
+        $data['field_period_start'] = $start === '' ? null : (strlen($start) === 7 ? $start.'-01' : $start);
 
         return $data;
     }
