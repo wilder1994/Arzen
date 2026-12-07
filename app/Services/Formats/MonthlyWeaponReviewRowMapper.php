@@ -36,7 +36,7 @@ class MonthlyWeaponReviewRowMapper
             '',
             '',
             '',
-            $weapon->imprint_month ? 'Recibida' : '',
+            $weapon->imprintIsCurrent() ? 'Recibida' : '',
         ];
     }
 

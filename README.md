@@ -1045,8 +1045,12 @@ El campo usa una cuenta `users.account_kind = field`. El staff solo revisa.
 
 - **Programador** (`users.field_period_months` 1–12, `field_period_start`): el campo solo sube fotos en los meses que le tocan (`App\Support\FieldAccessSchedule`) y dentro del rango de días.
 - **Listado** `/revista-armas`: búsqueda, filtros (estado, usuario de campo, impronta), Excel FO-OP-03 vacío o con datos (selección o filtro) y aceptación masiva.
-- **Entrega mensual** `/revista-armas/entrega`: staff sube el PDF de la revista por usuario y periodo (`revista_deliveries`) y ve la lista de chequeo. El PDF **no** marca la impronta.
+- **Revistas recibidas** `/revista-armas/entrega`: staff sube el PDF de la revista por usuario de campo y periodo (`revista_deliveries`) y ve la lista de chequeo. El periodo lo marca el programador de cada usuario (no siempre es mensual). El PDF **no** marca la impronta.
 - **Impronta**: la columna se marca solo al aceptar la foto de impronta del campo (`WeaponPhotoStagingService::approve`); ya no hay marcado manual.
+- **Impronta vigente** (`weapons.imprint_valid_until`): al aceptar, la impronta vale hasta el último mes del ciclo del programador (`FieldAccessSchedule::cycleEndMonth`), no solo el mes de aceptación.
+- **Aviso de habilitación** (migración `2026_12_08_000001_revista_avisos_y_vigencia_impronta.php`): `RevistaAccessNotifier` envía `RevistaWindowMail` al responsable de los clientes (y al responsable a cargo) y al usuario de campo, con usuario, contraseña y rango de fechas. Se dispara con `php artisan revista:notify-windows` (programado a diario 06:00 en `Kernel`; requiere `* * * * * php artisan schedule:run`), con respaldo diario al abrir Revista armas, y se reenvía al ampliar el rango en Usuarios. La contraseña del usuario de campo se guarda cifrada (`users.field_access_secret`).
+- **Responsable de campo**: puede ser un usuario activo de plataforma con rol Responsable o Administrador.
+- **Ayuda lateral**: componente `x-side-help` (ficha, listado de armas y Revista armas), a toda la altura de la pantalla.
 - **Informes** `/revista-armas/informes`: al aceptar se genera (`RevistaReportService`) un PDF y un Word con membrete, puesto, trabajador y cinco fotos en fila, cuatro armas por hoja (`revista_reports`).
 - **Membrete** (`App\Services\Documents\LetterheadBranding`): copia el .docx de la empresa respetando primera página distinta; si falla, usa las imágenes del membrete y, como último recurso, un membrete de texto. Las imágenes no soportadas (SVG/WebP corruptos) se normalizan o se sustituyen por un recuadro vacío (`DocumentImageNormalizer`) en lugar de provocar un error 500.
 

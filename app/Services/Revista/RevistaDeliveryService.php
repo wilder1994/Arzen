@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * Entrega mensual de la revista (PDF firmado). Es independiente de las fotos: subir el PDF
+ * Revista recibida (PDF firmado) por periodo del programador. Es independiente de las fotos: subir el PDF
  * nunca marca la impronta de las armas.
  */
 final class RevistaDeliveryService

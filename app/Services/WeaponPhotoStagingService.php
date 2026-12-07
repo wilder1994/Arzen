@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponPhoto;
 use App\Models\WeaponPhotoStaging;
+use App\Support\FieldAccessSchedule;
 use App\Support\RevistaWeaponPhotoSlots;
 use App\Services\WeaponDocumentService;
 use Illuminate\Http\UploadedFile;
@@ -264,6 +265,7 @@ class WeaponPhotoStagingService
             // La columna "Impronta" del listado se marca solo al aceptar la foto de impronta del usuario de campo.
             $weapon->forceFill([
                 'imprint_month' => now()->format('Y-m'),
+                'imprint_valid_until' => FieldAccessSchedule::cycleEndMonth($fieldUser),
                 'imprint_received_by' => $reviewer->id,
                 'imprint_received_at' => now(),
             ])->save();

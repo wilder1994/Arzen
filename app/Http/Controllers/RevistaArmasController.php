@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Weapon;
 use App\Models\WeaponPhotoStaging;
 use App\Services\FieldRevistaAssignmentService;
+use App\Services\Revista\RevistaAccessNotifier;
 use App\Services\Revista\RevistaAcceptanceService;
 use App\Services\Revista\RevistaWeaponListQuery;
 use App\Services\RevistaArmasScopeService;
@@ -29,6 +30,7 @@ class RevistaArmasController extends Controller
         private readonly FieldRevistaAssignmentService $assignmentService,
         private readonly RevistaWeaponListQuery $listQuery,
         private readonly RevistaAcceptanceService $acceptance,
+        private readonly RevistaAccessNotifier $accessNotifier,
     ) {
         $this->middleware(['auth', 'revista.staff']);
     }
@@ -36,6 +38,7 @@ class RevistaArmasController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $this->accessNotifier->sweepOncePerDay();
         $filters = $this->listQuery->filtersFrom($request);
 
         $weapons = $this->listQuery
@@ -67,7 +70,7 @@ class RevistaArmasController extends Controller
                 'status' => $staging !== null
                     ? RevistaWeaponListQuery::STATUS_REVIEW
                     : ($official >= RevistaWeaponPhotoSlots::requiredCount() ? RevistaWeaponListQuery::STATUS_DONE : RevistaWeaponListQuery::STATUS_PENDING),
-                'imprint' => $weapon->imprint_month === now()->format('Y-m'),
+                'imprint' => $weapon->imprintIsCurrent(),
             ];
         });
 

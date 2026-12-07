@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Position;
 use App\Models\Client;
 use App\Models\User;
+use App\Services\Revista\RevistaAccessNotifier;
 use App\Services\UserTemporaryPasswordGenerator;
 use App\Support\FieldAccessSchedule;
 use App\Support\Access\ModuleAccess;
@@ -18,8 +19,12 @@ use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller
 {
+    /** Roles que pueden figurar como responsable de un usuario de campo. */
+    private const FIELD_OWNER_ROLES = [User::ROLE_ADMIN, User::ROLE_RESPONSABLE];
+
     public function __construct(
-        private readonly UserTemporaryPasswordGenerator $temporaryPasswordGenerator
+        private readonly UserTemporaryPasswordGenerator $temporaryPasswordGenerator,
+        private readonly RevistaAccessNotifier $accessNotifier,
     ) {
         $this->middleware(function ($request, $next) {
             abort_unless($request->user()?->canViewModule('users'), 403);
@@ -161,6 +166,10 @@ class UserController extends Controller
             'password' => $plainPassword,
             'must_change_password' => true,
         ]);
+
+        if ($user->isField()) {
+            $user->rememberFieldPassword($plainPassword);
+        }
 
         return $this->redirectAfterAccessMail(
             $request,
@@ -308,6 +317,7 @@ class UserController extends Controller
 
         $user = User::create($data);
         $user->fieldSharedResponsibles()->sync($sharedIds);
+        $user->rememberFieldPassword($plainPassword);
 
         return $this->redirectAfterAccessMail(
             $request,
@@ -342,10 +352,23 @@ class UserController extends Controller
             $data['must_change_password'] = false;
         }
 
+        $previousStart = (int) $user->field_day_start;
+        $previousEnd = (int) $user->field_day_end;
+
         $user->update($data);
         $user->fieldSharedResponsibles()->sync($sharedIds);
 
-        $redirect = redirect()->route('users.index')->with('status', 'Usuario de campo actualizado.');
+        $knownPassword = $plainFlash ?? ($passwordInput !== '' ? $passwordInput : null);
+        if ($knownPassword !== null) {
+            $user->rememberFieldPassword($knownPassword);
+        }
+
+        $rangeExpanded = (int) $user->field_day_start < $previousStart || (int) $user->field_day_end > $previousEnd;
+        $notified = $rangeExpanded ? $this->accessNotifier->notifyExtension($user->fresh()) : 0;
+
+        $redirect = redirect()->route('users.index')->with('status', $notified > 0
+            ? __('Usuario de campo actualizado. Se avisó la ampliación del rango por correo a :n destinatarios.', ['n' => $notified])
+            : 'Usuario de campo actualizado.');
         if ($plainFlash) {
             $redirect->with('generated_temporary_password', $plainFlash);
         }
@@ -362,10 +385,10 @@ class UserController extends Controller
             'account_kind' => ['required', Rule::in([User::KIND_FIELD])],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user?->id)],
             'zone' => ['nullable', 'string', 'max:120'],
-            'field_owner_id' => ['required', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_RESPONSABLE)->where('account_kind', User::KIND_PLATFORM))],
+            'field_owner_id' => ['required', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->whereIn('role', self::FIELD_OWNER_ROLES)->where('account_kind', User::KIND_PLATFORM)->where('is_active', true))],
             'field_shared' => ['nullable', 'boolean'],
             'field_responsible_ids' => ['nullable', 'array'],
-            'field_responsible_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_RESPONSABLE)->where('account_kind', User::KIND_PLATFORM))],
+            'field_responsible_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($query) => $query->whereIn('role', self::FIELD_OWNER_ROLES)->where('account_kind', User::KIND_PLATFORM)->where('is_active', true))],
             'field_day_start' => ['required', 'integer', 'min:1', 'max:31'],
             'field_day_end' => ['required', 'integer', 'min:1', 'max:31', 'gte:field_day_start'],
             'field_period_months' => ['nullable', 'integer', 'min:1', 'max:'.FieldAccessSchedule::MAX_PERIOD_MONTHS],
@@ -517,10 +540,10 @@ class UserController extends Controller
             'canAssignAdmin' => request()->user()?->isAdmin() ?? false,
             'responsibles' => User::query()
                 ->where('account_kind', User::KIND_PLATFORM)
-                ->where('role', User::ROLE_RESPONSABLE)
+                ->whereIn('role', self::FIELD_OWNER_ROLES)
                 ->where('is_active', true)
                 ->orderBy('name')
-                ->get(['id', 'name']),
+                ->get(['id', 'name', 'role']),
             'sharedResponsibleIds' => $user->exists ? $user->fieldSharedResponsibles()->pluck('users.id')->map(fn ($id) => (int) $id)->all() : [],
         ];
     }

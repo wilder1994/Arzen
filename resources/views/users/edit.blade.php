@@ -1,54 +1,54 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <div class="sj-section-header__title-row">
-                    <h2 class="sj-section-header__title">{{ __('Editar usuario') }}</h2>
-                    <x-help-drawer :title="__('Usuarios')">
-                        @include('users.partials.help')
-                    </x-help-drawer>
-                </div>
-                <p class="sj-section-header__subtitle">{{ $user->name }} · {{ $user->isField() ? __('Campo') : $user->roleLabel() }}</p>
-            </div>
-            <div class="sj-section-header__actions">
-                <a href="{{ route('users.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Volver al listado') }}</a>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <a href="{{ route('users.index') }}" class="pf-head__back">&larr; {{ __('Usuarios') }}</a>
+                <h2>{{ __('Editar usuario') }}</h2>
+                <span class="pf-head__sub">{{ $user->name }}</span>
+                <span class="pf-tag">{{ $user->isField() ? __('Campo') : $user->roleLabel() }}</span>
+                <x-help-drawer :title="__('Usuarios')">
+                    @include('users.partials.help')
+                </x-help-drawer>
             </div>
         </div>
     </x-slot>
 
     <div class="py-4" x-data="{ generateTemp: @js((bool) old('generate_temporary_password')), showSend: false }">
         <div class="sj-page-shell sj-page-shell--wide">
-            <form method="POST" action="{{ route('users.update', $user) }}" enctype="multipart/form-data">
-                @csrf
-                @method('PUT')
-                <section class="sj-ui-card">
-                    <div class="sj-ui-card__body p-6">
-                        @include('users.partials.form')
+            <div class="pf wd">
+                <form method="POST" action="{{ route('users.update', $user) }}" enctype="multipart/form-data">
+                    @csrf
+                    @method('PUT')
+                    @include('users.partials.form')
 
-                        <hr class="sj-ui-divider">
-
-                        <h3 class="sj-form-section__title">{{ __('Contraseña') }}</h3>
-                        <label class="sj-company__check mb-3">
-                            <input type="checkbox" name="generate_temporary_password" value="1" class="sj-ui-check rounded" x-model="generateTemp">
-                            {{ __('Generar una contraseña temporal y exigir que la cambie al ingresar') }}
-                        </label>
-                        <div class="sj-company__grid" :class="generateTemp ? 'pointer-events-none opacity-50' : ''">
-                            <x-password-reveal-input label="{{ __('Nueva contraseña (opcional)') }}" name="password" id="password" autocomplete="new-password" />
-                            <x-password-reveal-input label="{{ __('Confirmar contraseña') }}" name="password_confirmation" id="password_confirmation" autocomplete="new-password" />
+                    <section class="uf-section">
+                        <div class="uf-section__head">
+                            <h3 class="uf-section__title">{{ __('Contraseña') }}</h3>
+                            @if ($user->is_active)
+                                <button type="button" class="pf-link" @click="showSend = true">{{ __('Enviar credenciales por correo') }}</button>
+                            @endif
                         </div>
-                        @if ($user->is_active)
-                            <button type="button" class="sj-ui-link mt-3" @click="showSend = true">{{ __('Enviar credenciales por correo') }}</button>
-                        @endif
-
-                        <div class="mt-6 flex justify-end gap-2">
-                            <a href="{{ route('users.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Cancelar') }}</a>
-                            <button type="submit" class="sj-ui-btn sj-ui-btn--primary">{{ __('Guardar cambios') }}</button>
+                        <div class="uf-section__body">
+                            <label class="uf-check uf-field--wide">
+                                <input type="checkbox" name="generate_temporary_password" value="1" class="sj-ui-check rounded" x-model="generateTemp">
+                                <span>{{ __('Generar una contraseña temporal y exigir que la cambie al ingresar') }}</span>
+                            </label>
+                            <div class="uf-field" :class="generateTemp ? 'pointer-events-none opacity-50' : ''">
+                                <x-password-reveal-input label="{{ __('Nueva contraseña (opcional)') }}" name="password" id="password" autocomplete="new-password" />
+                            </div>
+                            <div class="uf-field" :class="generateTemp ? 'pointer-events-none opacity-50' : ''">
+                                <x-password-reveal-input label="{{ __('Confirmar contraseña') }}" name="password_confirmation" id="password_confirmation" autocomplete="new-password" />
+                            </div>
                         </div>
+                    </section>
+
+                    <div class="uf-actions">
+                        <a href="{{ route('users.index') }}" class="pf-btn">{{ __('Cancelar') }}</a>
+                        <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar cambios') }}</button>
                     </div>
-                </section>
-            </form>
+                </form>
+            </div>
         </div>
-
         @if ($user->is_active)
             <div
                 x-show="showSend"

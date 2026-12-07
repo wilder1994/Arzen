@@ -28,6 +28,7 @@ class Weapon extends Model
         'permit_file_id',
         'notes',
         'imprint_month',
+        'imprint_valid_until',
         'imprint_received_by',
         'imprint_received_at',
     ];
@@ -35,6 +36,16 @@ class Weapon extends Model
     protected $casts = [
         'permit_expires_at' => 'date',
     ];
+
+    /**
+     * La impronta vale mientras el ciclo del programador del usuario de campo siga vigente.
+     */
+    public function imprintIsCurrent(?string $yearMonth = null): bool
+    {
+        $until = $this->imprint_valid_until ?: $this->imprint_month;
+
+        return $until !== null && $until >= ($yearMonth ?? now()->format('Y-m'));
+    }
 
     public function photos()
     {

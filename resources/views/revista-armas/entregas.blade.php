@@ -3,7 +3,7 @@
         <div class="pf pf-head">
             <div class="pf-head__title">
                 <h2>{{ __('Revista armas') }}</h2>
-                <span class="pf-head__sub">{{ __('Entrega mensual de la revista (PDF)') }}</span>
+                <span class="pf-head__sub">{{ __('Revistas recibidas de cada usuario de campo (PDF)') }}</span>
             </div>
 
             <div class="pf-keystats">
@@ -38,11 +38,11 @@
                     </label>
                     <span class="pf-toolbar__spacer"></span>
                     <span class="rv-progress" aria-hidden="true"><i style="width: {{ $dueCount > 0 ? round($deliveredCount / $dueCount * 100) : 0 }}%"></i></span>
-                    <span class="pf-toolbar__meta">{{ __(':done de :total usuarios programados este mes', ['done' => $deliveredCount, 'total' => $dueCount]) }}</span>
+                    <span class="pf-toolbar__meta">{{ __(':done de :total usuarios con revista programada en este periodo', ['done' => $deliveredCount, 'total' => $dueCount]) }}</span>
                 </form>
 
                 <p class="rv-upload-note" style="margin-bottom: 0.5rem;">
-                    {{ __('Suba aquí el PDF de la revista que entregó cada usuario de campo. Subir el PDF solo marca la entrega: la columna Impronta del listado de armas se marca únicamente al aceptar la foto de impronta del usuario de campo.') }}
+                    {{ __('Registre aquí el PDF de la revista que entregó cada usuario de campo. Cada usuario tiene su propio programador (cada cuántos meses y qué días), así que el periodo no es siempre mensual. Subir el PDF solo marca la recepción: la columna Impronta se marca únicamente al aceptar la foto de impronta.') }}
                 </p>
 
                 <div class="pf-table">
@@ -113,14 +113,14 @@
         </div>
     </div>
 
-    <div id="delivery-modal" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="delivery-modal-title">
+    <div id="delivery-modal" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="delivery-modal-title">
         <div class="pf-modal__backdrop" data-delivery-close></div>
         <form method="POST" action="{{ route('revista-armas.entregas.store') }}" enctype="multipart/form-data" class="pf pf-modal__dialog pf-modal__dialog--md">
             @csrf
             <input type="hidden" name="period" value="{{ $period }}">
             <input type="hidden" name="field_user_id" id="delivery-user-id">
             <div class="pf-modal__header">
-                <h3 class="pf-modal__title" id="delivery-modal-title">{{ __('Subir revista mensual') }} <small id="delivery-user-name"></small></h3>
+                <h3 class="pf-modal__title" id="delivery-modal-title">{{ __('Subir revista recibida') }} <small id="delivery-user-name"></small></h3>
                 <button type="button" class="pf-modal__close" data-delivery-close aria-label="{{ __('Cerrar') }}">&times;</button>
             </div>
             <div class="pf-modal__body">
@@ -145,6 +145,7 @@
         <script>
             (() => {
                 const modal = document.getElementById('delivery-modal');
+                document.body.appendChild(modal);
                 document.querySelectorAll('[data-delivery-open]').forEach((button) => {
                     button.addEventListener('click', () => {
                         document.getElementById('delivery-user-id').value = button.dataset.userId;
@@ -161,4 +162,5 @@
             })();
         </script>
     @endpush
+    @include('revista-armas.partials.help')
 </x-app-layout>

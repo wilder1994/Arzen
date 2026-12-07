@@ -171,7 +171,7 @@
                                 </span>
                                 <span>
                                     @if ($row['imprint'])
-                                        <span class="rv-ok" title="{{ __('Foto de impronta aceptada este mes') }}" aria-label="{{ __('Impronta recibida') }}">&#10003;</span>
+                                        <span class="rv-ok" title="{{ __('Foto de impronta aceptada y vigente en el ciclo del programador') }}" aria-label="{{ __('Impronta recibida') }}">&#10003;</span>
                                     @else
                                         <span class="rv-none" aria-label="{{ __('Impronta pendiente') }}">&mdash;</span>
                                     @endif
@@ -191,7 +191,7 @@
         </div>
     </div>
 
-    <div id="revista-assign" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="revista-assign-title">
+    <div id="revista-assign" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-assign-title">
         <div class="pf-modal__backdrop" data-revista-close></div>
         <form method="POST" action="{{ route('revista-armas.assign') }}" class="pf pf-modal__dialog pf-modal__dialog--lg">
             @csrf
@@ -236,7 +236,7 @@
         </form>
     </div>
 
-    <div id="revista-photos" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="revista-photos-title">
+    <div id="revista-photos" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-photos-title">
         <div class="pf-modal__backdrop" data-revista-close></div>
         <div class="pf pf-modal__dialog pf-modal__dialog--lg">
             <div class="pf-modal__header">
@@ -254,7 +254,7 @@
     </div>
 
     @if ($assignmentNotice)
-        <div id="revista-notice" class="pf-modal" role="dialog" aria-modal="true">
+        <div id="revista-notice" class="pf-modal wd" role="dialog" aria-modal="true">
             <div class="pf-modal__backdrop" data-revista-close></div>
             <div class="pf pf-modal__dialog pf-modal__dialog--md">
                 <div class="pf-modal__header">
@@ -276,6 +276,7 @@
     @push('scripts')
         <script>
             (() => {
+                document.querySelectorAll('.pf-modal').forEach((modal) => document.body.appendChild(modal));
                 const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
                 const searchUrl = @json(route('revista-armas.weapons.search'));
                 const approveUrl = @json(route('revista-armas.review.approve', ['weapon' => '__W__', 'fieldUser' => '__U__']));
@@ -451,4 +452,5 @@
             })();
         </script>
     @endpush
+    @include('revista-armas.partials.help')
 </x-app-layout>

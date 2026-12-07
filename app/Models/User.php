@@ -50,6 +50,8 @@ class User extends Authenticatable
         'field_day_end',
         'field_period_months',
         'field_period_start',
+        'field_access_secret',
+        'field_notified_period',
         'position_id',
         'is_active',
     ];
@@ -67,6 +69,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'field_access_secret',
     ];
 
     /**
@@ -210,6 +213,29 @@ class User extends Authenticatable
     public function fieldAccessOpen(): bool
     {
         return \App\Support\FieldAccessSchedule::isOpen($this);
+    }
+
+    /**
+     * Guarda cifrada la contraseña vigente del usuario de campo para poder incluirla en los avisos de habilitación.
+     */
+    public function rememberFieldPassword(?string $plain): void
+    {
+        $this->forceFill([
+            'field_access_secret' => $plain !== null && $plain !== '' ? \Illuminate\Support\Facades\Crypt::encryptString($plain) : null,
+        ])->save();
+    }
+
+    public function fieldPasswordPlain(): ?string
+    {
+        if (! $this->field_access_secret) {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Facades\Crypt::decryptString($this->field_access_secret);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function fieldOwner()

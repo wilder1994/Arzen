@@ -44,4 +44,5 @@
             </section>
         </div>
     </div>
+    @include('revista-armas.partials.help')
 </x-app-layout>

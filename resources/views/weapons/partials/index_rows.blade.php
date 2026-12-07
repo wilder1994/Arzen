@@ -6,7 +6,7 @@
         $incidentTone = $listStatus['tone'];
         $rowClass = $listStatus['row_class'];
         $internalAssignment = $weapon->activeWorkerAssignment ?? $weapon->activePostAssignment;
-        $imprintChecked = $weapon->imprint_month === now()->format('Y-m');
+        $imprintChecked = $weapon->imprintIsCurrent();
         $destinationLabel = '-';
         if ($weapon->activeWorkerAssignment) {
             $destinationLabel = $weapon->activeWorkerAssignment->worker?->name ?? '-';

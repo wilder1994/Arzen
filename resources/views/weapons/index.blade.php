@@ -1,4 +1,4 @@
-﻿<x-app-layout>
+<x-app-layout>
     <x-slot name="header">
         <div class="weapon-header">
             <div class="weapon-toolbar">
@@ -254,6 +254,7 @@
         </div>
     </div>
 
+    @include('weapons.partials.index-help')
 </x-app-layout>
 
 <style>

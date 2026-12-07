@@ -261,6 +261,111 @@ class RevistaWorkflowTest extends TestCase
         $zip->close();
     }
 
+    public function test_admin_can_be_the_owner_of_a_field_user_and_appears_in_the_selector(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN, 'name' => 'Admin Unico']);
+
+        $this->actingAs($admin)->get(route('users.create'))
+            ->assertOk()
+            ->assertSee('Admin Unico')
+            ->assertSee(__('Frecuencia'))
+            ->assertSee(__('Días habilitados'))
+            ->assertSee(__('Primer ciclo desde'))
+            ->assertDontSee(__('Días de cada mes'));
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'account_kind' => User::KIND_FIELD,
+            'email' => 'campo-admin@arzen.test',
+            'field_owner_id' => $admin->id,
+            'field_day_start' => 1,
+            'field_day_end' => 5,
+            'is_active' => '1',
+        ])->assertRedirect(route('users.index'));
+
+        $field = User::query()->where('email', 'campo-admin@arzen.test')->firstOrFail();
+        $this->assertSame($admin->id, (int) $field->field_owner_id);
+        $this->assertNotNull($field->fieldPasswordPlain());
+    }
+
+    public function test_tab_is_called_revistas_recibidas(): void
+    {
+        [$responsible] = $this->responsibleWithWeapon('TAB-1');
+
+        $this->actingAs($responsible)->get(route('revista-armas.index'))
+            ->assertOk()->assertSee('Revistas recibidas')->assertDontSee('Entrega mensual');
+        $this->actingAs($responsible)->get(route('revista-armas.entregas.index'))
+            ->assertOk()->assertSee('Revistas recibidas')->assertSee('Cómo usar Revista armas');
+    }
+
+    public function test_imprint_stays_valid_for_the_whole_programmed_cycle(): void
+    {
+        [$responsible, $weapon] = $this->responsibleWithWeapon('IMP-1');
+        $field = $this->fieldUser($responsible);
+        $field->update(['field_period_months' => 3, 'field_period_start' => '2026-01-01']);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+
+        $this->travelTo(\Carbon\Carbon::parse('2026-04-02 10:00'));
+        $this->stageComplete($field, $weapon);
+        $this->actingAs($responsible)->post(route('revista-armas.accept'), ['weapon_ids' => [$weapon->id]])->assertRedirect();
+
+        $weapon->refresh();
+        $this->assertSame('2026-04', $weapon->imprint_month);
+        $this->assertSame('2026-06', $weapon->imprint_valid_until);
+        $this->assertTrue($weapon->imprintIsCurrent('2026-05'));
+        $this->assertTrue($weapon->imprintIsCurrent('2026-06'));
+        $this->assertFalse($weapon->imprintIsCurrent('2026-07'));
+
+        $this->travelTo(\Carbon\Carbon::parse('2026-05-20 10:00'));
+        $this->actingAs($responsible)->get(route('revista-armas.index', ['impronta' => 'con']))
+            ->assertOk()->assertSee('IMP-1');
+        $this->travelTo(\Carbon\Carbon::parse('2026-07-02 10:00'));
+        $this->actingAs($responsible)->get(route('revista-armas.index', ['impronta' => 'con']))
+            ->assertOk()->assertDontSee('IMP-1');
+    }
+
+    public function test_window_notice_goes_to_responsible_and_field_user_once_per_period(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        [$responsible, $weapon] = $this->responsibleWithWeapon('MAIL-1');
+        $field = $this->fieldUser($responsible);
+        $field->update(['field_day_start' => 1, 'field_day_end' => 10]);
+        $field->fieldWeapons()->attach($weapon->id, ['assigned_by_user_id' => $responsible->id]);
+        $field->rememberFieldPassword('Clave-Campo-1');
+
+        $notifier = app(\App\Services\Revista\RevistaAccessNotifier::class);
+        $at = \Carbon\Carbon::parse('2026-03-03 06:00');
+
+        $this->assertSame(2, $notifier->notifyOpenWindows($at));
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, 2);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, fn ($mail) => $mail->hasTo($responsible->email)
+            && $mail->password === 'Clave-Campo-1' && $mail->startsOn === '01/03/2026' && $mail->endsOn === '10/03/2026' && ! $mail->extension);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, fn ($mail) => $mail->hasTo($field->email) && $mail->forFieldUser);
+
+        $this->assertSame(0, $notifier->notifyOpenWindows($at->copy()->addDay()));
+        $this->assertSame(0, $notifier->notifyOpenWindows(\Carbon\Carbon::parse('2026-03-20')));
+    }
+
+    public function test_expanding_the_range_resends_the_notice_to_both(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $field = $this->fieldUser($admin);
+        $field->update(['field_day_start' => 1, 'field_day_end' => 31]);
+        $field->update(['field_day_end' => 3]);
+        $this->travelTo(\Carbon\Carbon::parse('2026-03-02 09:00'));
+
+        $this->actingAs($admin)->put(route('users.update', $field), [
+            'account_kind' => User::KIND_FIELD,
+            'email' => $field->email,
+            'field_owner_id' => $admin->id,
+            'field_day_start' => 1,
+            'field_day_end' => 9,
+            'is_active' => '1',
+        ])->assertRedirect(route('users.index'));
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, 2);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RevistaWindowMail::class, fn ($mail) => $mail->extension && $mail->endsOn === '09/03/2026');
+    }
     /**
      * @return array{0: User, 1: Weapon}
      */

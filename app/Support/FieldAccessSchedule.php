@@ -79,6 +79,41 @@ final class FieldAccessSchedule
         ];
     }
 
+    /**
+     * Último mes (Y-m) cubierto por el ciclo vigente: desde el último mes que le tocó, más (periodo - 1) meses.
+     */
+    public static function cycleEndMonth(User $user, ?CarbonInterface $at = null): string
+    {
+        $at = self::at($at)->startOfMonth();
+        $period = self::periodMonths($user);
+        $start = $at;
+
+        for ($step = 0; $step < $period; $step++) {
+            $month = $at->subMonthsNoOverflow($step);
+            if (self::monthIsDue($user, $month)) {
+                $start = $month;
+                break;
+            }
+        }
+
+        return $start->addMonthsNoOverflow($period - 1)->format('Y-m');
+    }
+
+    /**
+     * Rango de fechas (inicio y fin) de la ventana del mes dado, con los días ajustados al largo del mes.
+     *
+     * @return array{start: CarbonImmutable, end: CarbonImmutable}
+     */
+    public static function windowFor(User $user, ?CarbonInterface $at = null): array
+    {
+        $month = self::at($at)->startOfMonth();
+
+        return [
+            'start' => $month->day(min((int) $user->field_day_start, $month->daysInMonth))->startOfDay(),
+            'end' => $month->day(min((int) $user->field_day_end, $month->daysInMonth))->endOfDay(),
+        ];
+    }
+
     public static function describe(User $user): string
     {
         $period = self::periodMonths($user);

@@ -60,9 +60,9 @@ final class RevistaWeaponListQuery
         }
 
         if ($filters['impronta'] === 'con') {
-            $query->where('imprint_month', now()->format('Y-m'));
+            $query->whereRaw('COALESCE(weapons.imprint_valid_until, weapons.imprint_month) >= ?', [now()->format('Y-m')]);
         } elseif ($filters['impronta'] === 'sin') {
-            $query->where(fn (Builder $inner) => $inner->whereNull('imprint_month')->orWhere('imprint_month', '!=', now()->format('Y-m')));
+            $query->whereRaw('(COALESCE(weapons.imprint_valid_until, weapons.imprint_month) IS NULL OR COALESCE(weapons.imprint_valid_until, weapons.imprint_month) < ?)', [now()->format('Y-m')]);
         }
 
         return $query;

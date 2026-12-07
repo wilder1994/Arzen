@@ -1655,7 +1655,7 @@ XML;
             $weapon->operationalDisplayResponsible()?->name ?? '-',
             $destination,
             $weapon->activeWorkerAssignment?->worker?->document ?? '-',
-            $weapon->imprint_month ? 'Recibida '.$weapon->imprint_month : 'Pendiente',
+            $weapon->imprintIsCurrent() ? 'Recibida '.$weapon->imprint_month : 'Pendiente',
         ];
     }
 
