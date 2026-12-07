@@ -161,14 +161,6 @@ class WeaponIncidentService
     public function addUpdate(WeaponIncident $incident, array $data, User $actor): WeaponIncidentUpdate
     {
         $attachments = $this->normalizeAttachments($data);
-        if ($attachments === [] && Arr::get($data, 'attachment') instanceof UploadedFile) {
-            $attachments = [Arr::get($data, 'attachment')];
-        }
-        foreach ((array) Arr::get($data, 'extra_attachments', []) as $extra) {
-            if ($extra instanceof UploadedFile) {
-                $attachments[] = $extra;
-            }
-        }
 
         $storedPaths = [];
         $primaryFile = null;
@@ -406,16 +398,32 @@ class WeaponIncidentService
     private function normalizeAttachments(array $data): array
     {
         $files = [];
+        $seen = [];
+
+        $pushUnique = static function (UploadedFile $file) use (&$files, &$seen): void {
+            $key = $file->getRealPath() ?: spl_object_id($file);
+            if (isset($seen[$key])) {
+                return;
+            }
+            $seen[$key] = true;
+            $files[] = $file;
+        };
 
         foreach ((array) Arr::get($data, 'attachments', []) as $file) {
             if ($file instanceof UploadedFile) {
-                $files[] = $file;
+                $pushUnique($file);
+            }
+        }
+
+        foreach ((array) Arr::get($data, 'extra_attachments', []) as $file) {
+            if ($file instanceof UploadedFile) {
+                $pushUnique($file);
             }
         }
 
         $single = Arr::get($data, 'attachment');
         if ($single instanceof UploadedFile) {
-            array_unshift($files, $single);
+            $pushUnique($single);
         }
 
         return array_values($files);

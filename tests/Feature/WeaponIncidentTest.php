@@ -90,7 +90,7 @@ class WeaponIncidentTest extends TestCase
                 'status' => WeaponIncident::STATUS_OPEN,
                 'note' => 'Hurto reportado con soporte para validar vista previa del expediente.',
                 'event_at' => now()->format('Y-m-d H:i:s'),
-                'attachment' => $file,
+                'attachments' => [$file],
                 'redirect_to' => route('reports.weapon-incidents.index'),
             ])
             ->assertRedirect(route('reports.weapon-incidents.index'));
@@ -98,6 +98,7 @@ class WeaponIncidentTest extends TestCase
         $incident = WeaponIncident::query()->with(['updates', 'attachmentFile'])->firstOrFail();
         $reported = $incident->updates->firstWhere('event_type', WeaponIncidentUpdate::EVENT_REPORTED);
         $this->assertNotNull($reported);
+        $this->assertSame(1, \App\Models\File::query()->count());
 
         $incidentPreview = route('weapon-incidents.attachment.preview', $incident);
         $updatePreview = route('weapon-incidents.updates.attachment.preview', [$incident, $reported]);
@@ -116,7 +117,7 @@ class WeaponIncidentTest extends TestCase
             ->assertSee('data-incident-preview="'.$incidentPreview.'"', false)
             ->assertDontSee('data-incident-preview="'.$updatePreview.'"', false)
             ->assertSee('ni-case__col--stack', false)
-            ->assertSee('Documentos')
+            ->assertSee('Documentos · 1', false)
             ->assertSee('soporte.pdf');
     }
 
@@ -328,7 +329,7 @@ class WeaponIncidentTest extends TestCase
                 'status' => WeaponIncident::STATUS_IN_PROGRESS,
                 'note' => 'Rastreo con autoridad local y recuperacion inicial.',
                 'happened_at' => now()->format('Y-m-d H:i:s'),
-                'attachment' => $attachment,
+                'attachments' => [$attachment],
                 'redirect_to' => route('weapons.show', $weapon),
             ])
             ->assertRedirect(route('weapons.show', $weapon));
@@ -343,9 +344,22 @@ class WeaponIncidentTest extends TestCase
             'status_to' => WeaponIncident::STATUS_IN_PROGRESS,
         ]);
 
+        $this->assertSame(1, WeaponIncidentUpdate::query()->where('weapon_incident_id', $incident->id)->count());
+        $this->assertSame(0, WeaponIncidentUpdate::query()
+            ->where('weapon_incident_id', $incident->id)
+            ->where('event_type', WeaponIncidentUpdate::EVENT_SUPPORT)
+            ->count());
+        $this->assertSame(1, \App\Models\File::query()->count());
+
         $update = WeaponIncidentUpdate::query()->where('weapon_incident_id', $incident->id)->firstOrFail();
         $this->assertNotNull($update->attachment_file_id);
         Storage::disk('local')->assertExists($update->attachmentFile->path);
+
+        $this->actingAs($admin)
+            ->get(route('reports.weapon-incidents.case', $incident))
+            ->assertOk()
+            ->assertSee('Documentos · 1', false)
+            ->assertSee('recuperacion.pdf');
 
         $this->actingAs($admin)
             ->patch(route('weapon-incidents.close', $incident), [

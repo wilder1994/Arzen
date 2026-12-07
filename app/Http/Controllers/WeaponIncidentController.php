@@ -83,6 +83,7 @@ class WeaponIncidentController extends Controller
         }
 
         $data['attachments'] = $files;
+        unset($data['attachment']);
 
         try {
             $incident = $this->service->create($weapon, $data, $request->user());
@@ -112,12 +113,8 @@ class WeaponIncidentController extends Controller
             'focus_incident_id' => ['nullable', 'integer'],
         ]);
 
-        $files = $this->collectUploadedFiles($request);
-        $data['attachments'] = $files;
-        if ($files !== []) {
-            $data['attachment'] = array_shift($files);
-            $data['extra_attachments'] = $files;
-        }
+        $data['attachments'] = $this->collectUploadedFiles($request);
+        unset($data['attachment']);
 
         try {
             $this->service->addUpdate($weaponIncident, $data, $request->user());
@@ -156,6 +153,7 @@ class WeaponIncidentController extends Controller
         }
 
         $data['attachments'] = $this->collectUploadedFiles($request);
+        unset($data['attachment']);
 
         try {
             $this->service->close($weaponIncident, $data, $request->user());
