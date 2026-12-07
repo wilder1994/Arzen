@@ -38,10 +38,10 @@
         </div>
     </x-slot>
 
-    <div class="py-4">
+    <div class="pf-edit">
         <div class="sj-page-shell sj-page-shell--wide pf">
             @if ($errors->any())
-                <div class="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div class="pf-edit__alert mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                     <ul class="space-y-1">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -51,7 +51,7 @@
             @endif
 
             <div class="pf-layout">
-                <form method="POST" action="{{ route('portfolios.update', $user) }}" id="portfolio-update-form" class="min-w-0">
+                <form method="POST" action="{{ route('portfolios.update', $user) }}" id="portfolio-update-form" class="pf-form">
                     @csrf
                     @method('PUT')
 
@@ -77,7 +77,7 @@
                         <button type="button" id="portfolio-clear-visible" class="pf-btn">{{ __('Limpiar visibles') }}</button>
                     </div>
 
-                    <div class="pf-table">
+                    <div class="pf-table pf-table--fill">
                         <div class="pf-row pf-row--clients pf-row--head">
                             <span></span>
                             <span>{{ __('Cliente') }}</span>

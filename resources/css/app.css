@@ -8250,13 +8250,64 @@ html[data-theme="dark"] .pf-btn--primary:hover { background: #6cc4d2; }
 .pf-empty { color: var(--pf-text-3); padding: 1.25rem; text-align: center; }
 
 /* Edición */
+/* La vista de edición ocupa el alto disponible: tabla con scroll interno y barra inferior anclada. */
+.sj-shell:has(.pf-edit) {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+}
+
+.sj-shell:has(.pf-edit) .sj-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.pf-edit {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 22rem;
+    padding: 0.75rem 0;
+}
+
+.pf-edit > .sj-page-shell {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.pf-edit__alert { flex: none; }
+
 .pf-layout {
     column-gap: 0.875rem;
     display: grid;
+    flex: 1 1 auto;
     grid-template-columns: minmax(0, 1fr) 14.75rem;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
 }
 
-.pf-list { max-height: calc(100vh - 17rem); min-height: 12rem; overflow-y: auto; }
+.pf-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+}
+
+.pf-form > .pf-toolbar,
+.pf-form > .pf-savebar { flex: none; }
+
+.pf-table--fill {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 8rem;
+}
+
+.pf-table--fill > .pf-row--head { flex: none; }
+
+.pf-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
 .pf-client {
     cursor: pointer;
@@ -8383,18 +8434,26 @@ html[data-theme="dark"] .pf-modal__dialog { background: #0f2a31; }
 .pf-modal__actions { display: inline-flex; gap: 0.4rem; }
 
 @media (max-width: 1100px) {
-    .pf-layout { grid-template-columns: 1fr; row-gap: 0.75rem; }
+    .pf-layout {
+        display: flex;
+        flex-direction: column;
+        row-gap: 0.625rem;
+    }
     .pf-rail {
+        align-items: flex-end;
+        border-bottom: 1px solid var(--pf-line);
         border-left: 0;
-        border-top: 1px solid var(--pf-line);
+        flex: none;
         flex-direction: row;
         flex-wrap: wrap;
-        gap: 0.75rem 1.5rem;
-        padding: 0.75rem 0 0;
+        gap: 0.5rem 1.5rem;
+        order: -1;
+        padding: 0 0 0.625rem;
     }
     .pf-rail__rule { display: none; }
     .pf-transfer { flex: 1; min-width: 14rem; }
-    .pf-list { max-height: none; }
+    .pf-transfer__hint { display: none; }
+    .pf-form { flex: 1 1 auto; }
 }
 
 @media (max-width: 720px) {
