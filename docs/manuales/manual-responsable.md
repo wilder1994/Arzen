@@ -417,17 +417,19 @@ Fotos oficiales guardadas.
 
 | | |
 |---|---|
-| **Objetivo** | Hurto, pérdida, etc. |
+| **Ruta** | `/reports/weapon-incidents` |
+| **Objetivo** | Consultar hurtos, pérdidas y demás novedades de su cartera |
 
 #### Qué hacer
 
-1. Desde ficha o módulo novedades, elija tipo reportable.
-2. Complete formulario.
-3. Guarde.
+1. Abra **Reportes → Novedades operativas**.
+2. Filtre por estado, tipo o texto y revise gráficos.
+3. Use **Gestionar** / **Ver caso** para ver actividad, documentos (vista previa en modal) y el estado del expediente.
+4. El alta, seguimiento y cierre los realiza el administrador; usted consulta el caso de las armas de su cartera.
 
 #### Resultado esperado
 
-Novedad registrada.
+Visibilidad del expediente sin alterar el caso (salvo que su rol tenga permiso de actualización).
 
 #### Figura 4.7 — Novedad
 

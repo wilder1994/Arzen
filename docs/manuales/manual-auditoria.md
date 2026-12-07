@@ -462,17 +462,18 @@ Evidencia de accesos y cambios.
 | | |
 |---|---|
 | **Ruta** | `/reports/weapon-incidents` |
-| **Objetivo** | Hurtos, pérdidas, etc. |
+| **Objetivo** | Consultar hurtos, pérdidas, incautaciones y bajas. |
 
 #### Qué hacer
 
 1. Abra **Novedades operativas**.
-2. Revise gráficos.
-3. Clic **Lista** en un tipo → modal tabla.
+2. Revise cifras, filtros y gráficos (tipo, reportadas/cerradas, abiertas por días).
+3. Use **Gestionar** / **Ver caso** para abrir el expediente (actividad, documentos y vista previa en modal).
+4. Como auditor suele ser solo consulta: no podrá registrar seguimiento ni cierre si no tiene permiso de actualización.
 
 #### Resultado esperado
 
-Detalle por tipo.
+Expediente legible con documentos y timeline; el listado refleja el estado operativo del caso.
 
 #### Figura 8.2 — Novedades
 

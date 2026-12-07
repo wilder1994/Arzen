@@ -16,7 +16,8 @@
             'where' => __('Botón Nueva novedad'),
             'steps' => [
                 __('Busque el arma por cliente, marca o serie y elija tipo y modalidad.'),
-                __('Escriba la nota del reporte y, si aplica, adjunte los soportes documentales.'),
+                __('Escriba una sola nota del reporte; el listado usa un resumen automático de esa nota.'),
+                __('Adjunte PDF, Word o imagen si aplica (hasta 50 MB por archivo; puede subir varios).'),
                 __('Algunos tipos exigen soporte; el formulario avisa cuando es obligatorio.'),
             ],
             'tip' => __('Si el tipo bloquea la operación, el arma queda fuera de servicio mientras el caso siga abierto.'),
@@ -26,11 +27,12 @@
             'title' => __('Gestionar un caso y sus documentos'),
             'where' => __('Botón Gestionar o Ver caso'),
             'steps' => [
-                __('Abre el expediente con la actividad y los documentos (lista con scroll; la vista previa sale en un modal centrado).'),
-                __('En Acción del caso elija Seguimiento o Cierre. El seguimiento registra hitos como recuperación, con soportes opcionales.'),
+                __('El expediente deja Actividad y Documentos a la misma altura (50/50) con scroll interno en cada bloque.'),
+                __('En Acción del caso elija Seguimiento o Cierre. El seguimiento registra hitos como recuperación, con soportes opcionales (hasta 50 MB).'),
                 __('Cerrar expediente exige definir el resultado del cierre; un expediente cerrado se puede reabrir.'),
-                __('Use Vista previa para revisar un documento sin salir del caso o Descargar para guardarlo.'),
+                __('Vista previa abre el PDF o imagen en un modal centrado; si el archivo no se puede mostrar, use Descargar.'),
             ],
+            'tip' => __('Cada soporte se guarda una sola vez: no aparecerá duplicado en Documentos al cargar el mismo archivo.'),
         ],
         [
             'n' => 'D',

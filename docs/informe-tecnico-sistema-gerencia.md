@@ -144,11 +144,13 @@ Módulo **Alertas documentales**: tres tarjetas resumen (vencidos, por vencer en
 
 ### 7.7 Novedades operativas
 
+Módulo `/reports/weapon-incidents` para hurtada, pérdida, incautada y dar de baja: listado con KPIs y gráficos, alta con una sola nota, ficha del expediente (actividad / documentos al 50 %, acción Seguimiento|Cierre), soportes hasta 50 MB y vista previa PDF/imagen en modal.
+
 > **Figura 15 — [Insertar imagen]**  
-> *Reporte de **novedades operativas** (dashboard de tipos / modalidades).*
+> *Reporte de **novedades operativas** (cifras, tabla y gráficos).*
 
 > **Figura 16 — [Insertar imagen]**  
-> *Mismo módulo con el modal **Lista** abierto y el **buscador** visible (opcional pero muy ilustrativo).*
+> *Expediente abierto con actividad, documentos y panel de acción.*
 
 ### 7.8 Cargas masivas
 

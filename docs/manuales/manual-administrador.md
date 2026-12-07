@@ -1034,19 +1034,20 @@ Arma en custodia; listado muestra estado alineado.
 
 | | |
 |---|---|
-| **Pantalla** | Ficha o módulo novedades |
+| **Pantalla** | **Reportes → Novedades operativas** (`/reports/weapon-incidents`) o ficha |
 | **Objetivo** | Reportar hurto, pérdida, incautación o baja |
 
 #### Qué hacer
 
-1. Abra el flujo **Novedad** / **Incidente** desde la ficha (según botón visible).
-2. Seleccione **tipo** reportable (hurtada, perdida, incautada, dar de baja).
-3. Complete fecha, descripción y adjuntos si aplica.
-4. Guarde.
+1. Abra **Nueva novedad**.
+2. Busque el arma y seleccione **tipo** reportable (hurtada, perdida, incautada, dar de baja) y modalidad si aplica.
+3. Complete fecha y una sola **Nota** del reporte.
+4. Adjunte soportes si aplica (PDF, Word o imagen; **hasta 50 MB** por archivo).
+5. Guarde.
 
 #### Resultado esperado
 
-Novedad registrada; aparece en reportes de novedades.
+Novedad registrada; aparece en el listado con un resumen de la nota y en los gráficos del módulo.
 
 #### Figura 7.10 — Novedad
 
@@ -1366,14 +1367,18 @@ Listado de eventos para control interno.
 #### Qué hacer
 
 1. Abra **Novedades operativas**.
-2. Revise las cifras de estado y los gráficos (tipo, reportadas/cerradas y abiertas por dias).
+2. Revise las cifras de estado y los gráficos (tipo, reportadas/cerradas y abiertas por días).
 3. Filtre por estado, tipo, año, cliente o texto; la lista está paginada.
-4. Use **Nueva novedad** para registrar un caso (varios soportes si hace falta).
-5. En cada fila, **Gestionar** abre el expediente: historial, documentos con vista previa, seguimiento, cierre o reapertura.
+4. Use **Nueva novedad** para registrar un caso (una nota; varios soportes de hasta 50 MB si hace falta).
+5. En cada fila, **Gestionar** abre el expediente:
+   - **Actividad** y **Documentos** comparten la columna al 50/50 con scroll interno.
+   - **Acción del caso**: interruptor Seguimiento | Cierre (o reapertura si ya está cerrado).
+   - **Vista previa** abre PDF/imagen en un modal centrado; use **Descargar** si no se puede previsualizar.
+6. Cada soporte se guarda una sola vez (no debe duplicarse en Documentos al cargarlo).
 
 #### Resultado esperado
 
-Lista filtrable con plazo y soporte visibles; expediente completo sin recargar toda la página.
+Lista filtrable con plazo y soporte visibles; expediente completo bajo demanda, sin recargar toda la página.
 
 #### Figura 12.3 — Novedades
 
