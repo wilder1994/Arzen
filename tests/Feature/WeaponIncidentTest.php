@@ -47,8 +47,7 @@ class WeaponIncidentTest extends TestCase
                 'incident_type_id' => $type->id,
                 'incident_modality_id' => $modality->id,
                 'status' => WeaponIncident::STATUS_OPEN,
-                'observation' => 'Hurto reportado en relevo',
-                'note' => 'Se activa seguimiento con supervision.',
+                'note' => 'Hurto reportado en relevo. Se activa seguimiento con supervision.',
                 'event_at' => now()->format('Y-m-d H:i:s'),
                 'attachment' => $file,
                 'redirect_to' => route('reports.weapon-incidents.index'),
@@ -64,7 +63,8 @@ class WeaponIncidentTest extends TestCase
             'incident_type_id' => $type->id,
             'incident_modality_id' => $modality->id,
             'status' => WeaponIncident::STATUS_OPEN,
-            'observation' => 'Hurto reportado en relevo',
+            'note' => 'Hurto reportado en relevo. Se activa seguimiento con supervision.',
+            'observation' => 'Hurto reportado en relevo. Se activa seguimiento con supervision.',
         ]);
 
         $this->assertNotNull($incident->attachment_file_id);
@@ -85,8 +85,7 @@ class WeaponIncidentTest extends TestCase
                 'incident_type_id' => $type->id,
                 'incident_modality_id' => $modality->id,
                 'status' => WeaponIncident::STATUS_OPEN,
-                'observation' => 'Hurto sin soporte inicial',
-                'note' => 'Se deja constancia del reporte inicial sin adjunto.',
+                'note' => 'Hurto sin soporte inicial. Se deja constancia del reporte inicial sin adjunto.',
                 'event_at' => now()->format('Y-m-d H:i:s'),
                 'redirect_to' => route('reports.weapon-incidents.index'),
             ])
@@ -96,7 +95,8 @@ class WeaponIncidentTest extends TestCase
             'weapon_id' => $weapon->id,
             'incident_type_id' => $type->id,
             'attachment_file_id' => null,
-            'observation' => 'Hurto sin soporte inicial',
+            'note' => 'Hurto sin soporte inicial. Se deja constancia del reporte inicial sin adjunto.',
+            'observation' => 'Hurto sin soporte inicial. Se deja constancia del reporte inicial sin adjunto.',
         ]);
     }
 
@@ -114,8 +114,7 @@ class WeaponIncidentTest extends TestCase
                 'incident_type_id' => $type->id,
                 'incident_modality_id' => $modality->id,
                 'status' => WeaponIncident::STATUS_OPEN,
-                'observation' => 'Incautacion en control vial',
-                'note' => 'Se reporta apertura del caso por incautacion.',
+                'note' => 'Incautacion en control vial. Se reporta apertura del caso por incautacion.',
                 'event_at' => now()->format('Y-m-d H:i:s'),
                 'redirect_to' => route('reports.weapon-incidents.index'),
             ])
@@ -125,7 +124,8 @@ class WeaponIncidentTest extends TestCase
             'weapon_id' => $weapon->id,
             'incident_type_id' => $type->id,
             'incident_modality_id' => $modality->id,
-            'observation' => 'Incautacion en control vial',
+            'note' => 'Incautacion en control vial. Se reporta apertura del caso por incautacion.',
+            'observation' => 'Incautacion en control vial. Se reporta apertura del caso por incautacion.',
         ]);
     }
 
@@ -143,8 +143,7 @@ class WeaponIncidentTest extends TestCase
                 'incident_type_id' => $type->id,
                 'incident_modality_id' => $modality->id,
                 'status' => WeaponIncident::STATUS_OPEN,
-                'observation' => 'Perdida en desplazamiento operativo',
-                'note' => 'Se registra la perdida inicial con modalidad.',
+                'note' => 'Perdida en desplazamiento operativo. Se registra la perdida inicial con modalidad.',
                 'event_at' => now()->format('Y-m-d H:i:s'),
                 'redirect_to' => route('reports.weapon-incidents.index'),
             ])
@@ -154,7 +153,8 @@ class WeaponIncidentTest extends TestCase
             'weapon_id' => $weapon->id,
             'incident_type_id' => $type->id,
             'incident_modality_id' => $modality->id,
-            'observation' => 'Perdida en desplazamiento operativo',
+            'note' => 'Perdida en desplazamiento operativo. Se registra la perdida inicial con modalidad.',
+            'observation' => 'Perdida en desplazamiento operativo. Se registra la perdida inicial con modalidad.',
         ]);
     }
 

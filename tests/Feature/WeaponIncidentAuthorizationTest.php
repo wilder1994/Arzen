@@ -62,7 +62,7 @@ class WeaponIncidentAuthorizationTest extends TestCase
                 'weapon_id' => $weapon->id,
                 'incident_type_id' => $type->id,
                 'status' => WeaponIncident::STATUS_OPEN,
-                'observation' => 'Intento no autorizado',
+                'note' => 'Intento no autorizado',
                 'event_at' => now()->format('Y-m-d H:i:s'),
             ])
             ->assertForbidden();

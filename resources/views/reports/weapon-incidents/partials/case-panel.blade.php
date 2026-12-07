@@ -77,8 +77,8 @@
             <small class="pf-cell-muted">{{ $incident->latestActivityAt()?->format('d/m/Y H:i') ?? '—' }}</small>
         </article>
         <article class="ni-pill">
-            <span class="ni-pill__label">{{ __('Observación base') }}</span>
-            <strong class="ni-pill__value">{{ $incident->observation ?: __('Sin resumen') }}</strong>
+            <span class="ni-pill__label">{{ __('Nota') }}</span>
+            <strong class="ni-pill__value">{{ $incident->observation ?: ($incident->note ?: __('Sin nota')) }}</strong>
             <small class="pf-cell-muted">{{ $incident->modality?->name ?? __('Sin modalidad') }}</small>
         </article>
         @if ($incident->closureOutcomeLabel())

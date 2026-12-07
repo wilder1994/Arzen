@@ -131,7 +131,7 @@ class IncidentCatalogTest extends TestCase
                 'weapon_id' => $weapon->id,
                 'incident_type_id' => $type->id,
                 'incident_modality_id' => $modality->id,
-                'observation' => 'No debe crearse',
+                'note' => 'No debe crearse',
                 'event_at' => now()->format('Y-m-d H:i:s'),
             ])
             ->assertSessionHasErrors('incident_type_id');

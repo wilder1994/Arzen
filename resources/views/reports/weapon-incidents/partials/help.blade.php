@@ -16,7 +16,7 @@
             'where' => __('Botón Nueva novedad'),
             'steps' => [
                 __('Busque el arma por cliente, marca o serie y elija tipo y modalidad.'),
-                __('Escriba la observación y, si lo desea, una nota ampliada y los soportes documentales.'),
+                __('Escriba la nota del reporte y, si aplica, adjunte los soportes documentales.'),
                 __('Algunos tipos exigen soporte; el formulario avisa cuando es obligatorio.'),
             ],
             'tip' => __('Si el tipo bloquea la operación, el arma queda fuera de servicio mientras el caso siga abierto.'),

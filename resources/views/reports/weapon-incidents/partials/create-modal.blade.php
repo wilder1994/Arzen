@@ -108,16 +108,8 @@
 
                 <div class="ni-form__col">
                     <div class="ni-field">
-                        <label class="ni-field__label" for="incident_observation">{{ __('Observación') }}</label>
-                        <input id="incident_observation" name="observation" type="text" value="{{ old('observation') }}" class="pf-input" maxlength="255" required>
-                        @error('observation')
-                            <p class="ni-field__error">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="ni-field">
                         <label class="ni-field__label" for="incident_note">{{ __('Nota') }}</label>
-                        <textarea id="incident_note" name="note" rows="5" maxlength="5000" class="pf-input pf-textarea">{{ old('note') }}</textarea>
+                        <textarea id="incident_note" name="note" rows="8" maxlength="5000" class="pf-input pf-textarea" required placeholder="{{ __('Qué ocurrió, contexto y detalle del reporte') }}">{{ old('note') }}</textarea>
                         @error('note')
                             <p class="ni-field__error">{{ $message }}</p>
                         @enderror

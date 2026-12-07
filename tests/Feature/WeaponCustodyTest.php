@@ -251,7 +251,7 @@ class WeaponCustodyTest extends TestCase
             ->post(route('weapon-incidents.store'), [
                 'weapon_id' => $weapon->id,
                 'incident_type_id' => $type->id,
-                'observation' => 'No debe permitirse',
+                'note' => 'No debe permitirse',
                 'event_at' => now()->toDateString(),
             ])
             ->assertSessionHasErrors('incident_type_id');

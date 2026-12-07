@@ -73,13 +73,22 @@ class WeaponIncidentService
                     throw new InvalidArgumentException('El reporte inicial debe abrir el expediente en abierta o en proceso.');
                 }
 
+                $note = $this->normalizeMessage(
+                    Arr::get($data, 'note') ?: Arr::get($data, 'observation'),
+                    ''
+                );
+                if ($note === '') {
+                    throw new InvalidArgumentException('Registre una nota para la novedad.');
+                }
+                $observation = $this->summarizeForList($note);
+
                 $incident = WeaponIncident::create([
                     'weapon_id' => $weapon->id,
                     'incident_type_id' => $type->id,
                     'incident_modality_id' => $modality?->id,
                     'status' => $status,
-                    'observation' => Arr::get($data, 'observation'),
-                    'note' => Arr::get($data, 'note'),
+                    'observation' => $observation,
+                    'note' => $note,
                     'event_at' => $eventAt,
                     'reported_at' => now(),
                     'reported_by' => $actor->id,
@@ -93,10 +102,7 @@ class WeaponIncidentService
 
                 $this->createUpdateRecord($incident, [
                     'event_type' => WeaponIncidentUpdate::EVENT_REPORTED,
-                    'note' => $this->normalizeMessage(
-                        Arr::get($data, 'note') ?: Arr::get($data, 'observation'),
-                        'Novedad registrada en el expediente.'
-                    ),
+                    'note' => $note,
                     'attachment_file_id' => $primaryFile?->id,
                     'happened_at' => $eventAt,
                     'status_from' => null,
@@ -143,7 +149,7 @@ class WeaponIncidentService
             $weapon,
             $actor,
             __('Novedad registrada: :type', ['type' => $type->name]),
-            Arr::get($data, 'observation'),
+            $incident->observation,
             $this->formatIncidentContext($incident, $modality),
         );
 
@@ -488,6 +494,20 @@ class WeaponIncidentService
         $message = trim((string) $value);
 
         return $message !== '' ? $message : $fallback;
+    }
+
+    private function summarizeForList(string $note): string
+    {
+        $text = preg_replace('/\s+/u', ' ', trim($note)) ?? '';
+        if ($text === '') {
+            return '';
+        }
+
+        if (mb_strlen($text) <= 255) {
+            return $text;
+        }
+
+        return rtrim(mb_substr($text, 0, 252)).'…';
     }
 
     private function incidentRelationships(): array
