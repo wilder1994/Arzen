@@ -83,6 +83,28 @@ class UserSendAccessCredentialsTest extends TestCase
         Mail::assertSent(UserAccessCredentialsMail::class, fn (UserAccessCredentialsMail $mail) => $mail->loginUrl === 'http://192.168.1.5');
     }
 
+    public function test_field_user_credentials_link_points_to_revista_login_with_window(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create(['role' => 'ADMIN']);
+        $target = User::factory()->create([
+            'account_kind' => User::KIND_FIELD,
+            'is_active' => true,
+            'field_day_start' => 1,
+            'field_day_end' => 10,
+            'field_period_months' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->post('http://192.168.1.5/users/'.$target->id.'/send-access-credentials')
+            ->assertRedirect();
+
+        Mail::assertSent(UserAccessCredentialsMail::class, fn (UserAccessCredentialsMail $mail) => $mail->loginUrl === 'http://192.168.1.5/revista-armas/ingreso'
+            && $mail->accessWindow !== null
+            && str_contains($mail->render(), '/revista-armas/ingreso'));
+    }
+
     public function test_inactive_user_cannot_receive_credentials(): void
     {
         Mail::fake();

@@ -20,6 +20,7 @@ class UserAccessCredentialsMail extends Mailable
         public string $appName,
         public bool $welcome = false,
         public bool $mustChangePassword = true,
+        public ?string $accessWindow = null,
     ) {}
 
     public function envelope(): Envelope

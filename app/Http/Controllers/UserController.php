@@ -209,12 +209,13 @@ class UserController extends Controller
         try {
             Mail::to($user->email)->send(new UserAccessCredentialsMail(
                 recipientName: $user->name,
-                loginUrl: $this->loginUrl($request),
+                loginUrl: $this->loginUrl($request, $user),
                 loginEmail: $user->email,
                 temporaryPassword: $plainPassword,
                 appName: (string) config('app.name'),
                 welcome: $welcome,
                 mustChangePassword: (bool) $user->must_change_password,
+                accessWindow: $this->accessWindowLabel($user),
             ));
             $sent = true;
         } catch (\Throwable $e) {
@@ -256,13 +257,30 @@ class UserController extends Controller
         return $redirect->with('status', $success);
     }
 
-    private function loginUrl(Request $request): string
+    private function loginUrl(Request $request, User $user): string
     {
-        if (in_array($request->getHost(), ['localhost', '127.0.0.1', '::1'], true)) {
-            return rtrim((string) config('app.url'), '/');
+        $base = in_array($request->getHost(), ['localhost', '127.0.0.1', '::1'], true)
+            ? rtrim((string) config('app.url'), '/')
+            : $request->getSchemeAndHttpHost();
+
+        return $user->isField()
+            ? $base.route('revista-armas.guest.login', [], false)
+            : $base;
+    }
+
+    private function accessWindowLabel(User $user): ?string
+    {
+        if (! $user->isField()) {
+            return null;
         }
 
-        return $request->getSchemeAndHttpHost();
+        $window = FieldAccessSchedule::nextWindow($user);
+
+        return __('Podrá ingresar del :start al :end (:schedule).', [
+            'start' => $window['start']->format('d/m/Y'),
+            'end' => $window['end']->format('d/m/Y'),
+            'schedule' => FieldAccessSchedule::describe($user),
+        ]);
     }
 
     public function updateStatus(Request $request, User $user)

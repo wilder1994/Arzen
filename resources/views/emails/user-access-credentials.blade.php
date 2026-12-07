@@ -17,6 +17,9 @@
         <li><strong>{{ __('Usuario (correo electrónico)') }}:</strong> {{ $loginEmail }}</li>
         <li><strong>{{ __('Contraseña temporal') }}:</strong> {{ $temporaryPassword }}</li>
     </ul>
+    @if ($accessWindow)
+        <p>{{ $accessWindow }}</p>
+    @endif
     @if ($mustChangePassword)
         <p>{{ __('Al iniciar sesión por primera vez, el sistema le solicitará de forma obligatoria cambiar esta contraseña por una nueva.') }}</p>
     @endif
