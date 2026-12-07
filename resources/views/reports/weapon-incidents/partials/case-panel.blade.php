@@ -297,7 +297,7 @@
                                 </div>
 
                                 <div class="ni-box__footer">
-                                    <span class="pf-modal__note">{{ __('Usa recuperación cuando el arma aparezca. Si vuelve a control, cierra luego el expediente como resuelto.') }}</span>
+                                    <span class="pf-modal__note">{{ __('Soportes hasta 50 MB. Usa recuperación cuando el arma aparezca; si vuelve a control, cierra luego como resuelto.') }}</span>
                                     <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar seguimiento') }}</button>
                                 </div>
                             </form>

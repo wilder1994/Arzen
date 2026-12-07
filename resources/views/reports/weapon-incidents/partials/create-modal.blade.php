@@ -133,7 +133,7 @@
         </div>
 
         <div class="pf-modal__footer">
-            <span class="pf-modal__note">{{ __('PDF, Word o imagen. Puede adjuntar varios archivos.') }}</span>
+            <span class="pf-modal__note">{{ __('PDF, Word o imagen. Hasta 50 MB por archivo; puede adjuntar varios.') }}</span>
             <span class="pf-modal__actions">
                 <button type="button" class="pf-btn" x-on:click="$dispatch('close-modal', 'weapon-incident-create')">{{ __('Cancelar') }}</button>
                 <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar reporte') }}</button>

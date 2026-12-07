@@ -16,7 +16,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class WeaponIncidentController extends Controller
 {
-    private const ATTACHMENT_RULES = ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png,webp', 'max:10240'];
+    /** Max attachment size in kilobytes (50 MB). */
+    private const ATTACHMENT_MAX_KB = 51200;
+
+    private const ATTACHMENT_RULES = ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png,webp', 'max:'.self::ATTACHMENT_MAX_KB];
 
     public function __construct(private readonly WeaponIncidentService $service)
     {
