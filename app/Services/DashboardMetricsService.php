@@ -256,10 +256,26 @@ class DashboardMetricsService
                 $incautadaType
             ),
             'meta' => [
-                ['label' => 'Clientes', 'value' => $clientCount],
-                ['label' => 'Puestos', 'value' => $postCount],
-                ['label' => 'Trabajadores', 'value' => $workerCount],
-                ['label' => 'Transferencias pendientes', 'value' => $transferCounts['Pendientes']],
+                [
+                    'label' => 'Clientes',
+                    'value' => $clientCount,
+                    'url' => $user->canViewModule('clients') ? route('clients.index') : null,
+                ],
+                [
+                    'label' => 'Puestos',
+                    'value' => $postCount,
+                    'url' => $user->canViewModule('posts') ? route('posts.index') : null,
+                ],
+                [
+                    'label' => 'Trabajadores',
+                    'value' => $workerCount,
+                    'url' => $user->canViewModule('workers') ? route('workers.index') : null,
+                ],
+                [
+                    'label' => 'Transferencias pendientes',
+                    'value' => $transferCounts['Pendientes'],
+                    'url' => $user->canViewModule('transfers') ? route('transfers.index') : null,
+                ],
             ],
             'responsible_board' => [
                 'rows' => $responsibleBoard,

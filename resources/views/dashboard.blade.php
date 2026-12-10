@@ -5,6 +5,12 @@
                 <h2>{{ __('Inicio') }}</h2>
                 <span class="pf-head__sub">{{ data_get($dashboard, 'scope_label') }}</span>
             </div>
+            <span
+                class="pf-toolbar__meta db-asof"
+                x-data
+                x-init="$store.dbClock.setFrom(@js(data_get($dashboard, 'as_of'))); $store.dbClock.start()"
+                x-text="'{{ __('Actualizado') }} · ' + $store.dbClock.formatted()"
+            ></span>
         </div>
     </x-slot>
 
@@ -28,22 +34,26 @@
                         vencido: @js(__('Vencido')),
                         incautada: @js(__('Incautación en trámite')),
                         noData: @js(__('Sin datos para el filtro actual.')),
+                        allResponsibles: @js(__('Todos los responsables')),
+                        noResponsibleMatch: @js(__('Sin responsables para ese filtro.')),
                     },
                 })"
                 x-init="init()"
             >
-                <div class="db-meta">
-                    <span class="db-meta__chip">
-                        <span class="pf-cell-muted">{{ __('Actualizado') }}</span>
-                        <strong x-text="formattedAsOf()"></strong>
-                    </span>
+                <section class="ni-pills db-meta">
                     <template x-for="item in dashboard.meta" :key="item.label">
-                        <span class="db-meta__chip">
-                            <span class="pf-cell-muted" x-text="item.label"></span>
-                            <strong x-text="formatNumber(item.value)"></strong>
-                        </span>
+                        <a
+                            class="ni-pill"
+                            :class="{ 'ni-pill--link': !!item.url }"
+                            :href="item.url || undefined"
+                            :role="item.url ? undefined : 'group'"
+                            @click="if (!item.url) $event.preventDefault()"
+                        >
+                            <span class="ni-pill__label" x-text="item.label"></span>
+                            <strong class="ni-pill__value tabular-nums" x-text="formatNumber(item.value)"></strong>
+                        </a>
                     </template>
-                </div>
+                </section>
 
                 <section class="db-kpis">
                     <template x-for="item in dashboard.kpis" :key="item.key || item.label">
@@ -62,61 +72,108 @@
                 </section>
 
                 <section class="db-board ni-box">
-                    <div class="db-board__head">
-                        <div>
-                            <p class="pf-cell-muted db-board__eyebrow">{{ __('Operación por responsable') }}</p>
-                            <h3 class="ni-box__title">{{ __('Inventario y novedades por responsable') }}</h3>
-                            <p class="pf-cell-muted">{{ __('Armas, munición, proveedores y casos reportables. Contenedor con altura fija y scroll interno.') }}</p>
-                        </div>
-                        <label class="db-board__search">
-                            <span class="sr-only">{{ __('Buscar responsable') }}</span>
-                            <input
-                                type="search"
-                                class="pf-input"
-                                placeholder="{{ __('Buscar responsable') }}"
-                                x-model="responsibleQuery"
-                                autocomplete="off"
+                    <h3 class="ni-box__title">{{ __('Operación por responsable') }}</h3>
+
+                    <div class="pf-toolbar db-board__toolbar">
+                        <span class="pf-toolbar__spacer"></span>
+                        <div
+                            class="db-board__combo"
+                            @keydown.escape.window="closeResponsibleCombo()"
+                            @click.outside="closeResponsibleCombo()"
+                        >
+                            <label class="sr-only" for="db-responsible-search">{{ __('Buscar responsable') }}</label>
+                            <div class="db-board__combo-field">
+                                <input
+                                    id="db-responsible-search"
+                                    type="text"
+                                    class="pf-input"
+                                    placeholder="{{ __('Buscar responsable') }}"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    role="combobox"
+                                    :aria-expanded="responsibleComboOpen ? 'true' : 'false'"
+                                    aria-controls="db-responsible-options"
+                                    aria-autocomplete="list"
+                                    x-model="responsibleQuery"
+                                    @focus="openResponsibleCombo()"
+                                    @input="openResponsibleCombo()"
+                                    @keydown.arrow-down.prevent="openResponsibleCombo()"
+                                >
+                                <button
+                                    type="button"
+                                    class="db-board__combo-toggle"
+                                    @click="toggleResponsibleCombo()"
+                                    :aria-label="responsibleComboOpen ? '{{ __('Cerrar opciones') }}' : '{{ __('Mostrar opciones') }}'"
+                                >
+                                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div
+                                id="db-responsible-options"
+                                class="db-board__combo-panel"
+                                x-show="responsibleComboOpen"
+                                x-cloak
+                                role="listbox"
                             >
-                        </label>
+                                <button
+                                    type="button"
+                                    class="db-board__combo-option"
+                                    role="option"
+                                    @click="selectResponsible('')"
+                                >
+                                    <strong x-text="i18n.allResponsibles"></strong>
+                                </button>
+                                <template x-for="row in responsibleComboOptions()" :key="row.name">
+                                    <button
+                                        type="button"
+                                        class="db-board__combo-option"
+                                        role="option"
+                                        @click="selectResponsible(row.name)"
+                                    >
+                                        <strong x-text="row.name"></strong>
+                                        <small class="pf-cell-muted" x-text="row.zone || '—'"></small>
+                                    </button>
+                                </template>
+                                <p
+                                    class="db-board__combo-empty"
+                                    x-show="responsibleComboOptions().length === 0"
+                                    x-text="i18n.noResponsibleMatch"
+                                ></p>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="db-board__scroll">
-                        <table class="db-board__table">
-                            <thead>
-                                <tr>
-                                    <th class="text-left">{{ __('Responsable') }}</th>
-                                    <th class="text-right">{{ __('Armas') }}</th>
-                                    <th class="text-right">{{ __('Munición') }}</th>
-                                    <th class="text-right">{{ __('Proveedores') }}</th>
-                                    <th class="text-right">{{ __('Novedades abiertas') }}</th>
-                                    <th class="text-right">{{ __('Cerradas') }}</th>
-                                    <th class="text-right">{{ __('Total reportes') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="row in filteredResponsibleRows()" :key="row.name">
-                                    <tr>
-                                        <td>
-                                            <strong x-text="row.name"></strong>
-                                            <small class="pf-cell-muted" x-text="row.zone || '—'"></small>
-                                        </td>
-                                        <td class="text-right tabular-nums" x-text="formatNumber(row.weapons)"></td>
-                                        <td class="text-right tabular-nums" x-text="formatNumber(row.ammo)"></td>
-                                        <td class="text-right tabular-nums" x-text="formatNumber(row.providers)"></td>
-                                        <td class="text-right tabular-nums" :class="row.open > 0 ? 'db-board__open' : ''" x-text="formatNumber(row.open)"></td>
-                                        <td class="text-right tabular-nums" x-text="formatNumber(row.closed)"></td>
-                                        <td class="text-right tabular-nums font-semibold" x-text="formatNumber(row.total)"></td>
-                                    </tr>
-                                </template>
-                                <tr x-show="filteredResponsibleRows().length === 0">
-                                    <td colspan="7" class="db-board__empty">{{ __('Sin responsables en este filtro.') }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="db-board__foot">
-                        <span class="pf-cell-muted" x-text="`${filteredResponsibleRows().length} responsables`"></span>
-                        <span class="pf-cell-muted">{{ __('Encabezado fijo · scroll interno') }}</span>
+                        <div class="db-board__table" role="table" aria-label="{{ __('Operación por responsable') }}">
+                            <div class="db-board__row db-board__row--head" role="row">
+                                <span role="columnheader">{{ __('Responsable') }}</span>
+                                <span class="text-right" role="columnheader">{{ __('Armas') }}</span>
+                                <span class="text-right" role="columnheader">{{ __('Munición') }}</span>
+                                <span class="text-right" role="columnheader">{{ __('Proveedores') }}</span>
+                                <span class="text-right" role="columnheader">{{ __('Novedades abiertas') }}</span>
+                                <span class="text-right" role="columnheader">{{ __('Cerradas') }}</span>
+                                <span class="text-right" role="columnheader">{{ __('Total reportes') }}</span>
+                            </div>
+                            <template x-for="row in filteredResponsibleRows()" :key="row.name">
+                                <div class="db-board__row" role="row">
+                                    <span role="cell">
+                                        <strong x-text="row.name"></strong>
+                                        <small class="pf-cell-muted" x-text="row.zone || '—'"></small>
+                                    </span>
+                                    <span class="text-right tabular-nums" role="cell" x-text="formatNumber(row.weapons)"></span>
+                                    <span class="text-right tabular-nums" role="cell" x-text="formatNumber(row.ammo)"></span>
+                                    <span class="text-right tabular-nums" role="cell" x-text="formatNumber(row.providers)"></span>
+                                    <span class="text-right tabular-nums" role="cell" :class="row.open > 0 ? 'db-board__open' : ''" x-text="formatNumber(row.open)"></span>
+                                    <span class="text-right tabular-nums" role="cell" x-text="formatNumber(row.closed)"></span>
+                                    <span class="text-right tabular-nums font-semibold" role="cell" x-text="formatNumber(row.total)"></span>
+                                </div>
+                            </template>
+                            <div class="db-board__row db-board__row--empty" role="row" x-show="filteredResponsibleRows().length === 0">
+                                <span role="cell">{{ __('Sin responsables en este filtro.') }}</span>
+                            </div>
+                        </div>
                     </div>
                 </section>
 

@@ -1,28 +1,64 @@
+const formatAsOf = (value) => {
+    if (!value) {
+        return '';
+    }
+
+    return new Intl.DateTimeFormat('es-CO', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+        timeZone: 'America/Bogota',
+    }).format(value);
+};
+
+document.addEventListener('alpine:init', () => {
+    Alpine.store('dbClock', {
+        currentTime: null,
+        clockTimer: null,
+
+        setFrom(asOf) {
+            this.currentTime = asOf ? new Date(asOf) : new Date();
+        },
+
+        start() {
+            if (this.clockTimer) {
+                return;
+            }
+
+            this.clockTimer = window.setInterval(() => {
+                if (this.currentTime) {
+                    this.currentTime = new Date(this.currentTime.getTime() + 1000);
+                }
+            }, 1000);
+        },
+
+        formatted() {
+            return formatAsOf(this.currentTime);
+        },
+    });
+});
+
 window.dashboardMonitor = ({ initialData, dataUrl, i18n = {} }) => ({
     dashboard: initialData,
     dataUrl,
     i18n,
     renewalYear: initialData?.renewal_chart?.selected_year ? String(initialData.renewal_chart.selected_year) : '',
     responsibleQuery: '',
-    currentTime: null,
-    clockTimer: null,
+    responsibleComboOpen: false,
     realtimeDebounceTimer: null,
     isRefreshing: false,
 
     init() {
         this.setDashboard(this.dashboard);
-
-        this.clockTimer = window.setInterval(() => {
-            if (this.currentTime) {
-                this.currentTime = new Date(this.currentTime.getTime() + 1000);
-            }
-        }, 1000);
-
+        Alpine.store('dbClock').start();
         this.bindDashboardRealtime();
         this.renderCharts();
 
         window.addEventListener('beforeunload', () => {
-            window.clearInterval(this.clockTimer);
             if (this.realtimeDebounceTimer) {
                 window.clearTimeout(this.realtimeDebounceTimer);
             }
@@ -96,7 +132,7 @@ window.dashboardMonitor = ({ initialData, dataUrl, i18n = {} }) => ({
             chart_config: payload?.chart_config || {},
         };
         this.renewalYear = payload?.renewal_chart?.selected_year ? String(payload.renewal_chart.selected_year) : '';
-        this.currentTime = payload?.as_of ? new Date(payload.as_of) : new Date();
+        Alpine.store('dbClock').setFrom(payload?.as_of);
     },
 
     async applyRenewalYear(year) {
@@ -114,7 +150,24 @@ window.dashboardMonitor = ({ initialData, dataUrl, i18n = {} }) => ({
             });
     },
 
-    filteredResponsibleRows() {
+    openResponsibleCombo() {
+        this.responsibleComboOpen = true;
+    },
+
+    closeResponsibleCombo() {
+        this.responsibleComboOpen = false;
+    },
+
+    toggleResponsibleCombo() {
+        this.responsibleComboOpen = !this.responsibleComboOpen;
+    },
+
+    selectResponsible(name) {
+        this.responsibleQuery = name || '';
+        this.closeResponsibleCombo();
+    },
+
+    responsibleComboOptions() {
         const rows = this.dashboard?.responsible_board?.rows || [];
         const q = String(this.responsibleQuery || '').trim().toLowerCase();
         if (!q) {
@@ -127,24 +180,11 @@ window.dashboardMonitor = ({ initialData, dataUrl, i18n = {} }) => ({
         });
     },
 
-    formatNumber(value) {
-        return new Intl.NumberFormat('es-CO').format(value ?? 0);
+    filteredResponsibleRows() {
+        return this.responsibleComboOptions();
     },
 
-    formattedAsOf() {
-        if (!this.currentTime) {
-            return '';
-        }
-
-        return new Intl.DateTimeFormat('es-CO', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: true,
-            timeZone: 'America/Bogota',
-        }).format(this.currentTime);
+    formatNumber(value) {
+        return new Intl.NumberFormat('es-CO').format(value ?? 0);
     },
 });
