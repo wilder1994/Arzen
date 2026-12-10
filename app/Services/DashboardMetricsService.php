@@ -11,6 +11,7 @@ use App\Models\WeaponDocument;
 use App\Models\WeaponIncident;
 use App\Models\WeaponTransfer;
 use App\Models\Worker;
+use App\Support\PostCustodyRole;
 use App\Support\WeaponDocumentAlert;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,7 @@ class DashboardMetricsService
                 'activeClientAssignment.responsible',
                 'activePostAssignment.post',
                 'activeWorkerAssignment',
+                'ammunitionLines' => fn ($query) => $query->where('is_active', true),
                 'revalidationDocumentExcludingIncidents',
             ])
             ->get();
@@ -154,12 +156,17 @@ class DashboardMetricsService
             ->filter(fn (array $item) => $item['total'] > 0)
             ->values();
 
-        $openIncidents = WeaponIncident::query()
-            ->with('type')
-            ->whereIn('weapon_id', $weaponIds->all())
+        $reportableIncidents = $weaponIds->isEmpty()
+            ? collect()
+            : WeaponIncident::query()
+                ->with('type')
+                ->whereIn('weapon_id', $weaponIds->all())
+                ->whereHas('type', fn (Builder $typeQuery) => $typeQuery->reportable())
+                ->get();
+
+        $openIncidents = $reportableIncidents
             ->whereIn('status', [WeaponIncident::STATUS_OPEN, WeaponIncident::STATUS_IN_PROGRESS])
-            ->whereHas('type', fn (Builder $typeQuery) => $typeQuery->reportable())
-            ->get();
+            ->values();
 
         $incidentTypeMap = IncidentType::query()
             ->reportable()
@@ -167,18 +174,32 @@ class DashboardMetricsService
             ->get()
             ->keyBy('name');
 
+        $incidentColors = [
+            'Hurtada' => '#be123c',
+            'Perdida' => '#b91c1c',
+            'Incautada' => '#7c2d12',
+            'Dar de Baja' => '#4b5563',
+        ];
+
         $incidentCounts = collect(self::INCIDENT_ORDER)
-            ->map(function (string $label) use ($incidentTypeMap, $openIncidents) {
+            ->map(function (string $label) use ($incidentTypeMap, $openIncidents, $incidentColors) {
                 $type = $incidentTypeMap->get($label);
 
                 return [
                     'label' => $label,
                     'type' => $type,
                     'value' => $type ? $openIncidents->where('incident_type_id', $type->id)->count() : 0,
+                    'color' => $incidentColors[$label] ?? '#475569',
                 ];
             });
 
         $transferCounts = $this->transferStatusCounts($user);
+        $responsibleBoard = $this->buildResponsibleBoard($weapons, $reportableIncidents);
+        $incidentAging = $this->buildIncidentAging($openIncidents);
+        $custodyChart = $this->buildCustodyChart($weapons);
+        $incidentTimeline = $this->buildIncidentTimeline($user, $weaponIds);
+        $complianceTrend = $this->buildComplianceTrend($revalidatableRenewalDocuments);
+        $transferTimeline = $this->buildTransferTimeline($user);
 
         $totalWeapons = $weapons->count();
         $outsideInventoryCount = $weapons
@@ -240,6 +261,9 @@ class DashboardMetricsService
                 ['label' => 'Trabajadores', 'value' => $workerCount],
                 ['label' => 'Transferencias pendientes', 'value' => $transferCounts['Pendientes']],
             ],
+            'responsible_board' => [
+                'rows' => $responsibleBoard,
+            ],
             'responsible_chart' => [
                 'items' => $responsibleCounts->map(fn (int $value, string $label) => [
                     'label' => $label,
@@ -260,17 +284,10 @@ class DashboardMetricsService
             ],
             'incident_chart' => [
                 'items' => $incidentCounts->map(function (array $item) {
-                    $colors = [
-                        'Hurtada' => '#be123c',
-                        'Perdida' => '#b91c1c',
-                        'Incautada' => '#7c2d12',
-                        'Dar de Baja' => '#4b5563',
-                    ];
-
                     return [
                         'label' => $item['label'],
                         'value' => (int) $item['value'],
-                        'color' => $colors[$item['label']] ?? '#475569',
+                        'color' => $item['color'],
                         'url' => $item['type']
                             ? route('reports.weapon-incidents.show', ['incidentType' => $item['type']->code])
                             : route('reports.weapon-incidents.index'),
@@ -279,6 +296,11 @@ class DashboardMetricsService
                 'total' => (int) $incidentCounts->sum('value'),
                 'max' => max(1, (int) $incidentCounts->max('value')),
             ],
+            'incident_aging' => $incidentAging,
+            'custody_chart' => $custodyChart,
+            'incident_timeline' => $incidentTimeline,
+            'compliance_trend' => $complianceTrend,
+            'transfer_timeline' => $transferTimeline,
             'transfer_chart' => [
                 'items' => collect($transferCounts)->map(function (int $value, string $label) {
                     $colors = [
@@ -314,7 +336,283 @@ class DashboardMetricsService
                 'total' => array_sum($operationalDistribution),
                 'max' => max(1, max($operationalDistribution)),
             ],
+            'chart_config' => [
+                'incidentsByType' => $incidentCounts->map(fn (array $item) => [
+                    'label' => $item['label'],
+                    'value' => (int) $item['value'],
+                    'color' => $item['color'],
+                ])->values()->all(),
+                'aging' => $incidentAging,
+                'custody' => $custodyChart['items'],
+                'renewal' => [
+                    'labels' => $renewalMonths->pluck('label')->all(),
+                    'vigente' => $renewalMonths->pluck('vigente')->all(),
+                    'preventiva' => $renewalMonths->pluck('preventiva')->all(),
+                    'por_vencer' => $renewalMonths->pluck('por_vencer')->all(),
+                    'vencido' => $renewalMonths->pluck('vencido')->all(),
+                    'incautada' => $renewalMonths->pluck('incautada')->all(),
+                ],
+                'incidentTimeline' => $incidentTimeline,
+                'complianceTrend' => $complianceTrend,
+                'transferTimeline' => $transferTimeline,
+                'risk' => $riskItems,
+                'operational' => collect($operationalDistribution)->map(fn (int $value, string $label) => [
+                    'label' => $label,
+                    'value' => $value,
+                ])->values()->all(),
+            ],
         ];
+    }
+
+    /**
+     * @param  Collection<int, Weapon>  $weapons
+     * @param  Collection<int, WeaponIncident>  $reportableIncidents
+     * @return list<array{name: string, zone: string, weapons: int, ammo: int, providers: int, open: int, closed: int, total: int}>
+     */
+    private function buildResponsibleBoard(Collection $weapons, Collection $reportableIncidents): array
+    {
+        $incidentsByWeapon = $reportableIncidents->groupBy('weapon_id');
+
+        return $weapons
+            ->filter(fn (Weapon $weapon) => filled($weapon->activeClientAssignment?->responsible?->name))
+            ->groupBy(fn (Weapon $weapon) => (int) $weapon->activeClientAssignment->responsible_user_id)
+            ->map(function (Collection $group) use ($incidentsByWeapon) {
+                /** @var Weapon $sample */
+                $sample = $group->first();
+                $responsible = $sample->activeClientAssignment?->responsible;
+                $weaponIds = $group->pluck('id');
+
+                $open = 0;
+                $closed = 0;
+                foreach ($weaponIds as $weaponId) {
+                    foreach ($incidentsByWeapon->get($weaponId, collect()) as $incident) {
+                        if (in_array($incident->status, [WeaponIncident::STATUS_OPEN, WeaponIncident::STATUS_IN_PROGRESS], true)) {
+                            $open++;
+                        } else {
+                            $closed++;
+                        }
+                    }
+                }
+
+                $ammo = $group->sum(function (Weapon $weapon) {
+                    $fromLines = (int) $weapon->ammunitionLines
+                        ->where('is_active', true)
+                        ->sum('quantity');
+                    if ($fromLines > 0) {
+                        return $fromLines;
+                    }
+
+                    return (int) ($weapon->activePostAssignment?->ammo_count
+                        ?? $weapon->activeWorkerAssignment?->ammo_count
+                        ?? 0);
+                });
+
+                $providers = $group->sum(function (Weapon $weapon) {
+                    return (int) ($weapon->activePostAssignment?->provider_count
+                        ?? $weapon->activeWorkerAssignment?->provider_count
+                        ?? 0);
+                });
+
+                $clients = $group
+                    ->map(fn (Weapon $weapon) => $weapon->activeClientAssignment?->client?->name)
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                return [
+                    'name' => $responsible?->name ?? __('Sin responsable'),
+                    'zone' => $clients->take(2)->implode(' · ').($clients->count() > 2 ? '…' : ''),
+                    'weapons' => $group->count(),
+                    'ammo' => $ammo,
+                    'providers' => $providers,
+                    'open' => $open,
+                    'closed' => $closed,
+                    'total' => $open + $closed,
+                ];
+            })
+            ->sortByDesc('weapons')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  Collection<int, WeaponIncident>  $openIncidents
+     * @return list<array{label: string, value: int}>
+     */
+    private function buildIncidentAging(Collection $openIncidents): array
+    {
+        $buckets = [
+            ['label' => '0–7 d', 'min' => 0, 'max' => 7],
+            ['label' => '8–30 d', 'min' => 8, 'max' => 30],
+            ['label' => '31–90 d', 'min' => 31, 'max' => 90],
+            ['label' => '> 90 d', 'min' => 91, 'max' => null],
+        ];
+
+        $ages = $openIncidents
+            ->filter(fn (WeaponIncident $incident) => $incident->reported_at !== null)
+            ->map(fn (WeaponIncident $incident) => (int) $incident->reported_at->diffInDays(now()));
+
+        return collect($buckets)->map(function (array $bucket) use ($ages) {
+            $value = $ages->filter(function (int $days) use ($bucket) {
+                if ($bucket['max'] === null) {
+                    return $days >= $bucket['min'];
+                }
+
+                return $days >= $bucket['min'] && $days <= $bucket['max'];
+            })->count();
+
+            return [
+                'label' => $bucket['label'],
+                'value' => $value,
+            ];
+        })->all();
+    }
+
+    /**
+     * @param  Collection<int, Weapon>  $weapons
+     * @return array{items: list<array{label: string, value: int, color: string}>}
+     */
+    private function buildCustodyChart(Collection $weapons): array
+    {
+        $counts = [
+            PostCustodyRole::ARMERILLO => 0,
+            PostCustodyRole::ARMERILLO_PARA_MANTENIMIENTO => 0,
+            PostCustodyRole::ARMERO => 0,
+        ];
+
+        foreach ($weapons as $weapon) {
+            $role = $weapon->activeCustodyRole();
+            if ($role && array_key_exists($role, $counts)) {
+                $counts[$role]++;
+            }
+        }
+
+        $labels = [
+            PostCustodyRole::ARMERILLO => __('Armerillo'),
+            PostCustodyRole::ARMERILLO_PARA_MANTENIMIENTO => __('Para mantenimiento'),
+            PostCustodyRole::ARMERO => __('Armero'),
+        ];
+        $colors = [
+            PostCustodyRole::ARMERILLO => '#0891b2',
+            PostCustodyRole::ARMERILLO_PARA_MANTENIMIENTO => '#d97706',
+            PostCustodyRole::ARMERO => '#7c3aed',
+        ];
+
+        return [
+            'items' => collect($counts)->map(fn (int $value, string $role) => [
+                'label' => $labels[$role] ?? $role,
+                'value' => $value,
+                'color' => $colors[$role] ?? '#475569',
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array{labels: list<string>, reported: list<int>, closed: list<int>}
+     */
+    private function buildIncidentTimeline(User $user, Collection $weaponIds): array
+    {
+        $year = (int) now()->year;
+        $labels = [];
+        $reported = [];
+        $closed = [];
+
+        for ($month = 1; $month <= 12; $month++) {
+            $labels[] = Carbon::create($year, $month, 1)->locale(app()->getLocale())->translatedFormat('M');
+            $start = Carbon::create($year, $month, 1)->startOfMonth();
+            $end = $start->copy()->endOfMonth();
+
+            $monthQuery = WeaponIncident::query()
+                ->whereHas('type', fn (Builder $typeQuery) => $typeQuery->reportable())
+                ->when(
+                    $this->limitsToResponsibleScope($user),
+                    fn (Builder $query) => $query->whereIn('weapon_id', $weaponIds->all())
+                );
+
+            $reported[] = (clone $monthQuery)
+                ->whereBetween('reported_at', [$start, $end])
+                ->count();
+
+            $closed[] = (clone $monthQuery)
+                ->whereIn('status', [WeaponIncident::STATUS_RESOLVED, WeaponIncident::STATUS_CANCELLED])
+                ->whereBetween('resolved_at', [$start, $end])
+                ->count();
+        }
+
+        return compact('labels', 'reported', 'closed');
+    }
+
+    /**
+     * @param  Collection<int, WeaponDocument>  $documents
+     * @return array{labels: list<string>, values: list<float>}
+     */
+    private function buildComplianceTrend(Collection $documents): array
+    {
+        $labels = [];
+        $values = [];
+        $cursor = now()->startOfMonth()->subMonths(11);
+
+        for ($i = 0; $i < 12; $i++) {
+            $asOf = $cursor->copy()->endOfMonth()->startOfDay();
+            $labels[] = $cursor->copy()->locale(app()->getLocale())->translatedFormat('M');
+
+            $total = 0;
+            $vigente = 0;
+            foreach ($documents as $document) {
+                if (! $document->valid_until) {
+                    continue;
+                }
+                $total++;
+                $days = $asOf->diffInDays($document->valid_until, false);
+                if ($days > 120) {
+                    $vigente++;
+                }
+            }
+
+            $values[] = $total > 0 ? round(($vigente / $total) * 100, 1) : 0.0;
+            $cursor->addMonth();
+        }
+
+        return compact('labels', 'values');
+    }
+
+    /**
+     * @return array{labels: list<string>, pending: list<int>, accepted: list<int>}
+     */
+    private function buildTransferTimeline(User $user): array
+    {
+        $year = (int) now()->year;
+        $labels = [];
+        $pending = [];
+        $accepted = [];
+
+        $base = WeaponTransfer::query()->when(
+            $this->limitsToResponsibleScope($user),
+            function (Builder $query) use ($user) {
+                $query->where(function (Builder $builder) use ($user) {
+                    $builder->where('requested_by', $user->id)
+                        ->orWhere('to_user_id', $user->id);
+                });
+            }
+        );
+
+        for ($month = 1; $month <= 12; $month++) {
+            $labels[] = Carbon::create($year, $month, 1)->locale(app()->getLocale())->translatedFormat('M');
+            $start = Carbon::create($year, $month, 1)->startOfMonth();
+            $end = $start->copy()->endOfMonth();
+
+            $pending[] = (clone $base)
+                ->where('status', WeaponTransfer::STATUS_PENDING)
+                ->whereBetween('created_at', [$start, $end])
+                ->count();
+
+            $accepted[] = (clone $base)
+                ->where('status', WeaponTransfer::STATUS_ACCEPTED)
+                ->whereBetween('updated_at', [$start, $end])
+                ->count();
+        }
+
+        return compact('labels', 'pending', 'accepted');
     }
 
     /**

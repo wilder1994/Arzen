@@ -1,318 +1,204 @@
 <x-app-layout>
     <x-slot name="header">
-        <section class="sj-dashboard-header">
-            <div class="sj-dashboard-header__main">
-                <h1 class="sj-dashboard-header__title">Arzen</h1>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Inicio') }}</h2>
+                <span class="pf-head__sub">{{ data_get($dashboard, 'scope_label') }}</span>
             </div>
-
-            <div class="sj-dashboard-header__side">
-                <div class="sj-dashboard-stamp">
-                    <span class="sj-dashboard-stamp__label">Actualizado</span>
-                    <span class="sj-dashboard-stamp__value">
-                        {{ \Illuminate\Support\Carbon::parse(data_get($dashboard, 'as_of'))->locale('es')->timezone('America/Bogota')->translatedFormat('j \d\e F \d\e Y, h:i a') }}
-                    </span>
-                </div>
-
-                <div class="sj-dashboard-meta">
-                    @foreach (data_get($dashboard, 'meta', []) as $item)
-                        <div class="sj-metric-chip">
-                            <span class="sj-metric-chip__label">{{ $item['label'] }}</span>
-                            <span class="sj-metric-chip__value">{{ number_format($item['value']) }}</span>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </section>
+        </div>
     </x-slot>
 
-    <div class="py-8">
+    <div class="py-6">
         <div class="sj-page-shell sj-page-shell--wide">
             <div
-                class="sj-dashboard"
+                class="db-home"
+                data-dashboard-root
                 x-data="dashboardMonitor({
                     initialData: @js($dashboard),
                     dataUrl: '{{ route('dashboard.metrics') }}',
+                    i18n: {
+                        reported: @js(__('Reportadas')),
+                        closed: @js(__('Cerradas')),
+                        pending: @js(__('Pendientes')),
+                        accepted: @js(__('Aceptadas')),
+                        compliance: @js(__('% vigentes')),
+                        vigente: @js(__('Vigente')),
+                        preventiva: @js(__('Preventiva')),
+                        porVencer: @js(__('Por vencer')),
+                        vencido: @js(__('Vencido')),
+                        incautada: @js(__('Incautación en trámite')),
+                        noData: @js(__('Sin datos para el filtro actual.')),
+                    },
                 })"
                 x-init="init()"
             >
-                <section class="sj-dashboard-kpis sj-dashboard-kpis--compact sj-dashboard-kpis--row-six">
+                <div class="db-meta">
+                    <span class="db-meta__chip">
+                        <span class="pf-cell-muted">{{ __('Actualizado') }}</span>
+                        <strong x-text="formattedAsOf()"></strong>
+                    </span>
+                    <template x-for="item in dashboard.meta" :key="item.label">
+                        <span class="db-meta__chip">
+                            <span class="pf-cell-muted" x-text="item.label"></span>
+                            <strong x-text="formatNumber(item.value)"></strong>
+                        </span>
+                    </template>
+                </div>
+
+                <section class="db-kpis">
                     <template x-for="item in dashboard.kpis" :key="item.key || item.label">
                         <a
-                            x-show="item.url"
-                            :href="item.url"
-                            class="sj-kpi-card sj-kpi-card--link"
-                            :class="`sj-kpi-card--${item.tone}`"
+                            class="db-kpi"
+                            :class="`db-kpi--${item.tone}`"
+                            :href="item.url || undefined"
+                            :role="item.url ? undefined : 'group'"
+                            @click="if (!item.url) $event.preventDefault()"
                         >
-                            <div class="sj-kpi-card__label" x-text="item.label"></div>
-                            <div class="sj-kpi-card__value" x-text="formatNumber(item.value)"></div>
-                            <div class="sj-kpi-card__helper" x-text="item.helper"></div>
+                            <span class="db-kpi__label" x-text="item.label"></span>
+                            <strong class="db-kpi__value" x-text="formatNumber(item.value)"></strong>
+                            <span class="db-kpi__helper" x-text="item.helper"></span>
                         </a>
-                        <article
-                            x-show="!item.url"
-                            class="sj-kpi-card"
-                            :class="`sj-kpi-card--${item.tone}`"
-                        >
-                            <div class="sj-kpi-card__label" x-text="item.label"></div>
-                            <div class="sj-kpi-card__value" x-text="formatNumber(item.value)"></div>
-                            <div class="sj-kpi-card__helper" x-text="item.helper"></div>
-                        </article>
                     </template>
                 </section>
 
-                <section class="sj-dashboard-grid sj-dashboard-grid--primary">
-                    <article class="sj-panel sj-panel--responsibles">
-                        <div class="sj-panel__head">
-                            <div>
-                                <div class="sj-form-section__title">Responsables</div>
-                                <h2 class="sj-panel__title">Armas por responsable</h2>
-                            </div>
+                <section class="db-board ni-box">
+                    <div class="db-board__head">
+                        <div>
+                            <p class="pf-cell-muted db-board__eyebrow">{{ __('Operación por responsable') }}</p>
+                            <h3 class="ni-box__title">{{ __('Inventario y novedades por responsable') }}</h3>
+                            <p class="pf-cell-muted">{{ __('Armas, munición, proveedores y casos reportables. Contenedor con altura fija y scroll interno.') }}</p>
                         </div>
+                        <label class="db-board__search">
+                            <span class="sr-only">{{ __('Buscar responsable') }}</span>
+                            <input
+                                type="search"
+                                class="pf-input"
+                                placeholder="{{ __('Buscar responsable') }}"
+                                x-model="responsibleQuery"
+                                autocomplete="off"
+                            >
+                        </label>
+                    </div>
 
-                        <template x-if="dashboard.responsible_chart.items.length">
-                            <div class="sj-bar-list">
-                                <template x-for="item in dashboard.responsible_chart.items" :key="item.label">
-                                    <div class="sj-bar-list__row">
-                                        <div class="sj-bar-list__top">
-                                            <span class="sj-bar-list__label" x-text="item.label"></span>
-                                            <span class="sj-bar-list__value" x-text="formatNumber(item.value)"></span>
-                                        </div>
-                                        <div class="sj-bar-list__track">
-                                            <div
-                                                class="sj-bar-list__fill"
-                                                :style="`width: ${barWidth(item.value, dashboard.responsible_chart.max)}%`"
-                                            ></div>
-                                        </div>
-                                    </div>
+                    <div class="db-board__scroll">
+                        <table class="db-board__table">
+                            <thead>
+                                <tr>
+                                    <th class="text-left">{{ __('Responsable') }}</th>
+                                    <th class="text-right">{{ __('Armas') }}</th>
+                                    <th class="text-right">{{ __('Munición') }}</th>
+                                    <th class="text-right">{{ __('Proveedores') }}</th>
+                                    <th class="text-right">{{ __('Novedades abiertas') }}</th>
+                                    <th class="text-right">{{ __('Cerradas') }}</th>
+                                    <th class="text-right">{{ __('Total reportes') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="row in filteredResponsibleRows()" :key="row.name">
+                                    <tr>
+                                        <td>
+                                            <strong x-text="row.name"></strong>
+                                            <small class="pf-cell-muted" x-text="row.zone || '—'"></small>
+                                        </td>
+                                        <td class="text-right tabular-nums" x-text="formatNumber(row.weapons)"></td>
+                                        <td class="text-right tabular-nums" x-text="formatNumber(row.ammo)"></td>
+                                        <td class="text-right tabular-nums" x-text="formatNumber(row.providers)"></td>
+                                        <td class="text-right tabular-nums" :class="row.open > 0 ? 'db-board__open' : ''" x-text="formatNumber(row.open)"></td>
+                                        <td class="text-right tabular-nums" x-text="formatNumber(row.closed)"></td>
+                                        <td class="text-right tabular-nums font-semibold" x-text="formatNumber(row.total)"></td>
+                                    </tr>
                                 </template>
-                            </div>
-                        </template>
-
-                        <template x-if="!dashboard.responsible_chart.items.length">
-                            <p class="sj-panel__empty">No hay responsables con armas visibles dentro del alcance actual.</p>
-                        </template>
-                    </article>
-
-                    <article class="sj-panel sj-panel--risk-summary">
-                        <div class="sj-panel__head">
-                            <div>
-                                <div class="sj-form-section__title">Riesgo</div>
-                                <h2 class="sj-panel__title">Estado documental</h2>
-                            </div>
-                        </div>
-
-                        <div class="sj-donut-card">
-                            <div class="sj-donut-wrap">
-                                <div class="sj-donut" :style="dashboard.risk_chart.donut_style">
-                                    <div class="sj-donut__center">
-                                        <span class="sj-donut__total" x-text="formatNumber(dashboard.risk_chart.total)"></span>
-                                        <span class="sj-donut__caption">Documentos</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="sj-legend">
-                                <template x-for="item in dashboard.risk_chart.items" :key="item.label">
-                                    <div class="sj-legend__item">
-                                        <span class="sj-legend__swatch" :style="`background:${item.color}`"></span>
-                                        <div class="sj-legend__text">
-                                            <span class="sj-legend__label" x-text="item.label"></span>
-                                            <span class="sj-legend__value" x-text="formatNumber(item.value)"></span>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </article>
+                                <tr x-show="filteredResponsibleRows().length === 0">
+                                    <td colspan="7" class="db-board__empty">{{ __('Sin responsables en este filtro.') }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="db-board__foot">
+                        <span class="pf-cell-muted" x-text="`${filteredResponsibleRows().length} responsables`"></span>
+                        <span class="pf-cell-muted">{{ __('Encabezado fijo · scroll interno') }}</span>
+                    </div>
                 </section>
 
-                <section class="sj-dashboard-grid sj-dashboard-grid--secondary">
-                    <article class="sj-panel sj-panel--renewal-chart">
-                        <div class="sj-panel__head">
-                            <div>
-                                <div class="sj-form-section__title">Planeación</div>
-                                <h2 class="sj-panel__title">Renovaciones por mes</h2>
-                                <div class="sj-renewal-legend" aria-label="Leyenda de renovaciones">
-                                    <span class="sj-renewal-legend__item">
-                                        <span class="sj-renewal-legend__swatch sj-renewal-legend__swatch--vigente"></span>
-                                        <span class="sj-renewal-legend__text">Vigente</span>
-                                    </span>
-                                    <span class="sj-renewal-legend__item">
-                                        <span class="sj-renewal-legend__swatch sj-renewal-legend__swatch--preventiva"></span>
-                                        <span class="sj-renewal-legend__text">Preventiva</span>
-                                    </span>
-                                    <span class="sj-renewal-legend__item">
-                                        <span class="sj-renewal-legend__swatch sj-renewal-legend__swatch--por-vencer"></span>
-                                        <span class="sj-renewal-legend__text">Por vencer</span>
-                                    </span>
-                                    <span class="sj-renewal-legend__item">
-                                        <span class="sj-renewal-legend__swatch sj-renewal-legend__swatch--vencido"></span>
-                                        <span class="sj-renewal-legend__text">Vencido</span>
-                                    </span>
-                                    <span class="sj-renewal-legend__item sj-renewal-legend__item--incident">
-                                        <span class="sj-renewal-legend__swatch sj-renewal-legend__swatch--incautada"></span>
-                                        <span class="sj-renewal-legend__text">Incautación en trámite</span>
-                                    </span>
+                <div id="dashboard-charts" class="db-charts">
+                    <div class="db-charts__row db-charts__row--2">
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <span class="pf-cell-muted">{{ __('Tendencia') }}</span>
+                                <strong>{{ __('Novedades reportadas y cerradas') }}</strong>
+                            </header>
+                            <div class="ni-chart" id="db-chart-incident-timeline" role="img" aria-label="{{ __('Novedades reportadas y cerradas') }}"></div>
+                        </article>
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <span class="pf-cell-muted">{{ __('Cumplimiento') }}</span>
+                                <strong>{{ __('% documentos vigentes') }}</strong>
+                            </header>
+                            <div class="ni-chart" id="db-chart-compliance" role="img" aria-label="{{ __('Porcentaje de documentos vigentes') }}"></div>
+                        </article>
+                    </div>
+
+                    <div class="db-charts__row db-charts__row--3">
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <span class="pf-cell-muted">{{ __('Cilindros') }}</span>
+                                <strong>{{ __('Novedades abiertas por tipo') }}</strong>
+                            </header>
+                            <div class="ni-chart" id="db-chart-incidents-type" role="img" aria-label="{{ __('Novedades abiertas por tipo') }}"></div>
+                        </article>
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <span class="pf-cell-muted">{{ __('Cilindros') }}</span>
+                                <strong>{{ __('Aging de casos abiertos') }}</strong>
+                            </header>
+                            <div class="ni-chart" id="db-chart-aging" role="img" aria-label="{{ __('Aging de casos abiertos') }}"></div>
+                        </article>
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <span class="pf-cell-muted">{{ __('Cilindros') }}</span>
+                                <strong>{{ __('Custodia y taller') }}</strong>
+                            </header>
+                            <div class="ni-chart" id="db-chart-custody" role="img" aria-label="{{ __('Custodia y taller') }}"></div>
+                        </article>
+                    </div>
+
+                    <div class="db-charts__row db-charts__row--2">
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <div class="db-chart-card__title-row">
+                                    <div>
+                                        <span class="pf-cell-muted">{{ __('Planeación') }}</span>
+                                        <strong>{{ __('Renovaciones por mes') }}</strong>
+                                    </div>
+                                    <label class="db-year" x-show="dashboard.renewal_chart?.years?.length">
+                                        <span class="pf-cell-muted">{{ __('Año') }}</span>
+                                        <select
+                                            class="pf-select"
+                                            :value="String(renewalYear)"
+                                            @change="applyRenewalYear($event.target.value)"
+                                        >
+                                            <template x-for="year in dashboard.renewal_chart.years" :key="year">
+                                                <option
+                                                    :value="String(year)"
+                                                    :selected="String(year) === String(renewalYear)"
+                                                    x-text="year"
+                                                ></option>
+                                            </template>
+                                        </select>
+                                    </label>
                                 </div>
-                            </div>
-
-                            <template x-if="dashboard.renewal_chart.years.length">
-                                <label class="sj-dashboard-filter">
-                                    <span class="sj-dashboard-filter__label">Año</span>
-                                    <select
-                                        class="sj-dashboard-filter__select"
-                                        :value="String(renewalYear)"
-                                        @change="applyRenewalYear($event.target.value)"
-                                    >
-                                        <template x-for="year in dashboard.renewal_chart.years" :key="year">
-                                            <option
-                                                :value="String(year)"
-                                                :selected="String(year) === String(renewalYear)"
-                                                x-text="year"
-                                            ></option>
-                                        </template>
-                                    </select>
-                                </label>
-                            </template>
-                        </div>
-
-                        <template x-if="dashboard.renewal_chart.items.length">
-                            <div class="sj-column-chart-wrap">
-                                <div class="sj-column-chart">
-                                    <template x-for="item in dashboard.renewal_chart.items" :key="item.key || item.label">
-                                        <div class="sj-column-chart__item">
-                                            <div class="sj-column-chart__value" x-text="formatNumber(item.total)"></div>
-                                            <div class="sj-column-chart__track sj-column-chart__track--stacked">
-                                                <div
-                                                    class="sj-column-chart__stack"
-                                                    :class="renewalStackHeight(item, dashboard.renewal_chart.max) < 14
-                                                        ? 'sj-column-chart__stack--has-floating-labels'
-                                                        : ''"
-                                                    :style="`height: ${renewalStackHeight(item, dashboard.renewal_chart.max)}%`"
-                                                >
-                                                    <template x-for="segment in renewalSegments()" :key="`${item.key}-${segment.key}`">
-                                                        <div
-                                                            class="sj-column-chart__bar"
-                                                            :class="[
-                                                                `sj-column-chart__bar--${segment.key}`,
-                                                                renewalSegmentLabelAbove(
-                                                                    renewalSegmentCount(item, segment.key),
-                                                                    normalizeRenewalMonth(item).total,
-                                                                    renewalStackHeight(item, dashboard.renewal_chart.max)
-                                                                ) ? 'sj-column-chart__bar--has-floating-label' : '',
-                                                            ].join(' ').trim()"
-                                                            :data-segment="segment.key"
-                                                            x-show="renewalSegmentCount(item, segment.key) > 0"
-                                                            :style="renewalBarStyle(item, segment.key, dashboard.renewal_chart.max)"
-                                                            :title="`${segment.label}: ${formatNumber(renewalSegmentCount(item, segment.key))}`"
-                                                        >
-                                                            <span
-                                                                class="sj-column-chart__bar-value"
-                                                                :class="[
-                                                                    `sj-column-chart__bar-value--${segment.key}`,
-                                                                    renewalSegmentLabelAbove(
-                                                                        renewalSegmentCount(item, segment.key),
-                                                                        normalizeRenewalMonth(item).total,
-                                                                        renewalStackHeight(item, dashboard.renewal_chart.max)
-                                                                    ) ? 'sj-column-chart__bar-value--floating' : 'sj-column-chart__bar-value--inside',
-                                                                ].join(' ')"
-                                                                x-show="renewalSegmentShowsLabel(
-                                                                    renewalSegmentCount(item, segment.key),
-                                                                    normalizeRenewalMonth(item).total,
-                                                                    renewalStackHeight(item, dashboard.renewal_chart.max)
-                                                                )"
-                                                                x-text="formatNumber(renewalSegmentCount(item, segment.key))"
-                                                            ></span>
-                                                        </div>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                            <div class="sj-column-chart__label" x-text="item.label"></div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                        </template>
-
-                        <template x-if="!dashboard.renewal_chart.items.length">
-                            <p class="sj-panel__empty">No hay renovaciones registradas para el año seleccionado.</p>
-                        </template>
-                    </article>
-
-                    <article class="sj-panel sj-panel--incidents">
-                        <div class="sj-panel__head">
-                            <div>
-                                <div class="sj-form-section__title">Novedades</div>
-                                <h2 class="sj-panel__title">Incidencias activas</h2>
-                            </div>
-                        </div>
-
-                        <div class="sj-stat-list sj-stat-list--compact">
-                            <template x-for="item in dashboard.incident_chart.items" :key="item.label">
-                                <a class="sj-stat-list__item hover:bg-slate-50" :href="item.url">
-                                    <div class="sj-stat-list__meta">
-                                        <span class="sj-stat-list__dot" :style="`background:${item.color}`"></span>
-                                        <span class="sj-stat-list__label" x-text="item.label"></span>
-                                    </div>
-                                    <span class="sj-stat-list__value" x-text="formatNumber(item.value)"></span>
-                                </a>
-                            </template>
-                        </div>
-                    </article>
-                </section>
-
-                <section class="sj-dashboard-grid sj-dashboard-grid--tertiary">
-                    <article class="sj-panel">
-                        <div class="sj-panel__head">
-                            <div>
-                                <div class="sj-form-section__title">Transferencias</div>
-                                <h2 class="sj-panel__title">Estados del flujo</h2>
-                            </div>
-                        </div>
-
-                        <div class="sj-bar-list sj-bar-list--compact">
-                            <template x-for="item in dashboard.transfer_chart.items" :key="item.label">
-                                <div class="sj-bar-list__row">
-                                    <div class="sj-bar-list__top">
-                                        <span class="sj-bar-list__label" x-text="item.label"></span>
-                                        <span class="sj-bar-list__value" x-text="formatNumber(item.value)"></span>
-                                    </div>
-                                    <div class="sj-bar-list__track sj-bar-list__track--soft">
-                                        <div
-                                            class="sj-bar-list__fill sj-bar-list__fill--custom"
-                                            :style="`width: ${barWidth(item.value, dashboard.transfer_chart.max)}%; background:${item.color}`"
-                                        ></div>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </article>
-
-                    <article class="sj-panel">
-                        <div class="sj-panel__head">
-                            <div>
-                                <div class="sj-form-section__title">Operación</div>
-                                <h2 class="sj-panel__title">Distribución interna</h2>
-                            </div>
-                        </div>
-
-                        <div class="sj-bar-list sj-bar-list--compact">
-                            <template x-for="item in dashboard.operational_chart.items" :key="item.label">
-                                <div class="sj-bar-list__row">
-                                    <div class="sj-bar-list__top">
-                                        <span class="sj-bar-list__label" x-text="item.label"></span>
-                                        <span class="sj-bar-list__value" x-text="formatNumber(item.value)"></span>
-                                    </div>
-                                    <div class="sj-bar-list__track sj-bar-list__track--soft">
-                                        <div
-                                            class="sj-bar-list__fill sj-bar-list__fill--custom"
-                                            :style="`width: ${barWidth(item.value, dashboard.operational_chart.max)}%; background:${item.color}`"
-                                        ></div>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </article>
-                </section>
+                            </header>
+                            <div class="ni-chart ni-chart--tall" id="db-chart-renewal" role="img" aria-label="{{ __('Renovaciones por mes') }}"></div>
+                        </article>
+                        <article class="ni-chart-card">
+                            <header class="ni-chart-card__head">
+                                <span class="pf-cell-muted">{{ __('Flujo') }}</span>
+                                <strong>{{ __('Transferencias en el tiempo') }}</strong>
+                            </header>
+                            <div class="ni-chart ni-chart--tall" id="db-chart-transfer-timeline" role="img" aria-label="{{ __('Transferencias en el tiempo') }}"></div>
+                        </article>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
