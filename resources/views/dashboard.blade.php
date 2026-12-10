@@ -17,7 +17,7 @@
     <div class="py-6">
         <div class="sj-page-shell sj-page-shell--wide">
             <div
-                class="db-home"
+                class="pf db-home"
                 data-dashboard-root
                 x-data="dashboardMonitor({
                     initialData: @js($dashboard),
@@ -40,17 +40,17 @@
                 })"
                 x-init="init()"
             >
-                <section class="ni-pills db-meta">
+                <section class="db-meta">
                     <template x-for="item in dashboard.meta" :key="item.label">
                         <a
-                            class="ni-pill"
-                            :class="{ 'ni-pill--link': !!item.url }"
+                            class="db-meta__item"
+                            :class="{ 'db-meta__item--link': !!item.url }"
                             :href="item.url || undefined"
                             :role="item.url ? undefined : 'group'"
                             @click="if (!item.url) $event.preventDefault()"
                         >
-                            <span class="ni-pill__label" x-text="item.label"></span>
-                            <strong class="ni-pill__value tabular-nums" x-text="formatNumber(item.value)"></strong>
+                            <span class="db-meta__label" x-text="item.label"></span>
+                            <strong class="db-meta__value tabular-nums" x-text="formatNumber(item.value)"></strong>
                         </a>
                     </template>
                 </section>
@@ -72,10 +72,8 @@
                 </section>
 
                 <section class="db-board ni-box">
-                    <h3 class="ni-box__title">{{ __('Operación por responsable') }}</h3>
-
-                    <div class="pf-toolbar db-board__toolbar">
-                        <span class="pf-toolbar__spacer"></span>
+                    <div class="db-board__head">
+                        <h3 class="ni-box__title">{{ __('Operación por responsable') }}</h3>
                         <div
                             class="db-board__combo"
                             @keydown.escape.window="closeResponsibleCombo()"
@@ -171,7 +169,7 @@
                                 </div>
                             </template>
                             <div class="db-board__row db-board__row--empty" role="row" x-show="filteredResponsibleRows().length === 0">
-                                <span role="cell">{{ __('Sin responsables en este filtro.') }}</span>
+                                <span class="db-board__empty-cell" role="cell">{{ __('Sin responsables en este filtro.') }}</span>
                             </div>
                         </div>
                     </div>

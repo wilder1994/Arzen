@@ -56,13 +56,31 @@ window.dashboardMonitor = ({ initialData, dataUrl, i18n = {} }) => ({
         this.setDashboard(this.dashboard);
         Alpine.store('dbClock').start();
         this.bindDashboardRealtime();
+        this.bindThemeWatcher();
         this.renderCharts();
 
         window.addEventListener('beforeunload', () => {
             if (this.realtimeDebounceTimer) {
                 window.clearTimeout(this.realtimeDebounceTimer);
             }
+            if (this.themeObserver) {
+                this.themeObserver.disconnect();
+            }
         }, { once: true });
+    },
+
+    bindThemeWatcher() {
+        if (typeof MutationObserver === 'undefined') {
+            return;
+        }
+
+        this.themeObserver = new MutationObserver(() => {
+            this.renderCharts();
+        });
+        this.themeObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-theme', 'class'],
+        });
     },
 
     bindDashboardRealtime() {

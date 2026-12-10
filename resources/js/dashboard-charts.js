@@ -234,10 +234,10 @@ export function initDashboardCharts(payload = {}, i18n = {}) {
     disposeHostCharts(host);
 
     const data = payload?.chart_config || payload?.charts || payload || {};
-    const muted = cssVar('--pf-muted', '#6b7280');
-    const accent = cssVar('--pf-accent', '#1a6572');
-    const ok = cssVar('--wd-ok', '#067647');
-    const danger = cssVar('--wd-danger', '#b42318');
+    const muted = cssVar('--sj-muted', cssVar('--pf-text-3', '#5a6f68'));
+    const accent = cssVar('--sj-accent', cssVar('--pf-accent', '#1a6572'));
+    const ok = cssVar('--sj-success', cssVar('--wd-ok', '#157a3a'));
+    const danger = cssVar('--sj-danger', cssVar('--wd-danger', '#b42318'));
     const charts = [];
     const noData = i18n.noData || 'Sin datos para el filtro actual.';
 
