@@ -289,14 +289,20 @@
     </div>
 </div>
 
-<div id="vest-missing-responsible-modal" class="fixed inset-0 z-[1400] hidden items-center justify-center bg-black/50 p-4">
-    <div class="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
-        <h4 class="sj-type-section text-gray-900">{{ __('Atención') }}</h4>
-        <p class="mt-2 text-sm text-gray-700">{{ __('Primero debe realizar la asignación del responsable.') }}</p>
-        <div class="mt-4 flex justify-end">
-            <button type="button" id="vest-missing-responsible-modal-close" class="sj-ui-btn sj-ui-btn--primary">
-                {{ __('Aceptar') }}
-            </button>
+<div id="vest-missing-responsible-modal" class="pf-modal wd hidden" role="alertdialog" aria-modal="true">
+    <div class="pf-modal__backdrop"></div>
+    <div class="pf pf-modal__dialog">
+        <div class="pf-modal__header">
+            <h3 class="pf-modal__title">{{ __('Atención') }}</h3>
+        </div>
+        <div class="pf-modal__body">
+            <p class="pf-modal__note" style="font-size: .75rem; color: var(--pf-text);">{{ __('Primero debe realizar la asignación del responsable.') }}</p>
+        </div>
+        <div class="pf-modal__footer">
+            <span></span>
+            <span class="pf-modal__actions">
+                <button type="button" id="vest-missing-responsible-modal-close" class="pf-btn pf-btn--primary">{{ __('Aceptar') }}</button>
+            </span>
         </div>
     </div>
 </div>

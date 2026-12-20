@@ -29,4 +29,20 @@ abstract class DomainBroadcastEvent
     {
         return class_basename(static::class);
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function broadcastWith(): array
+    {
+        return [
+            'event' => class_basename($this),
+            'action' => $this->action,
+            'entity_id' => $this->entityId,
+            'related_ids' => $this->relatedIds ?? [],
+            'module' => $this->module,
+            'performed_by' => \App\Models\User::actorLabelFor(auth()->user()),
+            'timestamp' => now()->toDateTimeString(),
+        ];
+    }
 }

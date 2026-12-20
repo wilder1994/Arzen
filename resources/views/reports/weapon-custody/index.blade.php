@@ -55,4 +55,6 @@
             </section>
         </div>
     </div>
+
+    @include('reports.partials.custody-help')
 </x-app-layout>

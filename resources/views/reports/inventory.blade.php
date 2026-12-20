@@ -94,4 +94,6 @@
             </section>
         </div>
     </div>
+
+    @include('reports.partials.inventory-help')
 </x-app-layout>

@@ -60,7 +60,8 @@ function initRealtimePostsWorkersSync() {
         pagination.innerHTML = data.pagination;
         const totalEl = document.getElementById('posts-global-total');
         if (totalEl && data.total_global != null) {
-            totalEl.textContent = formatGlobalTotalLabel(data.total_global, 'puesto', 'puestos');
+            const total = Number(data.total_global);
+            totalEl.textContent = `${total.toLocaleString('es-CO')} ${total === 1 ? 'puesto' : 'puestos'}`;
         }
         window.Alpine?.initTree?.(tbody);
     };

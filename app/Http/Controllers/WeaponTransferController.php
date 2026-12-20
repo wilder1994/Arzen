@@ -77,7 +77,9 @@ class WeaponTransferController extends Controller
         }
 
         $weapons = $canManageTransfers ? $weaponsQuery->get() : collect();
-        $transferRecipients = User::whereIn('role', ['RESPONSABLE', 'ADMIN'])
+        $transferRecipients = User::query()
+            ->directoryVisible()
+            ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
             ->orderBy('name')
             ->get();
         $acceptClients = $user->isAdmin()
@@ -205,7 +207,10 @@ class WeaponTransferController extends Controller
             ])->withInput();
         }
 
-        $toUser = User::whereIn('role', ['RESPONSABLE', 'ADMIN'])->find($data['to_user_id']);
+        $toUser = User::query()
+            ->directoryVisible()
+            ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
+            ->find($data['to_user_id']);
         if (! $toUser) {
             return back()->withErrors([
                 'to_user_id' => 'El destinatario no es válido.',

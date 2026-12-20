@@ -6,7 +6,7 @@
     $blank = '—';
 @endphp
 
-<article class="sj-client-ficha">
+<article class="sj-client-ficha clients-ficha">
     <section class="sj-client-ficha__section">
         <h4 class="sj-client-ficha__title">{{ __('Identificación') }}</h4>
         <dl class="sj-client-ficha__grid">

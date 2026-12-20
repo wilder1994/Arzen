@@ -42,16 +42,49 @@ class WeaponImportController extends Controller
         return $templateExporter->streamWorkerTemplate();
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $batches = WeaponImportBatch::query()
+        $search = trim((string) $request->input('q', ''));
+        $query = WeaponImportBatch::query()
             ->with(['file', 'uploadedBy', 'executedBy'])
             ->where('status', 'executed')
-            ->latest()
-            ->get();
+            ->latest();
+
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search) {
+                $builder->where('source_name', 'like', '%'.$search.'%')
+                    ->orWhere('type', 'like', '%'.$search.'%');
+
+                $normalized = mb_strtolower($search);
+                $typeMap = [
+                    'arma' => WeaponImportBatch::TYPE_WEAPON,
+                    'armas' => WeaponImportBatch::TYPE_WEAPON,
+                    'cliente' => WeaponImportBatch::TYPE_CLIENT,
+                    'clientes' => WeaponImportBatch::TYPE_CLIENT,
+                    'trabajador' => WeaponImportBatch::TYPE_WORKER,
+                    'trabajadores' => WeaponImportBatch::TYPE_WORKER,
+                ];
+
+                if (isset($typeMap[$normalized])) {
+                    $builder->orWhere('type', $typeMap[$normalized]);
+                }
+            });
+        }
+
+        $batches = $query->get();
+        $countLabel = $batches->count().' '.($batches->count() === 1 ? __('lote') : __('lotes'));
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'results' => view('weapon-imports.partials.index_results', compact('batches', 'search'))->render(),
+                'countLabel' => $countLabel,
+            ]);
+        }
 
         return view('weapon-imports.center', [
             'batches' => $batches,
+            'search' => $search,
+            'countLabel' => $countLabel,
             'permitAuthTemplates' => PermitAuthenticatedTemplate::with('file')
                 ->whereIn('permit_kind', ['porte', 'tenencia'])
                 ->get()

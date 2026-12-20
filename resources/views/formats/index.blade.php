@@ -1,212 +1,248 @@
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <p class="sj-section-header__eyebrow">{{ __('Documentos operativos') }}</p>
-                <h2 class="sj-section-header__title">{{ __('Formatos') }}</h2>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Formatos') }}</h2>
+                <span class="pf-head__sub">{{ __('Descargue la plantilla y súbala diligenciada en Cargas masivas.') }}</span>
             </div>
-            <div class="sj-section-header__actions">
-                <x-help-drawer :title="__('Formatos')">
-                    @include('formats.partials.help')
-                </x-help-drawer>
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value" id="formats-count">{{ auth()->user()->can('import', App\Models\Vest::class) ? '5 formatos' : '4 formatos' }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide space-y-6">
-            @if (session('status'))
-                <div class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ session('status') }}</div>
-            @endif
+    <div class="formats-page py-2">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
 
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <article class="sj-ui-card">
-                    <div class="sj-ui-card__body flex h-full min-h-[11.5rem] flex-col gap-4 p-5">
-                        <div class="min-h-0 flex-1">
-                            <p class="sj-type-eyebrow text-indigo-700">FO-OP-03</p>
-                            <h3 class="mt-2 sj-type-section text-slate-900">{{ __('Revista mensual de armamento') }}</h3>
-                        </div>
+                <div class="pf-toolbar formats-toolbar">
+                    <label class="pf-search formats-toolbar__search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input
+                            id="formats-search"
+                            type="search"
+                            placeholder="{{ __('Nombre o uso') }}"
+                            aria-label="{{ __('Buscar formato') }}"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="button" id="formats-search-clear" class="pf-link" hidden>{{ __('Limpiar') }}</button>
+                    <span class="pf-toolbar__spacer"></span>
+                    <a href="{{ route('weapon-imports.index') }}" class="pf-btn">{{ __('Cargas masivas') }}</a>
+                </div>
 
-                        <div class="mt-auto flex flex-col gap-2.5">
-                            <a href="{{ route('formatos.revista-mensual.vacio') }}" class="sj-ui-btn sj-ui-btn--ghost w-full justify-center">
-                                {{ __('Descargar vacío') }}
-                            </a>
-                            <button
-                                type="button"
-                                x-data=""
-                                x-on:click.prevent="$dispatch('open-modal', 'monthly-review-filters')"
-                                class="sj-ui-btn sj-ui-btn--primary w-full justify-center"
-                            >
-                                {{ __('Con relación de armas') }}
-                            </button>
-                        </div>
+                <div class="pf-table hidden md:block" id="formats-results">
+                    <div class="pf-row pf-row--head fm-row">
+                        <span>{{ __('Formato') }}</span>
+                        <span>{{ __('Uso') }}</span>
+                        <span>{{ __('Destino') }}</span>
+                        <span></span>
                     </div>
-                </article>
 
-                <article class="sj-ui-card">
-                    <div class="sj-ui-card__body flex h-full min-h-[11.5rem] flex-col gap-4 p-5">
-                        <div class="min-h-0 flex-1">
-                            <p class="sj-type-eyebrow text-sky-700">{{ __('Carga · Armas') }}</p>
-                            <h3 class="mt-2 sj-type-section text-slate-900">{{ __('Formato de armas') }}</h3>
-                        </div>
-                        <div class="mt-auto">
-                            <a href="{{ route('formatos.plantillas.armas') }}" class="sj-ui-btn sj-ui-btn--primary w-full justify-center">
-                                {{ __('Descargar formato') }}
-                            </a>
-                        </div>
+                    <div class="pf-row fm-row" data-format-row data-format-text="relacion para revista fo-op-03 impresion">
+                        <span class="fm-row__lead"><strong>{{ __('Relación para revista') }}</strong></span>
+                        <span class="pf-cell-muted">FO-OP-03</span>
+                        <span class="pf-cell-muted">{{ __('Impresión') }}</span>
+                        <span class="rv-actions">
+                            <a href="{{ route('formatos.revista-mensual.vacio') }}" class="pf-link">{{ __('Descargar vacío') }}</a>
+                            <button type="button" x-data="" x-on:click.prevent="$dispatch('open-modal', 'monthly-review-filters')" class="pf-link">{{ __('Relación para revista') }}</button>
+                        </span>
                     </div>
-                </article>
 
-                <article class="sj-ui-card">
-                    <div class="sj-ui-card__body flex h-full min-h-[11.5rem] flex-col gap-4 p-5">
-                        <div class="min-h-0 flex-1">
-                            <p class="sj-type-eyebrow text-sky-700">{{ __('Carga · Clientes') }}</p>
-                            <h3 class="mt-2 sj-type-section text-slate-900">{{ __('Formato de clientes') }}</h3>
-                        </div>
-                        <div class="mt-auto">
-                            <a href="{{ route('formatos.plantillas.clientes') }}" class="sj-ui-btn sj-ui-btn--primary w-full justify-center">
-                                {{ __('Descargar formato') }}
-                            </a>
-                        </div>
+                    <div class="pf-row fm-row" data-format-row data-format-text="formato de armas carga masiva">
+                        <span class="fm-row__lead"><strong>{{ __('Formato de armas') }}</strong></span>
+                        <span class="pf-cell-muted">{{ __('Carga · Armas') }}</span>
+                        <span class="pf-cell-muted">{{ __('Cargas masivas') }}</span>
+                        <span class="rv-actions">
+                            <a href="{{ route('formatos.plantillas.armas') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                        </span>
                     </div>
-                </article>
 
-                <article class="sj-ui-card">
-                    <div class="sj-ui-card__body flex h-full min-h-[11.5rem] flex-col gap-4 p-5">
-                        <div class="min-h-0 flex-1">
-                            <p class="sj-type-eyebrow text-sky-700">{{ __('Carga · Trabajadores') }}</p>
-                            <h3 class="mt-2 sj-type-section text-slate-900">{{ __('Formato de trabajadores') }}</h3>
-                        </div>
-                        <div class="mt-auto">
-                            <a href="{{ route('formatos.plantillas.trabajadores') }}" class="sj-ui-btn sj-ui-btn--primary w-full justify-center">
-                                {{ __('Descargar formato') }}
-                            </a>
-                        </div>
+                    <div class="pf-row fm-row" data-format-row data-format-text="formato de clientes carga masiva">
+                        <span class="fm-row__lead"><strong>{{ __('Formato de clientes') }}</strong></span>
+                        <span class="pf-cell-muted">{{ __('Carga · Clientes') }}</span>
+                        <span class="pf-cell-muted">{{ __('Cargas masivas') }}</span>
+                        <span class="rv-actions">
+                            <a href="{{ route('formatos.plantillas.clientes') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                        </span>
                     </div>
-                </article>
 
-                @can('import', App\Models\Vest::class)
-                    <article class="sj-ui-card">
-                        <div class="sj-ui-card__body flex h-full min-h-[11.5rem] flex-col gap-4 p-5">
-                            <div class="min-h-0 flex-1">
-                                <p class="sj-type-eyebrow text-sky-700">{{ __('Carga · Chalecos') }}</p>
-                                <h3 class="mt-2 sj-type-section text-slate-900">{{ __('Carga masiva de chalecos') }}</h3>
-                            </div>
+                    <div class="pf-row fm-row" data-format-row data-format-text="formato de trabajadores carga masiva">
+                        <span class="fm-row__lead"><strong>{{ __('Formato de trabajadores') }}</strong></span>
+                        <span class="pf-cell-muted">{{ __('Carga · Trabajadores') }}</span>
+                        <span class="pf-cell-muted">{{ __('Cargas masivas') }}</span>
+                        <span class="rv-actions">
+                            <a href="{{ route('formatos.plantillas.trabajadores') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                        </span>
+                    </div>
 
-                            <div class="mt-auto">
-                                <a href="{{ route('vest-imports.templates.vest') }}" class="sj-ui-btn sj-ui-btn--primary w-full justify-center">
-                                    {{ __('Descargar formato') }}
-                                </a>
-                            </div>
+                    @can('import', App\Models\Vest::class)
+                        <div class="pf-row fm-row" data-format-row data-format-text="carga masiva de chalecos formato">
+                            <span class="fm-row__lead"><strong>{{ __('Carga masiva de chalecos') }}</strong></span>
+                            <span class="pf-cell-muted">{{ __('Carga · Chalecos') }}</span>
+                            <span class="pf-cell-muted">{{ __('Subir chalecos') }}</span>
+                            <span class="rv-actions">
+                                <a href="{{ route('vest-imports.templates.vest') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                            </span>
                         </div>
+                    @endcan
+                </div>
+
+                <div class="formats-cards md:hidden" id="formats-cards">
+                    <article class="formats-card" data-format-row data-format-text="relacion para revista fo-op-03 impresion">
+                        <div>
+                            <strong>{{ __('Relación para revista') }}</strong>
+                            <p class="pf-cell-muted">FO-OP-03 · {{ __('Impresión') }}</p>
+                        </div>
+                        <span class="rv-actions">
+                            <a href="{{ route('formatos.revista-mensual.vacio') }}" class="pf-link">{{ __('Descargar vacío') }}</a>
+                            <button type="button" x-data="" x-on:click.prevent="$dispatch('open-modal', 'monthly-review-filters')" class="pf-link">{{ __('Relación para revista') }}</button>
+                        </span>
                     </article>
-                @endcan
-            </div>
+                    <article class="formats-card" data-format-row data-format-text="formato de armas carga masiva">
+                        <div>
+                            <strong>{{ __('Formato de armas') }}</strong>
+                            <p class="pf-cell-muted">{{ __('Cargas masivas') }}</p>
+                        </div>
+                        <a href="{{ route('formatos.plantillas.armas') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                    </article>
+                    <article class="formats-card" data-format-row data-format-text="formato de clientes carga masiva">
+                        <div>
+                            <strong>{{ __('Formato de clientes') }}</strong>
+                            <p class="pf-cell-muted">{{ __('Cargas masivas') }}</p>
+                        </div>
+                        <a href="{{ route('formatos.plantillas.clientes') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                    </article>
+                    <article class="formats-card" data-format-row data-format-text="formato de trabajadores carga masiva">
+                        <div>
+                            <strong>{{ __('Formato de trabajadores') }}</strong>
+                            <p class="pf-cell-muted">{{ __('Cargas masivas') }}</p>
+                        </div>
+                        <a href="{{ route('formatos.plantillas.trabajadores') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                    </article>
+                    @can('import', App\Models\Vest::class)
+                        <article class="formats-card" data-format-row data-format-text="carga masiva de chalecos formato">
+                            <div>
+                                <strong>{{ __('Carga masiva de chalecos') }}</strong>
+                                <p class="pf-cell-muted">{{ __('Subir chalecos') }}</p>
+                            </div>
+                            <a href="{{ route('vest-imports.templates.vest') }}" class="pf-link">{{ __('Descargar formato') }}</a>
+                        </article>
+                    @endcan
+                </div>
+                <div id="formats-empty" class="pf-empty hidden">{{ __('No hay formatos con esa búsqueda.') }}</div>
+            </section>
         </div>
     </div>
 
-    <x-modal name="monthly-review-filters" maxWidth="6xl" focusable :bodyScroll="false">
-        <div id="monthly-review-picker" class="flex h-full min-h-0 flex-col overflow-hidden">
-            <div class="flex-shrink-0 px-6 pt-6 pb-4">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h3 class="sj-type-section text-gray-800">{{ __('Relación de armas para revista mensual') }}</h3>
-                        <p class="mt-1 sj-type-page-sub text-gray-500">
-                            {{ __('Seleccione las armas a exportar. Cada hoja del Excel conserva 20 filas para impresión en carta horizontal.') }}
-                        </p>
-                    </div>
-                    <button type="button" x-data="" x-on:click.prevent="$dispatch('close-modal', 'monthly-review-filters')" class="rounded-md px-2 py-1 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-700">
-                        {{ __('Cerrar') }}
-                    </button>
+    @include('formats.partials.help')
+
+    <x-modal name="monthly-review-filters" maxWidth="7xl" variant="pf" focusable :bodyScroll="false">
+        <div id="monthly-review-picker" class="formats-picker">
+            <div class="pf-modal__header">
+                <div>
+                    <h3 class="pf-modal__title">{{ __('Relación para revista') }}</h3>
+                    <p class="pf-cell-muted">{{ __('Seleccione las armas a exportar. La tabla muestra las mismas columnas del formato FO-OP-03. Cada hoja del Excel conserva 20 filas para impresión en carta horizontal.') }}</p>
+                </div>
+                <button type="button" class="pf-modal__close" x-data="" x-on:click.prevent="$dispatch('close-modal', 'monthly-review-filters')" aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+
+            <div class="formats-picker__filters">
+                <div class="uf-field formats-picker__q">
+                    <label for="monthly-review-q" class="uf-label">{{ __('Búsqueda general') }}</label>
+                    <input id="monthly-review-q" type="text" class="pf-input" placeholder="{{ __('SERIAL No., NOMBRE PUESTO, NOMBRE DEL RESPONSABLE...') }}">
+                </div>
+                <div class="uf-field">
+                    <label for="monthly-review-inventory" class="uf-label">{{ __('Inventario') }}</label>
+                    <select id="monthly-review-inventory" class="pf-select">
+                        @foreach ($formOptions['inventory_scopes'] as $value => $label)
+                            <option value="{{ $value }}" @selected($value === 'operational')>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="uf-field">
+                    <label for="monthly-review-destination" class="uf-label">{{ __('Destino') }}</label>
+                    <select id="monthly-review-destination" class="pf-select">
+                        @foreach ($formOptions['destinations'] as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="uf-field">
+                    <label for="monthly-review-from" class="uf-label">{{ __('Vence desde') }}</label>
+                    <input id="monthly-review-from" type="date" class="pf-input">
+                </div>
+                <div class="uf-field">
+                    <label for="monthly-review-to" class="uf-label">{{ __('Vence hasta') }}</label>
+                    <input id="monthly-review-to" type="date" class="pf-input">
                 </div>
             </div>
 
-            <div class="flex-shrink-0 space-y-4 px-6">
-                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-                    <div class="xl:col-span-2">
-                        <x-input-label for="monthly-review-q" :value="__('Búsqueda general')" />
-                        <x-text-input id="monthly-review-q" type="text" class="mt-1 block w-full" placeholder="Serie, cliente, responsable..." />
-                    </div>
-                    <div>
-                        <x-input-label for="monthly-review-inventory" :value="__('Inventario')" />
-                        <select id="monthly-review-inventory" class="sj-ui-field__control mt-1 block w-full">
-                            @foreach ($formOptions['inventory_scopes'] as $value => $label)
-                                <option value="{{ $value }}" @selected($value === 'operational')>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <x-input-label for="monthly-review-destination" :value="__('Destino')" />
-                        <select id="monthly-review-destination" class="sj-ui-field__control mt-1 block w-full">
-                            @foreach ($formOptions['destinations'] as $value => $label)
-                                <option value="{{ $value }}">{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <x-input-label for="monthly-review-from" :value="__('Vence desde')" />
-                            <x-text-input id="monthly-review-from" type="date" class="mt-1 block w-full" />
-                        </div>
-                        <div>
-                            <x-input-label for="monthly-review-to" :value="__('Vence hasta')" />
-                            <x-text-input id="monthly-review-to" type="date" class="mt-1 block w-full" />
-                        </div>
-                    </div>
-                </div>
+            <div class="formats-picker__date rv-excel-options">
+                <label class="grid gap-1">
+                    <span class="pf-eyebrow">{{ __('Fecha del reporte') }}</span>
+                    <input type="date" id="monthly-review-date" class="pf-input" value="{{ now()->toDateString() }}">
+                </label>
+                <fieldset class="rv-excel-date-mode">
+                    <legend class="pf-eyebrow">{{ __('Fecha en el archivo') }}</legend>
+                    <label class="rv-excel-date-mode__option">
+                        <input type="radio" name="monthly_review_include_date" value="1" checked>
+                        <span>{{ __('Con fecha') }}</span>
+                    </label>
+                    <label class="rv-excel-date-mode__option">
+                        <input type="radio" name="monthly_review_include_date" value="0">
+                        <span>{{ __('Sin fecha') }}</span>
+                    </label>
+                </fieldset>
+            </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" id="monthly-review-select-visible" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                            {{ __('Seleccionar visibles') }}
-                        </button>
-                        <button type="button" id="monthly-review-clear-selection" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                            {{ __('Limpiar selección') }}
-                        </button>
-                        <button type="button" id="monthly-review-clear-column-filters" class="hidden rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                            {{ __('Limpiar filtros de columna') }}
-                        </button>
-                    </div>
-                    <div class="text-sm text-slate-600">
-                        <span id="monthly-review-results-count">0 {{ __('resultados') }}</span>
-                        <span class="mx-2 text-slate-300">|</span>
-                        <span id="monthly-review-selected-count" class="font-semibold text-indigo-700">0 {{ __('seleccionadas') }}</span>
-                        <span class="mx-2 text-slate-300">|</span>
-                        <span id="monthly-review-preview">0 {{ __('hoja(s)') }}</span>
-                    </div>
+            <div class="formats-picker__bar">
+                <div class="formats-picker__bar-actions">
+                    <button type="button" id="monthly-review-select-visible" class="pf-btn">{{ __('Seleccionar visibles') }}</button>
+                    <button type="button" id="monthly-review-clear-selection" class="pf-btn">{{ __('Limpiar selección') }}</button>
+                    <button type="button" id="monthly-review-clear-column-filters" class="pf-btn hidden">{{ __('Limpiar filtros de columna') }}</button>
+                </div>
+                <div class="pf-cell-muted">
+                    <span id="monthly-review-results-count">0 {{ __('resultados') }}</span>
+                    <span> · </span>
+                    <span id="monthly-review-selected-count">0 {{ __('seleccionadas') }}</span>
+                    <span> · </span>
+                    <span id="monthly-review-preview">0 {{ __('hoja(s)') }}</span>
                 </div>
             </div>
 
-            <div class="mx-6 mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200">
-                <div class="flex-shrink-0 overflow-x-auto bg-[#162457] text-white">
-                    <table class="min-w-full table-fixed text-sm">
+            <div class="formats-picker__table">
+                <div class="formats-picker__head">
+                    <table>
                         <colgroup>
-                            <col style="width: 2.75rem">
-                            <col style="width: 32%">
-                            <col style="width: 16%">
-                            <col style="width: 26%">
-                            <col style="width: 22%">
+                            <col class="formats-picker__col-check">
+                            @foreach ($tableColumnKeys as $columnKey)
+                                <col class="formats-picker__col formats-picker__col--{{ $columnKey }}">
+                            @endforeach
                         </colgroup>
                         <thead>
                             <tr>
-                                <th class="px-3 py-2 text-left">
-                                    <input id="monthly-review-select-page" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" aria-label="{{ __('Seleccionar página') }}">
+                                <th>
+                                    <input id="monthly-review-select-page" type="checkbox" aria-label="{{ __('Seleccionar página') }}">
                                 </th>
-                                @foreach ([
-                                    'cliente' => __('Cliente'),
-                                    'puesto' => __('Puesto'),
-                                    'responsable' => __('Responsable'),
-                                    'serie' => __('Serie'),
-                                ] as $key => $label)
-                                    <th class="px-3 py-2 text-left">
-                                        <div class="flex items-center justify-between gap-2">
+                                @foreach ($tableColumnKeys as $index => $columnKey)
+                                    @php $label = $tableHeaders[$index] ?? $columnKey; @endphp
+                                    <th>
+                                        <div class="formats-picker__th">
                                             <span>{{ $label }}</span>
-                                            <button type="button"
-                                                    class="monthly-review-col-filter-trigger inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded border border-white/30 bg-white/10 text-white hover:bg-white/20"
-                                                    data-col-filter="{{ $key }}"
-                                                    aria-label="{{ __('Filtrar') }} {{ $label }}">
-                                                ▾
-                                            </button>
+                                            @if (in_array($columnKey, $columnKeys, true))
+                                                <button type="button"
+                                                        class="monthly-review-col-filter-trigger"
+                                                        data-col-filter="{{ $columnKey }}"
+                                                        aria-label="{{ __('Filtrar') }} {{ $label }}">
+                                                    ▾
+                                                </button>
+                                            @endif
                                         </div>
                                     </th>
                                 @endforeach
@@ -215,51 +251,83 @@
                     </table>
                 </div>
 
-                <div id="monthly-review-table-scroll" class="min-h-0 flex-1 overflow-y-auto overflow-x-auto overscroll-contain bg-white">
-                    <table class="min-w-full table-fixed divide-y divide-slate-100 text-sm">
+                <div id="monthly-review-table-scroll" class="formats-picker__scroll">
+                    <table>
                         <colgroup>
-                            <col style="width: 2.75rem">
-                            <col style="width: 32%">
-                            <col style="width: 16%">
-                            <col style="width: 26%">
-                            <col style="width: 22%">
+                            <col class="formats-picker__col-check">
+                            @foreach ($tableColumnKeys as $columnKey)
+                                <col class="formats-picker__col formats-picker__col--{{ $columnKey }}">
+                            @endforeach
                         </colgroup>
                         <tbody id="monthly-review-tbody"></tbody>
                     </table>
                 </div>
             </div>
 
-            <div class="mt-4 flex-shrink-0 border-t border-slate-200 bg-white px-6 pb-6 pt-4 shadow-[0_-8px_16px_-12px_rgba(15,23,42,0.35)]">
-                <div id="monthly-review-pagination" class="mb-4 flex items-center justify-between text-sm text-slate-600"></div>
-
-                <form id="monthly-review-form" method="POST" action="{{ route('formatos.revista-mensual.descargar') }}" class="flex items-center justify-end gap-3">
+            <div class="formats-picker__foot">
+                <div id="monthly-review-pagination"></div>
+                <form id="monthly-review-form" method="POST" action="{{ route('formatos.revista-mensual.descargar') }}">
                     @csrf
                     <div id="monthly-review-form-inputs"></div>
-                    <x-primary-button id="monthly-review-submit" disabled>{{ __('Generar Excel') }}</x-primary-button>
+                    <button type="submit" id="monthly-review-submit" class="pf-btn pf-btn--primary" disabled>{{ __('Generar Excel') }}</button>
                 </form>
             </div>
         </div>
     </x-modal>
 
-    <div id="monthly-review-col-popover" class="fixed z-[80] hidden w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-        <input type="search" data-col-filter-search class="sj-ui-field__control mb-2 w-full" placeholder="{{ __('Buscar...') }}">
-        <div class="mb-2 flex items-center justify-between border-b border-slate-200 pb-2 text-xs">
-            <button type="button" data-col-filter-select-all class="font-semibold text-indigo-700">{{ __('Seleccionar todo') }}</button>
-            <button type="button" data-col-filter-clear class="font-semibold text-slate-600">{{ __('Limpiar') }}</button>
+    <div id="monthly-review-col-popover" class="pf formats-col-popover hidden">
+        <input type="search" data-col-filter-search class="pf-input" placeholder="{{ __('Buscar...') }}">
+        <div class="formats-col-popover__tools">
+            <button type="button" data-col-filter-select-all class="pf-link">{{ __('Seleccionar todo') }}</button>
+            <button type="button" data-col-filter-clear class="pf-link">{{ __('Limpiar') }}</button>
         </div>
-        <div data-col-filter-list class="max-h-44 space-y-1 overflow-auto"></div>
-        <button type="button" data-col-filter-apply class="mt-3 w-full rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-            {{ __('Aplicar') }}
-        </button>
+        <div data-col-filter-list></div>
+        <button type="button" data-col-filter-apply class="pf-btn pf-btn--primary">{{ __('Aplicar') }}</button>
     </div>
 
     @push('scripts')
     <script>
         (() => {
+            const search = document.getElementById('formats-search');
+            const clearButton = document.getElementById('formats-search-clear');
+            const count = document.getElementById('formats-count');
+            const empty = document.getElementById('formats-empty');
+            const rows = Array.from(document.querySelectorAll('[data-format-row]'));
+
+            const applyFormatSearch = () => {
+                const term = (search?.value || '').trim().toLowerCase();
+                let visible = 0;
+                rows.forEach((row) => {
+                    const match = term === '' || (row.dataset.formatText || '').includes(term);
+                    row.hidden = !match;
+                    if (match && row.closest('#formats-results')) {
+                        visible += 1;
+                    }
+                });
+                if (clearButton) {
+                    clearButton.hidden = term === '';
+                }
+                if (count) {
+                    count.textContent = `${visible} ${visible === 1 ? 'formato' : 'formatos'}`;
+                }
+                empty?.classList.toggle('hidden', visible > 0);
+            };
+
+            search?.addEventListener('input', applyFormatSearch);
+            clearButton?.addEventListener('click', () => {
+                if (!search) return;
+                search.value = '';
+                applyFormatSearch();
+                search.focus();
+            });
+            applyFormatSearch();
+
             const picker = document.getElementById('monthly-review-picker');
             if (!picker) return;
 
             const COLUMN_KEYS = @json($columnKeys);
+            const TABLE_COLUMN_KEYS = @json($tableColumnKeys);
+            const TABLE_COLSPAN = TABLE_COLUMN_KEYS.length + 1;
             const weaponsUrl = @json(route('formatos.revista-mensual.armas'));
             const columnOptionsUrl = @json(route('formatos.revista-mensual.column-options'));
             const previewUrl = @json(route('formatos.revista-mensual.vista-previa'));
@@ -270,6 +338,8 @@
             const destinationSelect = document.getElementById('monthly-review-destination');
             const fromInput = document.getElementById('monthly-review-from');
             const toInput = document.getElementById('monthly-review-to');
+            const dateInput = document.getElementById('monthly-review-date');
+            const includeDateInputs = Array.from(document.querySelectorAll('input[name="monthly_review_include_date"]'));
             const tbody = document.getElementById('monthly-review-tbody');
             const tableScroll = document.getElementById('monthly-review-table-scroll');
             const tableHeadScroll = tableScroll?.previousElementSibling;
@@ -324,6 +394,8 @@
 
             const countActiveColumnFilters = () => COLUMN_KEYS.reduce((count, key) => count + (columnFilters[key].size > 0 ? 1 : 0), 0);
 
+            const includeDate = () => includeDateInputs.find((input) => input.checked)?.value !== '0';
+
             const appendStateToParams = (params) => {
                 const q = qInput.value.trim();
                 if (q !== '') params.set('q', q);
@@ -332,6 +404,8 @@
                 if (destination !== '') params.set('destination', destination);
                 if (fromInput.value) params.set('permit_expires_from', fromInput.value);
                 if (toInput.value) params.set('permit_expires_to', toInput.value);
+                params.set('include_date', includeDate() ? '1' : '0');
+                if (includeDate() && dateInput?.value) params.set('review_date', dateInput.value);
                 COLUMN_KEYS.forEach((key) => {
                     columnFilters[key].forEach((value) => params.append(`col[${key}][]`, value));
                 });
@@ -341,9 +415,7 @@
                 document.querySelectorAll('.monthly-review-col-filter-trigger').forEach((trigger) => {
                     const key = trigger.getAttribute('data-col-filter');
                     const active = key && columnFilters[key]?.size > 0;
-                    trigger.classList.toggle('bg-white', Boolean(active));
-                    trigger.classList.toggle('text-indigo-700', Boolean(active));
-                    trigger.classList.toggle('border-indigo-300', Boolean(active));
+                    trigger.classList.toggle('is-active', Boolean(active));
                 });
                 clearColumnFiltersBtn?.classList.toggle('hidden', countActiveColumnFilters() === 0);
             };
@@ -357,6 +429,18 @@
                     input.value = String(id);
                     formInputs.appendChild(input);
                 });
+                const includeField = document.createElement('input');
+                includeField.type = 'hidden';
+                includeField.name = 'include_date';
+                includeField.value = includeDate() ? '1' : '0';
+                formInputs.appendChild(includeField);
+                if (includeDate() && dateInput?.value) {
+                    const dateField = document.createElement('input');
+                    dateField.type = 'hidden';
+                    dateField.name = 'review_date';
+                    dateField.value = dateInput.value;
+                    formInputs.appendChild(dateField);
+                }
                 submitBtn.disabled = selectedIds.size === 0;
             };
 
@@ -379,7 +463,11 @@
                             'X-CSRF-TOKEN': csrf,
                             'X-Requested-With': 'XMLHttpRequest',
                         },
-                        body: JSON.stringify({ weapon_ids: Array.from(selectedIds) }),
+                        body: JSON.stringify({
+                            weapon_ids: Array.from(selectedIds),
+                            include_date: includeDate() ? 1 : 0,
+                            review_date: includeDate() ? (dateInput?.value || null) : null,
+                        }),
                     });
                     if (!response.ok) throw new Error('preview_failed');
                     const data = await response.json();
@@ -391,7 +479,7 @@
 
             const renderRows = () => {
                 if (visibleRows.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">{{ __('No hay armas con los filtros actuales.') }}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="${TABLE_COLSPAN}" class="formats-picker__empty">{{ __('No hay armas con los filtros actuales.') }}</td></tr>`;
                     selectPageCheckbox.checked = false;
                     selectPageCheckbox.indeterminate = false;
                     return;
@@ -399,12 +487,10 @@
 
                 tbody.innerHTML = visibleRows.map((row) => {
                     const checked = selectedIds.has(row.id) ? 'checked' : '';
-                    return `<tr class="hover:bg-slate-50">
-                        <td class="px-3 py-2"><input type="checkbox" class="monthly-review-row-check rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" data-weapon-id="${row.id}" ${checked}></td>
-                        <td class="px-3 py-2">${escapeHtml(row.cliente)}</td>
-                        <td class="px-3 py-2">${escapeHtml(row.puesto)}</td>
-                        <td class="px-3 py-2">${escapeHtml(row.responsable)}</td>
-                        <td class="px-3 py-2 font-medium">${escapeHtml(row.serie)}</td>
+                    const cells = TABLE_COLUMN_KEYS.map((key) => `<td>${escapeHtml(row[key] ?? '')}</td>`).join('');
+                    return `<tr>
+                        <td><input type="checkbox" class="monthly-review-row-check" data-weapon-id="${row.id}" ${checked}></td>
+                        ${cells}
                     </tr>`;
                 }).join('');
 
@@ -421,9 +507,9 @@
                 }
 
                 pagination.innerHTML = `
-                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm ${meta.current_page <= 1 ? 'opacity-40 pointer-events-none' : ''}" data-page="${meta.current_page - 1}">{{ __('Anterior') }}</button>
+                    <button type="button" class="pf-btn ${meta.current_page <= 1 ? 'opacity-40 pointer-events-none' : ''}" data-page="${meta.current_page - 1}">{{ __('Anterior') }}</button>
                     <span>{{ __('Página') }} ${meta.current_page} {{ __('de') }} ${meta.last_page}</span>
-                    <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm ${meta.current_page >= meta.last_page ? 'opacity-40 pointer-events-none' : ''}" data-page="${meta.current_page + 1}">{{ __('Siguiente') }}</button>
+                    <button type="button" class="pf-btn ${meta.current_page >= meta.last_page ? 'opacity-40 pointer-events-none' : ''}" data-page="${meta.current_page + 1}">{{ __('Siguiente') }}</button>
                 `;
 
                 pagination.querySelectorAll('[data-page]').forEach((button) => {
@@ -439,7 +525,7 @@
                 params.set('page', String(currentPage));
                 appendStateToParams(params);
 
-                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">{{ __('Cargando...') }}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${TABLE_COLSPAN}" class="formats-picker__empty">{{ __('Cargando...') }}</td></tr>`;
                 resetTableScroll();
 
                 try {
@@ -453,7 +539,7 @@
                     renderRows();
                     renderPagination(data.meta);
                 } catch (error) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-rose-600">{{ __('No se pudo cargar la tabla.') }}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="${TABLE_COLSPAN}" class="formats-picker__empty">{{ __('No se pudo cargar la tabla.') }}</td></tr>`;
                 }
             };
 
@@ -466,15 +552,16 @@
                 const term = popoverSearch.value.trim().toLowerCase();
                 const filtered = values.filter((value) => value.toLowerCase().includes(term));
                 if (filtered.length === 0) {
-                    popoverList.innerHTML = `<p class="px-2 py-3 text-center text-sm text-slate-500">{{ __('Sin opciones') }}</p>`;
+                    popoverList.innerHTML = `<p class="pf-cell-muted">{{ __('Sin opciones') }}</p>`;
                     return;
                 }
 
                 popoverList.innerHTML = filtered.map((value) => {
                     const checked = draftSelection.has(value) ? 'checked' : '';
-                    return `<label class="flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-50">
-                        <input type="checkbox" value="${escapeHtml(value)}" ${checked} class="mt-0.5 rounded border-slate-300 text-indigo-600">
-                        <span>${escapeHtml(value)}</span>
+                    const label = value === '' ? @json(__('(vacío)')) : value;
+                    return `<label class="formats-col-popover__option">
+                        <input type="checkbox" value="${escapeHtml(value)}" ${checked}>
+                        <span>${escapeHtml(label)}</span>
                     </label>`;
                 }).join('');
             };
@@ -489,7 +576,7 @@
                 popover.style.left = `${Math.min(window.innerWidth - 300, rect.left)}px`;
                 popover.classList.remove('hidden');
 
-                popoverList.innerHTML = `<p class="px-2 py-3 text-center text-sm text-slate-500">{{ __('Cargando...') }}</p>`;
+                popoverList.innerHTML = `<p class="pf-cell-muted">{{ __('Cargando...') }}</p>`;
 
                 const params = new URLSearchParams();
                 params.set('target', key);
@@ -504,7 +591,7 @@
                     popoverOptionsCache = data.values || [];
                     renderPopoverOptions(popoverOptionsCache);
                 } catch (error) {
-                    popoverList.innerHTML = `<p class="px-2 py-3 text-center text-sm text-rose-600">{{ __('Error al cargar opciones.') }}</p>`;
+                    popoverList.innerHTML = `<p class="pf-cell-muted">{{ __('Error al cargar opciones.') }}</p>`;
                 }
             };
 
@@ -567,9 +654,23 @@
                 }
             });
 
-            [qInput, inventorySelect, destinationSelect, fromInput, toInput].forEach((element) => {
+            [qInput, inventorySelect, destinationSelect, fromInput, toInput, dateInput].forEach((element) => {
                 element?.addEventListener('change', () => scheduleReload(true));
                 element?.addEventListener('input', () => scheduleReload(true));
+            });
+
+            includeDateInputs.forEach((input) => {
+                input.addEventListener('change', () => {
+                    if (dateInput) dateInput.disabled = !includeDate();
+                    syncFormInputs();
+                    scheduleReload(true);
+                    if (selectedIds.size > 0) updateSelectionUi();
+                });
+            });
+
+            dateInput?.addEventListener('change', () => {
+                syncFormInputs();
+                if (selectedIds.size > 0) updateSelectionUi();
             });
 
             tbody.addEventListener('change', (event) => {

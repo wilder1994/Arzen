@@ -144,6 +144,7 @@ final class ResponsibleInventoryService
     private function responsibles(User $viewer, bool $onlyOwn, string $search): Collection
     {
         $query = User::query()
+            ->directoryVisible()
             ->where('account_kind', User::KIND_PLATFORM)
             ->where(function ($q) {
                 $q->where('role', User::ROLE_RESPONSABLE)

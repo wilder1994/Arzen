@@ -80,12 +80,19 @@ class CompanySetting extends Model
         return $this->belongsTo(File::class, 'letterhead_file_id');
     }
 
+    public function usesCustomBranding(): bool
+    {
+        return License::current()->allowsWhiteLabel();
+    }
+
     public function logoPath(): string
     {
-        $file = $this->logoFile;
+        if ($this->usesCustomBranding()) {
+            $file = $this->logoFile;
 
-        if ($file && Storage::disk($file->disk)->exists($file->path)) {
-            return Storage::disk($file->disk)->path($file->path);
+            if ($file && Storage::disk($file->disk)->exists($file->path)) {
+                return Storage::disk($file->disk)->path($file->path);
+            }
         }
 
         return public_path(self::FALLBACK_LOGO);
@@ -93,9 +100,11 @@ class CompanySetting extends Model
 
     public function logoUrl(): string
     {
-        return $this->logoFile
-            ? route('company.logo', ['v' => $this->logo_file_id])
-            : asset(self::FALLBACK_LOGO);
+        if ($this->usesCustomBranding() && $this->logoFile) {
+            return route('company.logo', ['v' => $this->logo_file_id]);
+        }
+
+        return asset(self::FALLBACK_LOGO);
     }
 
     public function codePrefix(): string

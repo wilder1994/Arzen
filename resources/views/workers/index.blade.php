@@ -1,33 +1,19 @@
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-list-header">
-            <div class="sj-section-header__main">
-                <h2 class="sj-section-header__title">{{ __('Trabajadores') }}</h2>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Trabajadores') }}</h2>
+                <span class="pf-head__sub">{{ __('Personal de la operación.') }}</span>
             </div>
-
-            <form class="sj-list-header__search" role="search" onsubmit="return false;">
-                <input
-                    id="workers-search"
-                    type="search"
-                    name="q"
-                    value="{{ $search }}"
-                    class="sj-ui-field__control"
-                    placeholder="{{ __('Nombre o cédula') }}"
-                >
-                <button type="button" id="workers-search-clear" class="sj-list-header__clear" aria-label="{{ __('Limpiar búsqueda') }}" @if ($search === '') hidden @endif>&times;</button>
-            </form>
-
-            <div class="sj-list-header__end">
-                <span id="workers-global-total" class="sj-list-header__count">{{ $countLabel }}</span>
-                <button type="button" id="workers-open-filters" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Filtros') }}</button>
-                @can('create', App\Models\Worker::class)
-                    <a href="{{ route('workers.create') }}" class="sj-ui-btn sj-ui-btn--primary">{{ __('Nuevo trabajador') }}</a>
-                @endcan
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value" id="workers-global-total">{{ $countLabel }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
+    <div class="workers-page py-2">
         <div
             class="sj-page-shell sj-page-shell--wide"
             x-data="{
@@ -52,132 +38,129 @@
                 }
             }"
         >
-            @if (session('status'))
-                <div class="mb-4 rounded bg-green-50 p-3 text-sm text-green-700">
-                    {{ session('status') }}
-                </div>
-            @endif
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+                @if ($errors->has('restore'))
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first('restore') }}</p></div>
+                @endif
 
-            @if ($errors->has('restore'))
-                <div class="mb-4 rounded bg-red-50 p-3 text-sm text-red-700">
-                    {{ $errors->first('restore') }}
+                <div class="pf-toolbar workers-toolbar">
+                    <label class="pf-search workers-toolbar__search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input
+                            id="workers-search"
+                            type="search"
+                            name="q"
+                            value="{{ $search }}"
+                            placeholder="{{ __('Nombre o cédula') }}"
+                            aria-label="{{ __('Nombre o cédula') }}"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="button" id="workers-search-clear" class="pf-link" aria-label="{{ __('Limpiar búsqueda') }}" @if ($search === '') hidden @endif>{{ __('Limpiar') }}</button>
+                    <span class="pf-toolbar__spacer"></span>
+                    <button type="button" id="workers-open-filters" class="pf-btn">{{ __('Filtros') }}</button>
+                    @can('create', App\Models\Worker::class)
+                        <a href="{{ route('workers.create') }}" class="pf-btn pf-btn--primary">{{ __('Nuevo trabajador') }}</a>
+                    @endcan
                 </div>
-            @endif
 
-            <div id="workers-filters" class="fixed inset-0 z-[1400] hidden items-center justify-center bg-black/50 p-4">
-                <div class="absolute inset-0" data-close-filters></div>
-                <form method="GET" action="{{ route('workers.index') }}" class="relative w-full max-w-lg overflow-hidden rounded-lg bg-white shadow-xl">
-                    <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                        <h3 class="sj-type-section text-gray-900">{{ __('Filtros') }}</h3>
-                        <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" data-close-filters>{{ __('Cerrar') }}</button>
-                    </div>
-                    <div class="grid gap-4 px-5 py-4 sm:grid-cols-2">
-                        <input type="hidden" name="q" id="workers-filter-q" value="{{ $search }}">
-                        <div class="sj-ui-field">
-                            <label for="workers-filter-client" class="sj-ui-field__label">{{ __('Cliente') }}</label>
-                            <select id="workers-filter-client" name="client_id" class="sj-ui-field__control">
-                                <option value="">{{ __('Todos') }}</option>
-                                @foreach ($clients as $client)
-                                    <option value="{{ $client->id }}" @selected($clientId == $client->id)>{{ $client->name }}</option>
-                                @endforeach
-                            </select>
+                <div id="workers-filters" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="workers-filters-title">
+                    <div class="pf-modal__backdrop" data-close-filters></div>
+                    <form method="GET" action="{{ route('workers.index') }}" class="pf pf-modal__dialog">
+                        <div class="pf-modal__header">
+                            <h3 id="workers-filters-title" class="pf-modal__title">{{ __('Filtros') }}</h3>
+                            <button type="button" class="pf-modal__close" data-close-filters aria-label="{{ __('Cerrar') }}">&times;</button>
                         </div>
-                        <div class="sj-ui-field">
-                            <label for="workers-filter-position" class="sj-ui-field__label">{{ __('Cargo') }}</label>
-                            <select id="workers-filter-position" name="position_id" class="sj-ui-field__control">
-                                <option value="">{{ __('Todos') }}</option>
-                                @foreach ($positions as $position)
-                                    <option value="{{ $position->id }}" @selected($positionId == $position->id)>{{ $position->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        @if ($showResponsibleFilter)
-                            <div class="sj-ui-field">
-                                <label for="workers-filter-responsible" class="sj-ui-field__label">{{ __('Responsable') }}</label>
-                                <select id="workers-filter-responsible" name="responsible_user_id" class="sj-ui-field__control">
+                        <div class="pf-modal__body workers-filters">
+                            <input type="hidden" name="q" id="workers-filter-q" value="{{ $search }}">
+                            <div class="uf-field">
+                                <label for="workers-filter-client" class="uf-label">{{ __('Cliente') }}</label>
+                                <select id="workers-filter-client" name="client_id" class="pf-select">
                                     <option value="">{{ __('Todos') }}</option>
-                                    @foreach ($responsibles as $responsible)
-                                        <option value="{{ $responsible->id }}" @selected($responsibleId == $responsible->id)>{{ $responsible->name }}</option>
+                                    @foreach ($clients as $client)
+                                        <option value="{{ $client->id }}" @selected($clientId == $client->id)>{{ $client->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                        @endif
-                        <div class="sj-ui-field">
-                            <label for="workers-filter-archive" class="sj-ui-field__label">{{ __('Estado') }}</label>
-                            <select id="workers-filter-archive" name="archive" class="sj-ui-field__control">
-                                <option value="active" @selected($archiveFilter === 'active')>{{ __('Solo activos') }}</option>
-                                <option value="archived" @selected($archiveFilter === 'archived')>{{ __('Solo archivados') }}</option>
-                                <option value="all" @selected($archiveFilter === 'all')>{{ __('Todos') }}</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="flex justify-end border-t border-gray-200 px-5 py-4">
-                        <button type="submit" class="sj-ui-btn sj-ui-btn--primary">{{ __('Aplicar') }}</button>
-                    </div>
-                </form>
-            </div>
-
-            <div>
-                    <div class="sj-table-wrap overflow-x-auto">
-                    <table class="sj-table sj-table--align-left sj-table--compact sj-user-list">
-                        <thead>
-                            <tr>
-                                <th>{{ __('Nombre') }}</th>
-                                <th>{{ __('Cédula') }}</th>
-                                <th>{{ __('Cargo') }}</th>
-                                <th>{{ __('Puesto') }}</th>
-                                <th>{{ __('Cliente') }}</th>
-                                <th>{{ __('Responsable') }}</th>
-                                <th>{{ __('Estado') }}</th>
-                                <th>{{ __('Acciones') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody id="workers-tbody">
-                            @include('workers.partials.index_rows', ['workers' => $workers])
-                        </tbody>
-                    </table>
-                    </div>
-
-                    <div id="workers-pagination">
-                        @include('workers.partials.index_pagination', ['workers' => $workers])
-                    </div>
-
-                    <div
-                        x-show="historyOpen"
-                        x-cloak
-                        class="fixed inset-0 z-[4000] flex items-center justify-center bg-black/50 p-4"
-                        @keydown.escape.window="historyOpen = false"
-                    >
-                        <div class="max-h-[85vh] w-full max-w-lg overflow-hidden rounded-lg bg-white shadow-xl" @click.outside="historyOpen = false">
-                            <div class="flex items-center justify-between border-b px-4 py-3">
-                                <h3 class="sj-type-section text-gray-900">{{ __('Historial') }}: <span x-text="historyTitle"></span></h3>
-                                <button type="button" class="text-2xl leading-none text-gray-500 hover:text-gray-800" @click="historyOpen = false">&times;</button>
+                            <div class="uf-field">
+                                <label for="workers-filter-position" class="uf-label">{{ __('Cargo') }}</label>
+                                <select id="workers-filter-position" name="position_id" class="pf-select">
+                                    <option value="">{{ __('Todos') }}</option>
+                                    @foreach ($positions as $position)
+                                        <option value="{{ $position->id }}" @selected($positionId == $position->id)>{{ $position->name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
-                            <div class="max-h-[calc(85vh-4rem)] overflow-y-auto p-4 text-sm">
-                                <template x-if="historyLoading">
-                                    <p class="text-gray-500">{{ __('Cargando…') }}</p>
-                                </template>
-                                <template x-if="!historyLoading && historyEntries.length === 0">
-                                    <p class="text-gray-500">{{ __('No hay entradas en el historial.') }}</p>
-                                </template>
-                                <ul class="space-y-4" x-show="!historyLoading && historyEntries.length">
-                                    <template x-for="e in historyEntries" :key="e.id">
-                                        <li class="rounded border border-gray-100 bg-gray-50 p-3">
-                                            <div class="text-xs text-gray-500">
-                                                <span x-text="e.at"></span>
-                                                <span x-show="e.user"> · <span x-text="e.user"></span></span>
-                                            </div>
-                                            <pre class="mt-2 whitespace-pre-wrap font-sans text-gray-800 text-sm" x-text="e.body"></pre>
-                                        </li>
-                                    </template>
-                                </ul>
+                            @if ($showResponsibleFilter)
+                                <div class="uf-field">
+                                    <label for="workers-filter-responsible" class="uf-label">{{ __('Responsable') }}</label>
+                                    <select id="workers-filter-responsible" name="responsible_user_id" class="pf-select">
+                                        <option value="">{{ __('Todos') }}</option>
+                                        @foreach ($responsibles as $responsible)
+                                            <option value="{{ $responsible->id }}" @selected($responsibleId == $responsible->id)>{{ $responsible->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endif
+                            <div class="uf-field">
+                                <label for="workers-filter-archive" class="uf-label">{{ __('Estado') }}</label>
+                                <select id="workers-filter-archive" name="archive" class="pf-select">
+                                    <option value="active" @selected($archiveFilter === 'active')>{{ __('Solo activos') }}</option>
+                                    <option value="archived" @selected($archiveFilter === 'archived')>{{ __('Solo archivados') }}</option>
+                                    <option value="all" @selected($archiveFilter === 'all')>{{ __('Todos') }}</option>
+                                </select>
                             </div>
                         </div>
+                        <div class="pf-modal__footer">
+                            <button type="submit" class="pf-btn pf-btn--primary">{{ __('Aplicar') }}</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="workers-tbody">
+                    @include('workers.partials.index_rows', ['workers' => $workers])
+                </div>
+
+                <div id="workers-pagination">
+                    @include('workers.partials.index_pagination', ['workers' => $workers])
+                </div>
+            </section>
+
+            <div class="pf-modal" x-show="historyOpen" x-cloak role="dialog" aria-modal="true" @keydown.escape.window="historyOpen = false">
+                <div class="pf-modal__backdrop" @click="historyOpen = false"></div>
+                <div class="pf pf-modal__dialog" @click.stop>
+                    <div class="pf-modal__header">
+                        <h3 class="pf-modal__title">{{ __('Historial') }}: <span x-text="historyTitle"></span></h3>
+                        <button type="button" class="pf-modal__close" @click="historyOpen = false" aria-label="{{ __('Cerrar') }}">&times;</button>
+                    </div>
+                    <div class="pf-modal__body workers-history">
+                        <template x-if="historyLoading">
+                            <p class="pf-cell-muted">{{ __('Cargando…') }}</p>
+                        </template>
+                        <template x-if="!historyLoading && historyEntries.length === 0">
+                            <p class="pf-cell-muted">{{ __('No hay entradas en el historial.') }}</p>
+                        </template>
+                        <ul x-show="!historyLoading && historyEntries.length">
+                            <template x-for="e in historyEntries" :key="e.id">
+                                <li>
+                                    <p class="pf-cell-muted">
+                                        <span x-text="e.at"></span>
+                                        <span x-show="e.user"> · <span x-text="e.user"></span></span>
+                                    </p>
+                                    <pre x-text="e.body"></pre>
+                                </li>
+                            </template>
+                        </ul>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    @include('workers.partials.help')
 
     @push('scripts')
         <script>
@@ -256,12 +239,10 @@
                         filterQuery.value = input.value.trim();
                     }
                     filters.classList.remove('hidden');
-                    filters.classList.add('flex');
                 };
 
                 const closeFilterModal = () => {
                     filters.classList.add('hidden');
-                    filters.classList.remove('flex');
                 };
 
                 openFilters.addEventListener('click', openFilterModal);

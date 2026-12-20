@@ -81,6 +81,23 @@ class AmmunitionStockService
             return 0;
         }
 
+        $added = $this->addToWeapon($weapon, $lines, $actor);
+        $this->syncActiveAmmoCount($weapon);
+
+        return $added;
+    }
+
+    /**
+     * Suma munición al arma sin devolver lo que ya lleva.
+     *
+     * @param  list<array{stock_id: int, quantity: int}>  $lines
+     */
+    public function addToWeapon(Weapon $weapon, array $lines, User $actor): int
+    {
+        if ($lines === []) {
+            return 0;
+        }
+
         $total = 0;
 
         DB::transaction(function () use ($weapon, $lines, $actor, &$total) {
@@ -103,24 +120,222 @@ class AmmunitionStockService
                 $stock->decrement('quantity', $quantity);
                 $total += $quantity;
 
-                WeaponAmmunitionLine::query()->create([
-                    'weapon_id' => $weapon->id,
-                    'post_id' => $stock->post_id,
-                    'brand_id' => $stock->brand_id,
-                    'caliber_id' => $stock->caliber_id,
-                    'lot' => $stock->lot,
-                    'quantity' => $quantity,
-                    'is_active' => true,
-                    'user_id' => $actor->id,
-                ]);
+                $existing = WeaponAmmunitionLine::query()
+                    ->where('weapon_id', $weapon->id)
+                    ->where('is_active', true)
+                    ->where('post_id', $stock->post_id)
+                    ->where('brand_id', $stock->brand_id)
+                    ->where('caliber_id', $stock->caliber_id)
+                    ->where('lot', $stock->lot)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    $existing->increment('quantity', $quantity);
+                } else {
+                    WeaponAmmunitionLine::query()->create([
+                        'weapon_id' => $weapon->id,
+                        'post_id' => $stock->post_id,
+                        'brand_id' => $stock->brand_id,
+                        'caliber_id' => $stock->caliber_id,
+                        'lot' => $stock->lot,
+                        'quantity' => $quantity,
+                        'is_active' => true,
+                        'user_id' => $actor->id,
+                    ]);
+                }
 
                 $this->movement($stock->post, $stock->brand_id, $stock->caliber_id, $stock->lot, $quantity, 'out', 'asignacion', $actor, null, $weapon);
             }
         });
 
-        $this->syncAmmoCount($weapon, $total);
+        $this->syncActiveAmmoCount($weapon);
 
         return $total;
+    }
+
+    public function returnLineFromWeapon(WeaponAmmunitionLine $line, int $quantity, User $actor, ?Post $destination = null): void
+    {
+        DB::transaction(function () use ($line, $quantity, $actor, $destination) {
+            $line = WeaponAmmunitionLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+            if (! $line->is_active) {
+                throw ValidationException::withMessages([
+                    'ammo' => __('Esa munición ya no está asignada al arma.'),
+                ]);
+            }
+            if ($quantity < 1 || $quantity > $line->quantity) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('La cantidad a devolver supera la asignada.'),
+                ]);
+            }
+
+            $line->loadMissing('post');
+            $target = $destination ?? $line->post;
+            if (! $target) {
+                throw ValidationException::withMessages([
+                    'destination_post_id' => __('Seleccione el armerillo de destino.'),
+                ]);
+            }
+
+            $this->change(
+                $target,
+                (int) $line->brand_id,
+                (int) $line->caliber_id,
+                $line->lot,
+                $quantity,
+                'in',
+                'regreso',
+                $actor,
+                null,
+                $line->weapon,
+            );
+
+            if ($quantity === (int) $line->quantity) {
+                $line->update(['is_active' => false, 'quantity' => 0]);
+            } else {
+                $line->decrement('quantity', $quantity);
+            }
+        });
+
+        $this->syncActiveAmmoCount($line->weapon()->firstOrFail());
+    }
+
+    public function writeOffLineFromWeapon(WeaponAmmunitionLine $line, int $quantity, string $observation, User $actor): void
+    {
+        $observation = trim($observation);
+        if ($observation === '') {
+            throw ValidationException::withMessages([
+                'observation' => __('Indique el motivo de la baja.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($line, $quantity, $observation, $actor) {
+            $line = WeaponAmmunitionLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+            if (! $line->is_active) {
+                throw ValidationException::withMessages([
+                    'ammo' => __('Esa munición ya no está asignada al arma.'),
+                ]);
+            }
+            if ($quantity < 1 || $quantity > $line->quantity) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('No puede dar de baja más de la cantidad asignada.'),
+                ]);
+            }
+
+            $line->loadMissing(['post', 'weapon']);
+            $this->movement(
+                $line->post,
+                (int) $line->brand_id,
+                (int) $line->caliber_id,
+                (string) $line->lot,
+                $quantity,
+                'out',
+                'baja',
+                $actor,
+                $observation,
+                $line->weapon,
+            );
+
+            if ($quantity === (int) $line->quantity) {
+                $line->update(['is_active' => false, 'quantity' => 0]);
+            } else {
+                $line->decrement('quantity', $quantity);
+            }
+        });
+
+        $this->syncActiveAmmoCount($line->weapon()->firstOrFail());
+    }
+
+    /**
+     * @param  list<array{stock_id: int, quantity: int}>  $newLines
+     */
+    public function swapLineLot(
+        WeaponAmmunitionLine $line,
+        string $oldDisposition,
+        int $oldQuantity,
+        array $newLines,
+        ?string $observation,
+        User $actor,
+        ?Post $oldDestination = null,
+    ): void {
+        if (! in_array($oldDisposition, ['return', 'write_off'], true)) {
+            throw ValidationException::withMessages([
+                'disposition' => __('Elija si el lote anterior se devuelve o se da de baja.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($line, $oldDisposition, $oldQuantity, $newLines, $observation, $actor, $oldDestination) {
+            $weapon = $line->weapon()->firstOrFail();
+            if ($oldDisposition === 'return') {
+                $this->returnLineFromWeapon($line, $oldQuantity, $actor, $oldDestination);
+            } else {
+                $this->writeOffLineFromWeapon($line, $oldQuantity, (string) $observation, $actor);
+            }
+            $this->addToWeapon($weapon, $newLines, $actor);
+        });
+    }
+
+    /**
+     * Alta en armerillo y asignación inmediata al arma (entra a inventario y sale al arma).
+     */
+    public function receiveOntoWeapon(
+        Weapon $weapon,
+        Post $destination,
+        int $brandId,
+        int $caliberId,
+        ?string $lot,
+        int $quantity,
+        User $actor,
+    ): int {
+        if ($quantity < 1) {
+            throw ValidationException::withMessages([
+                'quantity' => __('Indique la cantidad a ingresar.'),
+            ]);
+        }
+
+        $total = 0;
+
+        DB::transaction(function () use ($weapon, $destination, $brandId, $caliberId, $lot, $quantity, $actor, &$total) {
+            $this->receive($destination, $brandId, $caliberId, $lot, $quantity, $actor);
+            $stock = AmmunitionStock::query()
+                ->where('post_id', $destination->id)
+                ->where('brand_id', $brandId)
+                ->where('caliber_id', $caliberId)
+                ->where('lot', (string) ($lot ?? ''))
+                ->lockForUpdate()
+                ->firstOrFail();
+            $total = $this->addToWeapon($weapon, [[
+                'stock_id' => $stock->id,
+                'quantity' => $quantity,
+            ]], $actor);
+        });
+
+        return $total;
+    }
+
+    public function disposeAllFromWeapon(Weapon $weapon, string $disposition, ?string $observation, User $actor, ?Post $destination = null): void
+    {
+        if (! in_array($disposition, ['return', 'write_off'], true)) {
+            throw ValidationException::withMessages([
+                'material_disposition' => __('Elija si la munición vuelve al armerillo o se da de baja.'),
+            ]);
+        }
+
+        $lines = $weapon->ammunitionLines()->where('is_active', true)->get();
+        if ($disposition === 'return') {
+            if ($destination) {
+                $this->transferTo($weapon, $destination, $actor);
+            } else {
+                $this->releaseToOrigin($weapon, $actor);
+                $this->syncAmmoCount($weapon, null);
+            }
+
+            return;
+        }
+
+        foreach ($lines as $line) {
+            $this->writeOffLineFromWeapon($line, (int) $line->quantity, (string) $observation, $actor);
+        }
     }
 
     public function transferTo(Weapon $weapon, Post $destination, User $actor): void

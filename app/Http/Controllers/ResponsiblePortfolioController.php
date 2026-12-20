@@ -26,6 +26,7 @@ class ResponsiblePortfolioController extends Controller
             ->where('is_active', true);
 
         $responsibles = User::query()
+            ->directoryVisible()
             ->select('users.*')
             ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
             ->withCount('clients')
@@ -43,7 +44,7 @@ class ResponsiblePortfolioController extends Controller
             abort(403);
         }
 
-        if (!$user->isResponsible() && !$user->isAdmin()) {
+        if ($user->isSupport() || (! $user->isResponsible() && ! $user->isAdmin())) {
             abort(404);
         }
 
@@ -56,7 +57,11 @@ class ResponsiblePortfolioController extends Controller
             ->groupBy('client_id')
             ->pluck('total', 'client_id')
             ->all();
-        $responsibles = User::whereIn('role', ['RESPONSABLE', 'ADMIN'])->orderBy('name')->get();
+        $responsibles = User::query()
+            ->directoryVisible()
+            ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
+            ->orderBy('name')
+            ->get();
         $assignedCount = count($assigned);
         $blockedCount = count(array_filter($blockedClientCounts, fn ($count) => $count > 0));
         $availableCount = max($clients->count() - $assignedCount, 0);
@@ -161,7 +166,10 @@ class ResponsiblePortfolioController extends Controller
             'clients.*' => ['exists:clients,id'],
         ]);
 
-        $toUser = User::whereIn('role', ['RESPONSABLE', 'ADMIN'])->find($data['to_user_id']);
+        $toUser = User::query()
+            ->directoryVisible()
+            ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
+            ->find($data['to_user_id']);
         if (!$toUser) {
             return back()->withErrors(['to_user_id' => 'El usuario destino no es válido.']);
         }

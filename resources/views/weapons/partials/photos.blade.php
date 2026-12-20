@@ -351,30 +351,40 @@
 
         <div id="weapon-photo-toast" class="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] mx-auto hidden max-w-md rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800 shadow-lg sm:inset-x-auto sm:right-4 sm:mx-0" role="status" aria-live="polite"></div>
 
-        <div id="weapon-photo-alert-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/40 p-4">
-            <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl" role="alertdialog" aria-modal="true">
-                <h3 class="sj-type-section text-slate-900">{{ __('Aviso') }}</h3>
-                <p id="weapon-photo-alert-message" class="mt-3 text-sm text-slate-600"></p>
-                <div class="mt-5 flex justify-end">
-                    <button type="button" id="weapon-photo-alert-ok" class="sj-ui-btn sj-ui-btn--primary">{{ __('Entendido') }}</button>
+        <div id="weapon-photo-alert-modal" class="pf-modal wd hidden" role="alertdialog" aria-modal="true">
+            <div class="pf-modal__backdrop"></div>
+            <div class="pf pf-modal__dialog">
+                <div class="pf-modal__header">
+                    <h3 class="pf-modal__title">{{ __('Aviso') }}</h3>
+                </div>
+                <div class="pf-modal__body">
+                    <p id="weapon-photo-alert-message" class="pf-modal__note" style="font-size: .75rem; color: var(--pf-text);"></p>
+                </div>
+                <div class="pf-modal__footer">
+                    <span></span>
+                    <span class="pf-modal__actions">
+                        <button type="button" id="weapon-photo-alert-ok" class="pf-btn pf-btn--primary">{{ __('Entendido') }}</button>
+                    </span>
                 </div>
             </div>
         </div>
 
-        <div id="weapon-photo-confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/40 p-4">
-            <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl" role="alertdialog" aria-modal="true" aria-labelledby="weapon-photo-confirm-title">
-                <h3 id="weapon-photo-confirm-title" class="sj-type-section text-slate-900">{{ __('Atención') }}</h3>
-                <p id="weapon-photo-confirm-message" class="mt-3 text-sm text-slate-600"></p>
-                <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <button type="button" id="weapon-photo-confirm-cancel" class="sj-ui-btn sj-ui-btn--ghost">
-                        {{ __('Cancelar') }}
-                    </button>
-                    <button type="button" id="weapon-photo-confirm-discard" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--danger">
-                        {{ __('Salir sin guardar') }}
-                    </button>
-                    <button type="button" id="weapon-photo-confirm-save" class="sj-ui-btn sj-ui-btn--primary">
-                        {{ __('Guardar cambios') }}
-                    </button>
+        <div id="weapon-photo-confirm-modal" class="pf-modal wd hidden" role="alertdialog" aria-modal="true" aria-labelledby="weapon-photo-confirm-title">
+            <div class="pf-modal__backdrop"></div>
+            <div class="pf pf-modal__dialog">
+                <div class="pf-modal__header">
+                    <h3 id="weapon-photo-confirm-title" class="pf-modal__title">{{ __('Atención') }}</h3>
+                </div>
+                <div class="pf-modal__body">
+                    <p id="weapon-photo-confirm-message" class="pf-modal__note" style="font-size: .75rem; color: var(--pf-text);"></p>
+                </div>
+                <div class="pf-modal__footer">
+                    <span></span>
+                    <span class="pf-modal__actions">
+                        <button type="button" id="weapon-photo-confirm-cancel" class="pf-btn">{{ __('Cancelar') }}</button>
+                        <button type="button" id="weapon-photo-confirm-discard" class="pf-btn pf-btn--danger">{{ __('Salir sin guardar') }}</button>
+                        <button type="button" id="weapon-photo-confirm-save" class="pf-btn pf-btn--primary">{{ __('Guardar cambios') }}</button>
+                    </span>
                 </div>
             </div>
         </div>

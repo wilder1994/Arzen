@@ -100,7 +100,7 @@
                     <span class="pf-toolbar__spacer"></span>
                     <span class="pf-toolbar__meta">{{ trans_choice('{1} 1 arma|[0,*] :count armas', $weapons->total(), ['count' => $weapons->total()]) }}</span>
                     <a href="{{ route('revista-armas.formato.vacio') }}" class="pf-btn">{{ __('Excel vacío') }}</a>
-                    <button type="submit" form="revista-bulk" formaction="{{ route('revista-armas.formato.datos') }}" class="pf-btn" title="{{ __('Usa las armas marcadas o, si no hay ninguna, todas las del filtro actual.') }}">{{ __('Excel con datos') }}</button>
+                    <button type="button" class="pf-btn" id="revista-excel-datos" title="{{ __('Usa las armas marcadas o, si no hay ninguna, todas las del filtro actual.') }}">{{ __('Excel con datos') }}</button>
                     <button type="button" class="pf-btn pf-btn--primary" data-revista-open-assign>{{ __('Enviar a campo') }}</button>
                 </form>
 
@@ -192,6 +192,44 @@
         </div>
     </div>
 
+    <div id="revista-excel-preview" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-excel-preview-title">
+        <div class="pf-modal__backdrop" data-revista-excel-close></div>
+        <div class="pf pf-modal__dialog pf-modal__dialog--xl">
+            <div class="pf-modal__header">
+                <h3 class="pf-modal__title" id="revista-excel-preview-title">{{ __('Relación para revista') }}</h3>
+                <button type="button" class="pf-modal__close" data-revista-excel-close aria-label="{{ __('Cerrar') }}">&times;</button>
+            </div>
+            <div class="pf-modal__body">
+                <div class="rv-excel-options">
+                    <label class="grid gap-1">
+                        <span class="pf-eyebrow">{{ __('Fecha del reporte') }}</span>
+                        <input type="date" id="revista-excel-date" class="pf-input" value="{{ now()->toDateString() }}">
+                    </label>
+                    <fieldset class="rv-excel-date-mode">
+                        <legend class="pf-eyebrow">{{ __('Fecha en el archivo') }}</legend>
+                        <label class="rv-excel-date-mode__option">
+                            <input type="radio" name="revista_excel_include_date" value="1" checked>
+                            <span>{{ __('Con fecha') }}</span>
+                        </label>
+                        <label class="rv-excel-date-mode__option">
+                            <input type="radio" name="revista_excel_include_date" value="0">
+                            <span>{{ __('Sin fecha') }}</span>
+                        </label>
+                    </fieldset>
+                </div>
+                <p class="pf-modal__note" id="revista-excel-preview-note"></p>
+                <div class="rv-excel-preview" id="revista-excel-preview-table"></div>
+            </div>
+            <div class="pf-modal__footer">
+                <span class="pf-modal__note" id="revista-excel-preview-count"></span>
+                <span class="pf-modal__actions">
+                    <button type="button" class="pf-btn" data-revista-excel-close>{{ __('Cancelar') }}</button>
+                    <button type="button" class="pf-btn pf-btn--primary" id="revista-excel-confirm">{{ __('Descargar') }}</button>
+                </span>
+            </div>
+        </div>
+    </div>
+
     <div id="revista-assign" class="pf-modal wd hidden" role="dialog" aria-modal="true" aria-labelledby="revista-assign-title">
         <div class="pf-modal__backdrop" data-revista-close></div>
         <form method="POST" action="{{ route('revista-armas.assign') }}" class="pf pf-modal__dialog pf-modal__dialog--lg">
@@ -201,30 +239,30 @@
                 <button type="button" class="pf-modal__close" data-revista-close aria-label="{{ __('Cerrar') }}">&times;</button>
             </div>
             <div class="pf-modal__body">
-                <label class="grid gap-1">
-                    <span class="pf-eyebrow">{{ __('Usuario de campo') }}</span>
-                    <select id="field_user_id" name="field_user_id" class="pf-select" required>
-                        <option value="">{{ __('Seleccione') }}</option>
-                        @foreach ($fieldUsers as $fieldUser)
-                            <option value="{{ $fieldUser->id }}">{{ $fieldUser->name }} · {{ $fieldUser->email }}</option>
-                        @endforeach
-                    </select>
-                    @if ($fieldUsers->isEmpty())
-                        <span class="pf-modal__note">{{ __('Cree el usuario de campo en Usuarios.') }}</span>
-                    @endif
-                </label>
-
-                <div class="grid gap-1">
-                    <span class="pf-eyebrow">{{ __('Armas') }}</span>
-                    <label class="pf-search">
-                        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
-                            <circle cx="4.7" cy="4.7" r="3.2" fill="none" stroke="currentColor"/>
-                            <path d="m7.2 7.2 2.6 2.6" stroke="currentColor"/>
-                        </svg>
-                        <input id="revista-weapon-search" type="search" placeholder="{{ __('Serie, marca, cliente, puesto o trabajador') }}" autocomplete="off" style="width: 100%;">
+                <div class="rv-assign-filters">
+                    <label class="grid gap-1">
+                        <span class="pf-eyebrow">{{ __('Usuario de campo') }}</span>
+                        <select id="field_user_id" name="field_user_id" class="pf-select" required>
+                            <option value="">{{ __('Seleccione') }}</option>
+                            @foreach ($fieldUsers as $fieldUser)
+                                <option value="{{ $fieldUser->id }}">{{ $fieldUser->name }} · {{ $fieldUser->email }}</option>
+                            @endforeach
+                        </select>
                     </label>
+
+                    <div class="grid gap-1">
+                        <span class="pf-eyebrow">{{ __('Armas') }}</span>
+                        <label class="pf-search">
+                            <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                                <circle cx="4.7" cy="4.7" r="3.2" fill="none" stroke="currentColor"/>
+                                <path d="m7.2 7.2 2.6 2.6" stroke="currentColor"/>
+                            </svg>
+                            <input id="revista-weapon-search" type="search" placeholder="{{ __('Serie, marca, cliente, puesto o trabajador') }}" autocomplete="off" style="width: 100%;">
+                        </label>
+                    </div>
                 </div>
 
+                <div id="revista-assign-ids"></div>
                 <div class="rv-assign-list" id="revista-weapon-results"></div>
             </div>
             <div class="pf-modal__footer">
@@ -330,6 +368,8 @@
                 document.querySelectorAll('.pf-modal').forEach((modal) => document.body.appendChild(modal));
                 const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
                 const searchUrl = @json(route('revista-armas.weapons.search'));
+                const excelPreviewUrl = @json(route('revista-armas.formato.datos.preview'));
+                const excelDownloadUrl = @json(route('revista-armas.formato.datos'));
                 const approveUrl = @json(route('revista-armas.review.approve', ['weapon' => '__W__', 'fieldUser' => '__U__']));
                 const rejectUrl = @json(route('revista-armas.review.reject', ['weapon' => '__W__', 'fieldUser' => '__U__']));
                 const i18n = {
@@ -349,6 +389,7 @@
                     incomplete: @json(__('Incompleto')),
                     complete: @json(__('Completo')),
                     marked: @json(__(':n armas marcadas')),
+                    selectVisible: @json(__('Seleccionar visibles')),
                     selectHint: @json(__(':n por aceptar · :a ya aceptadas')),
                     client: @json(__('Cliente')),
                     place: @json(__('Puesto o trabajador')),
@@ -413,28 +454,47 @@
                 const results = document.getElementById('revista-weapon-results');
                 const search = document.getElementById('revista-weapon-search');
                 const assignCount = document.getElementById('revista-assign-count');
-                const syncAssignCount = () => {
-                    const n = results.querySelectorAll('input[name="weapon_ids[]"]:checked').length;
-                    assignCount.textContent = i18n.marked.replace(':n', n);
+                const assignIds = document.getElementById('revista-assign-ids');
+                const assignForm = document.querySelector('#revista-assign form');
+                const selectedWeaponIds = new Set();
+
+                const syncAssignSelection = () => {
+                    assignIds.innerHTML = [...selectedWeaponIds]
+                        .map((id) => `<input type="hidden" name="weapon_ids[]" value="${escapeHtml(id)}">`)
+                        .join('');
+                    assignCount.textContent = i18n.marked.replace(':n', selectedWeaponIds.size);
+                    const visible = [...results.querySelectorAll('[data-assign-weapon]')];
+                    const selectVisible = results.querySelector('[data-assign-select-visible]');
+                    if (selectVisible) {
+                        const checkedVisible = visible.filter((box) => box.checked).length;
+                        selectVisible.checked = visible.length > 0 && checkedVisible === visible.length;
+                        selectVisible.indeterminate = checkedVisible > 0 && checkedVisible < visible.length;
+                    }
+                    results.querySelectorAll('.rv-row--assign[data-assign-row]').forEach((row) => {
+                        row.classList.toggle('is-selected', selectedWeaponIds.has(row.dataset.assignRow));
+                    });
                 };
 
                 const renderWeapons = (items) => {
                     if (!items.length) {
                         results.innerHTML = `<div class="pf-empty">${i18n.noResults}</div>`;
-                        syncAssignCount();
+                        syncAssignSelection();
                         return;
                     }
 
                     const head = `
                         <div class="pf-row pf-row--head rv-row rv-row--assign">
-                            <span></span><span>${i18n.client}</span><span>${i18n.place}</span><span>${i18n.type}</span><span>${i18n.serial}</span>
+                            <span><input type="checkbox" data-assign-select-visible aria-label="${i18n.selectVisible}"></span>
+                            <span>${i18n.client}</span><span>${i18n.place}</span><span>${i18n.type}</span><span>${i18n.serial}</span>
                         </div>`;
                     const body = items.map((item) => {
+                        const id = String(item.id);
                         const assignment = (item.assignment || []).map((line) => `<span>${escapeHtml(line)}</span>`).join('') || '<span class="rv-none">—</span>';
+                        const checked = selectedWeaponIds.has(id) ? ' checked' : '';
 
                         return `
-                            <label class="pf-row rv-row rv-row--assign" style="cursor:pointer">
-                                <span><input type="checkbox" name="weapon_ids[]" value="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.serial_number || '')}"></span>
+                            <label class="pf-row rv-row rv-row--assign" data-assign-row="${escapeHtml(id)}" style="cursor:pointer">
+                                <span><input type="checkbox" data-assign-weapon value="${escapeHtml(id)}" aria-label="${escapeHtml(item.serial_number || '')}"${checked}></span>
                                 <span class="pf-cell-trunc">${escapeHtml(item.client_name || '—')}</span>
                                 <span class="rv-cell-stack">${assignment}</span>
                                 <span class="pf-cell-trunc">${escapeHtml(item.weapon_type || '—')}</span>
@@ -443,24 +503,53 @@
                     }).join('');
 
                     results.innerHTML = head + body;
-                    results.querySelectorAll('input[type="checkbox"]').forEach((box) => box.addEventListener('change', syncAssignCount));
-                    syncAssignCount();
+                    results.querySelectorAll('[data-assign-weapon]').forEach((box) => {
+                        box.addEventListener('change', () => {
+                            if (box.checked) selectedWeaponIds.add(box.value);
+                            else selectedWeaponIds.delete(box.value);
+                            syncAssignSelection();
+                        });
+                    });
+                    results.querySelector('[data-assign-select-visible]')?.addEventListener('change', (event) => {
+                        const checked = event.currentTarget.checked;
+                        results.querySelectorAll('[data-assign-weapon]').forEach((box) => {
+                            box.checked = checked;
+                            if (checked) selectedWeaponIds.add(box.value);
+                            else selectedWeaponIds.delete(box.value);
+                        });
+                        syncAssignSelection();
+                    });
+                    syncAssignSelection();
                 };
 
                 let timer = null;
+                let searchRequest = 0;
                 const loadWeapons = () => {
+                    const requestId = ++searchRequest;
                     const params = new URLSearchParams({ q: search.value || '' });
                     fetch(`${searchUrl}?${params}`, { headers: { 'Accept': 'application/json' } })
                         .then((response) => response.json())
-                        .then((data) => renderWeapons(data.items || []));
+                        .then((data) => {
+                            if (requestId !== searchRequest) return;
+                            renderWeapons(data.items || []);
+                        });
                 };
                 search?.addEventListener('input', () => {
                     clearTimeout(timer);
                     timer = setTimeout(loadWeapons, 250);
                 });
                 document.querySelector('[data-revista-open-assign]')?.addEventListener('click', () => {
+                    selectedWeaponIds.clear();
+                    if (search) search.value = '';
+                    syncAssignSelection();
                     open('revista-assign');
                     loadWeapons();
+                });
+                assignForm?.addEventListener('submit', (event) => {
+                    syncAssignSelection();
+                    if (selectedWeaponIds.size === 0) {
+                        event.preventDefault();
+                    }
                 });
 
                 // Aceptación masiva con armas que ya estaban aceptadas
@@ -556,6 +645,92 @@
                                 open('revista-photos');
                             });
                     });
+                });
+
+                const excelModal = document.getElementById('revista-excel-preview');
+                const excelButton = document.getElementById('revista-excel-datos');
+                const excelDate = document.getElementById('revista-excel-date');
+                const excelNote = document.getElementById('revista-excel-preview-note');
+                const excelCount = document.getElementById('revista-excel-preview-count');
+                const excelTable = document.getElementById('revista-excel-preview-table');
+                const excelConfirm = document.getElementById('revista-excel-confirm');
+                const bulkForm = document.getElementById('revista-bulk');
+                const includeDateInputs = Array.from(document.querySelectorAll('input[name="revista_excel_include_date"]'));
+                let excelPreviewRows = [];
+                let excelPreviewHeaders = [];
+
+                const excelIncludeDate = () => includeDateInputs.find((input) => input.checked)?.value !== '0';
+                const excelDateValue = () => {
+                    if (!excelIncludeDate() || !excelDate?.value) return '';
+                    const [year, month, day] = excelDate.value.split('-');
+                    return year && month && day ? `${year.slice(-2)}-${month}-${day}` : '';
+                };
+                const closeExcelModal = () => excelModal?.classList.add('hidden');
+                const paintExcelPreview = () => {
+                    if (!excelTable) return;
+                    const dateValue = excelDateValue();
+                    const headers = excelPreviewHeaders.map((header) => `<th>${escapeHtml(header)}</th>`).join('');
+                    const body = excelPreviewRows.map((row) => {
+                        const cells = row.map((value, index) => `<td>${escapeHtml(index === 2 ? dateValue : value)}</td>`).join('');
+                        return `<tr>${cells}</tr>`;
+                    }).join('');
+                    excelTable.innerHTML = `<table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table>`;
+                    if (excelDate) excelDate.disabled = !excelIncludeDate();
+                };
+                const loadExcelPreview = async () => {
+                    if (!bulkForm) return;
+                    const payload = new FormData(bulkForm);
+                    payload.set('include_date', excelIncludeDate() ? '1' : '0');
+                    if (excelDate?.value) payload.set('review_date', excelDate.value);
+                    const response = await fetch(excelPreviewUrl, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                        body: payload,
+                    });
+                    if (!response.ok) return;
+                    const data = await response.json();
+                    excelPreviewHeaders = Array.isArray(data.headers) ? data.headers : [];
+                    excelPreviewRows = Array.isArray(data.rows) ? data.rows : [];
+                    if (excelCount) {
+                        excelCount.textContent = data.count === 1 ? @json(__('1 arma')) : `${data.count} ${@json(__('armas'))}`;
+                    }
+                    if (excelNote) {
+                        excelNote.textContent = data.truncated
+                            ? @json(__('Se muestra una vista previa de las primeras 50 armas. La descarga incluye todas las del filtro o la selección.'))
+                            : @json(__('Vista previa de la relación para revista FO-OP-03 con los datos que se van a descargar.'));
+                    }
+                    if (excelConfirm) excelConfirm.disabled = !data.count;
+                    paintExcelPreview();
+                };
+
+                excelButton?.addEventListener('click', async () => {
+                    await loadExcelPreview();
+                    excelModal?.classList.remove('hidden');
+                });
+                includeDateInputs.forEach((input) => input.addEventListener('change', paintExcelPreview));
+                excelDate?.addEventListener('change', paintExcelPreview);
+                document.querySelectorAll('[data-revista-excel-close]').forEach((node) => {
+                    node.addEventListener('click', closeExcelModal);
+                });
+                excelConfirm?.addEventListener('click', () => {
+                    if (!bulkForm) return;
+                    bulkForm.querySelectorAll('[data-excel-export-field]').forEach((node) => node.remove());
+                    const includeField = document.createElement('input');
+                    includeField.type = 'hidden';
+                    includeField.name = 'include_date';
+                    includeField.value = excelIncludeDate() ? '1' : '0';
+                    includeField.dataset.excelExportField = '1';
+                    bulkForm.appendChild(includeField);
+                    if (excelIncludeDate() && excelDate?.value) {
+                        const dateField = document.createElement('input');
+                        dateField.type = 'hidden';
+                        dateField.name = 'review_date';
+                        dateField.value = excelDate.value;
+                        dateField.dataset.excelExportField = '1';
+                        bulkForm.appendChild(dateField);
+                    }
+                    bulkForm.action = excelDownloadUrl;
+                    bulkForm.submit();
                 });
             })();
         </script>

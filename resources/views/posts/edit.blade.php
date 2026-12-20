@@ -1,37 +1,32 @@
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <div class="sj-section-header__title-row">
-                    <h2 class="sj-section-header__title">{{ __('Editar puesto') }}</h2>
-                    <x-help-drawer :title="__('Puestos')">
-                        @include('posts.partials.help')
-                    </x-help-drawer>
-                </div>
-                <p class="sj-section-header__subtitle">{{ $post->name }} · {{ $post->installation?->name }}</p>
-            </div>
-            <div class="sj-section-header__actions">
-                <a href="{{ route('posts.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Volver al listado') }}</a>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <a href="{{ route('posts.index') }}" class="pf-head__back">&larr; {{ __('Puestos') }}</a>
+                <h2>{{ __('Editar puesto') }}</h2>
+                <span class="pf-head__sub">{{ $post->name }} · {{ $post->installation?->name }}</span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-4">
+    <div class="posts-page py-2">
         <div class="sj-page-shell sj-page-shell--wide">
-            <form method="POST" action="{{ route('posts.update', $post) }}">
-                @csrf
-                @method('PUT')
-                <section class="sj-ui-card">
-                    <div class="sj-ui-card__body p-6">
-                        @include('posts.partials.form', ['post' => $post])
-
-                        <div class="mt-6 flex justify-end gap-2">
-                            <a href="{{ route('posts.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Cancelar') }}</a>
-                            <button type="submit" class="sj-ui-btn sj-ui-btn--primary">{{ __('Guardar cambios') }}</button>
-                        </div>
+            <div class="pf wd uf">
+                @if ($errors->any())
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first() }}</p></div>
+                @endif
+                <form method="POST" action="{{ route('posts.update', $post) }}">
+                    @csrf
+                    @method('PUT')
+                    @include('posts.partials.form', ['post' => $post])
+                    <div class="uf-actions">
+                        <a href="{{ route('posts.index') }}" class="pf-btn">{{ __('Cancelar') }}</a>
+                        <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar cambios') }}</button>
                     </div>
-                </section>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
+
+    @include('posts.partials.help')
 </x-app-layout>

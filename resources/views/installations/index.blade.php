@@ -1,63 +1,74 @@
-<x-app-layout>
+<x-app-layout header-compact>
+    @php
+        $installationCountLabel = number_format($installations->total()) . ' ' . ($installations->total() === 1 ? 'instalación' : 'instalaciones');
+    @endphp
+
     <x-slot name="header">
-        <div class="sj-list-header">
-            <div class="sj-section-header__main">
-                <div class="sj-section-header__title-row">
-                    <h2 class="sj-section-header__title">{{ __('Instalaciones') }}</h2>
-                    <x-help-drawer :title="__('Instalaciones')">
-                        @include('installations.partials.help')
-                    </x-help-drawer>
-                </div>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Instalaciones') }}</h2>
+                <span class="pf-head__sub">{{ __('Sedes del cliente, con puestos, personas y armas.') }}</span>
             </div>
-
-            <form class="sj-list-header__search" role="search" action="{{ route('installations.index') }}" onsubmit="return false;">
-                <input
-                    id="installations-q"
-                    name="q"
-                    type="search"
-                    value="{{ $search }}"
-                    class="sj-ui-field__control"
-                    placeholder="{{ __('Cliente o instalación') }}"
-                >
-                <button type="button" id="installations-search-clear" class="sj-list-header__clear" aria-label="{{ __('Limpiar búsqueda') }}" @if ($search === '') hidden @endif>&times;</button>
-            </form>
-
-            <div class="sj-list-header__end">
-                @can('create', App\Models\Post::class)
-                    <a href="{{ route('installations.create') }}" class="sj-ui-btn sj-ui-btn--primary">{{ __('Nueva instalación') }}</a>
-                @endcan
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value" id="installations-count">{{ $installationCountLabel }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide space-y-4">
-            @if (session('status'))
-                <div class="rounded bg-green-50 p-3 text-sm text-green-700">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>
-            @endif
+    <div class="installations-page py-2">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+                @if ($errors->any())
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first() }}</p></div>
+                @endif
 
-            <div id="installations-results">
-                @include('installations.partials.index_results', [
-                    'installations' => $installations,
-                    'search' => $search,
-                ])
-            </div>
+                <div class="pf-toolbar installations-toolbar">
+                    <label class="pf-search installations-toolbar__search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input
+                            id="installations-q"
+                            name="q"
+                            type="search"
+                            value="{{ $search }}"
+                            placeholder="{{ __('Cliente o instalación') }}"
+                            aria-label="{{ __('Cliente o instalación') }}"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="button" id="installations-search-clear" class="pf-link" aria-label="{{ __('Limpiar búsqueda') }}" @if ($search === '') hidden @endif>{{ __('Limpiar') }}</button>
+                    <span class="pf-toolbar__spacer"></span>
+                    @can('create', App\Models\Post::class)
+                        <a href="{{ route('installations.create') }}" class="pf-btn pf-btn--primary">{{ __('Nueva instalación') }}</a>
+                    @endcan
+                </div>
+
+                <div id="installations-results">
+                    @include('installations.partials.index_results', [
+                        'installations' => $installations,
+                        'search' => $search,
+                    ])
+                </div>
+            </section>
         </div>
 
-        <div id="location-modal" class="fixed inset-0 z-[1400] hidden items-center justify-center bg-black/50 p-4">
-            <div class="absolute inset-0" data-close-map></div>
-            <div class="relative w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-xl">
-                <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                    <h3 id="location-modal-title" class="sj-type-section text-gray-900"></h3>
-                    <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" data-close-map>{{ __('Cerrar') }}</button>
+        <div id="location-modal" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="location-modal-title">
+            <div class="pf-modal__backdrop" data-close-map></div>
+            <div class="pf pf-modal__dialog pf-modal__dialog--lg">
+                <div class="pf-modal__header">
+                    <h3 id="location-modal-title" class="pf-modal__title"></h3>
+                    <button type="button" class="pf-modal__close" data-close-map aria-label="{{ __('Cerrar') }}">&times;</button>
                 </div>
-                <iframe id="location-modal-frame" class="h-[28rem] w-full" title="{{ __('Ubicación') }}"></iframe>
+                <iframe id="location-modal-frame" class="installations-location-frame" title="{{ __('Ubicación') }}"></iframe>
             </div>
         </div>
     </div>
+
+    @include('installations.partials.help')
 
     @push('scripts')
         <script>
@@ -81,12 +92,10 @@
                     modalTitle.textContent = title;
                     modalFrame.src = 'https://maps.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng) + '&z=16&output=embed';
                     modal.classList.remove('hidden');
-                    modal.classList.add('flex');
                 };
 
                 const closeMap = () => {
                     modal.classList.add('hidden');
-                    modal.classList.remove('flex');
                     modalFrame.src = '';
                 };
 
@@ -109,6 +118,10 @@
                     }
                     const data = await response.json();
                     results.innerHTML = data.results;
+                    const count = document.getElementById('installations-count');
+                    if (count && data.countLabel) {
+                        count.textContent = data.countLabel;
+                    }
                 };
 
                 let timer = null;

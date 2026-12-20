@@ -45,9 +45,11 @@ class MonthlyWeaponReviewSpreadsheetExporter
     /**
      * @param  Collection<int, Collection<int, array<int, string>>>|null  $pages
      */
-    public function stream(string $filename, ?Collection $pages = null, ?Carbon $period = null): StreamedResponse
+    public function stream(string $filename, ?Collection $pages = null, ?Carbon $period = null, bool $includePeriod = true): StreamedResponse
     {
-        $period ??= now();
+        if ($includePeriod) {
+            $period ??= now();
+        }
         $pages ??= collect([collect()]);
         $pages = $pages->isEmpty() ? collect([collect()]) : $pages;
         $totalPages = $pages->count();
@@ -68,7 +70,7 @@ class MonthlyWeaponReviewSpreadsheetExporter
                 $sheet->setTitle($this->pageSheetTitle($pageIndex + 1));
             }
 
-            $this->fillSheet($sheet, $rows, $pageIndex + 1, $totalPages, $period);
+            $this->fillSheet($sheet, $rows, $pageIndex + 1, $totalPages, $period, $includePeriod);
         }
 
         return response()->streamDownload(function () use ($spreadsheet) {
@@ -88,9 +90,11 @@ class MonthlyWeaponReviewSpreadsheetExporter
     /**
      * @param  Collection<int, Weapon>  $weapons
      */
-    public function pagesFromWeapons(Collection $weapons, MonthlyWeaponReviewRowMapper $mapper, ?Carbon $period = null): Collection
+    public function pagesFromWeapons(Collection $weapons, MonthlyWeaponReviewRowMapper $mapper, ?Carbon $period = null, bool $includeDate = true): Collection
     {
-        $period ??= now();
+        if ($includeDate) {
+            $period ??= now();
+        }
 
         if ($weapons->isEmpty()) {
             return collect([collect()]);
@@ -99,13 +103,14 @@ class MonthlyWeaponReviewSpreadsheetExporter
         return $weapons
             ->values()
             ->chunk(self::ROWS_PER_PAGE)
-            ->map(function (Collection $chunk, int $pageIndex) use ($mapper, $period) {
+            ->map(function (Collection $chunk, int $pageIndex) use ($mapper, $period, $includeDate) {
                 return $chunk
                     ->values()
                     ->map(fn ($weapon, int $index) => $mapper->map(
                         $weapon,
                         ($pageIndex * self::ROWS_PER_PAGE) + $index + 1,
                         $period,
+                        $includeDate,
                     ));
             });
     }
@@ -155,13 +160,13 @@ class MonthlyWeaponReviewSpreadsheetExporter
     /**
      * @param  Collection<int, array<int, string>>  $rows
      */
-    private function fillSheet(Worksheet $sheet, Collection $rows, int $pageNumber, int $totalPages, Carbon $period): void
+    private function fillSheet(Worksheet $sheet, Collection $rows, int $pageNumber, int $totalPages, ?Carbon $period, bool $includePeriod = true): void
     {
         if ($sheet->getProtection()->getSheet()) {
             $sheet->getProtection()->setSheet(false);
         }
 
-        $sheet->setCellValue(self::PERIOD_CELL, $this->periodLabel($period));
+        $sheet->setCellValue(self::PERIOD_CELL, $includePeriod && $period ? $this->periodLabel($period) : '');
         $sheet->setCellValue(self::PAGE_CELL, 'Pagina: '.$pageNumber.' de '.$totalPages);
 
         for ($row = self::DATA_START_ROW; $row <= self::DATA_END_ROW; $row++) {

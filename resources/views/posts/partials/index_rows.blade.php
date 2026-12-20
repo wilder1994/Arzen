@@ -1,59 +1,76 @@
-@forelse ($posts as $post)
-    <tr>
-        <td class="px-3 py-2">{{ $post->name }}</td>
-        <td class="px-3 py-2">{{ $post->client?->name }}</td>
-        <td class="px-3 py-2">
-            {{ $post->installation?->name ?? '—' }}
-            @if ($post->address)
-                <span class="block text-xs text-gray-500">{{ $post->address }}</span>
-            @endif
-        </td>
-        <td class="px-3 py-2">
-            @if ($post->isArchived())
-                <span class="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">{{ __('Archivado') }}</span>
-            @else
-                <span class="rounded bg-green-50 px-2 py-0.5 text-xs text-green-800">{{ __('Activo') }}</span>
-            @endif
-        </td>
-        <td class="px-3 py-2 text-right space-x-2">
-            @can('view', $post)
-                <button
-                    type="button"
-                    class="sj-ui-link sj-ui-link--muted"
-                    @click="openHistory(@js($post->name), '{{ route('posts.histories', $post) }}')"
-                >
-                    {{ __('Historial') }}
-                </button>
-            @endcan
-            @can('update', $post)
-                <a href="{{ route('posts.edit', $post) }}" class="sj-ui-link">
-                    {{ __('Editar') }}
-                </a>
-            @endcan
-            @can('delete', $post)
-                <form action="{{ route('posts.destroy', $post) }}" method="POST" class="inline" data-confirm="{{ __('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.') }}" data-confirm-tone="danger">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="sj-ui-link sj-ui-link--warn">
-                        {{ __('Archivar') }}
+<div class="pf-table hidden md:block">
+    <div class="pf-row pf-row--head po-row">
+        <span>{{ __('Puesto') }}</span>
+        <span>{{ __('Cliente') }}</span>
+        <span>{{ __('Instalación') }}</span>
+        <span>{{ __('Estado') }}</span>
+        <span></span>
+    </div>
+    @forelse ($posts as $post)
+        <div @class(['pf-row', 'po-row', 'sj-archived-row' => $post->isArchived()])>
+            <span class="po-row__lead">
+                <strong>{{ $post->name }}</strong>
+            </span>
+            <span class="pf-cell-trunc pf-cell-muted">{{ $post->client?->name ?: '—' }}</span>
+            <span class="pf-cell-trunc pf-cell-muted">
+                {{ $post->installation?->name ?? '—' }}
+                @if ($post->address)
+                    <small class="pf-cell-muted">{{ $post->address }}</small>
+                @endif
+            </span>
+            <span>
+                <span class="pf-tag">{{ $post->isArchived() ? __('Archivado') : __('Activo') }}</span>
+            </span>
+            <span class="rv-actions">
+                @can('view', $post)
+                    <button
+                        type="button"
+                        class="pf-link"
+                        @click="openHistory(@js($post->name), '{{ route('posts.histories', $post) }}')"
+                    >
+                        {{ __('Historial') }}
                     </button>
-                </form>
-            @endcan
-            @can('restore', $post)
-                <form action="{{ route('posts.restore', $post) }}" method="POST" class="inline" data-confirm="{{ __('¿Reactivar este puesto?') }}">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit" class="sj-ui-link sj-ui-link--success">
-                        {{ __('Reactivar') }}
-                    </button>
-                </form>
-            @endcan
-        </td>
-    </tr>
-@empty
-    <tr>
-        <td colspan="5" class="px-3 py-6 text-center text-gray-500">
-            {{ __('No hay puestos registrados.') }}
-        </td>
-    </tr>
-@endforelse
+                @endcan
+                @can('update', $post)
+                    <a href="{{ route('posts.edit', $post) }}" class="pf-link">{{ __('Editar') }}</a>
+                @endcan
+                @can('delete', $post)
+                    <form action="{{ route('posts.destroy', $post) }}" method="POST" data-confirm="{{ __('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.') }}" data-confirm-tone="danger">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="pf-link" style="color: var(--pf-lock)">{{ __('Archivar') }}</button>
+                    </form>
+                @endcan
+                @can('restore', $post)
+                    <form action="{{ route('posts.restore', $post) }}" method="POST" data-confirm="{{ __('¿Reactivar este puesto?') }}">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="pf-link">{{ __('Reactivar') }}</button>
+                    </form>
+                @endcan
+            </span>
+        </div>
+    @empty
+        <div class="pf-empty">{{ __('No hay puestos registrados.') }}</div>
+    @endforelse
+</div>
+
+@if ($posts->count() > 0)
+    <div class="posts-cards md:hidden">
+        @foreach ($posts as $post)
+            <article @class(['posts-card', 'sj-archived-row' => $post->isArchived()])>
+                <div>
+                    <strong>{{ $post->name }}</strong>
+                    <p class="pf-cell-muted">{{ $post->client?->name ?: '—' }}@if ($post->installation) · {{ $post->installation->name }}@endif</p>
+                </div>
+                <div class="rv-actions">
+                    @can('update', $post)
+                        <a href="{{ route('posts.edit', $post) }}" class="pf-link">{{ __('Editar') }}</a>
+                    @endcan
+                </div>
+            </article>
+        @endforeach
+    </div>
+@else
+    <div class="pf-empty md:hidden">{{ __('No hay puestos registrados.') }}</div>
+@endif

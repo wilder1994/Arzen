@@ -1,5 +1,5 @@
 ﻿import municipios from '../data/colombia_municipios.json';
-import { addressComponent, hybridMapOptions, locationMarkerIcon, whenGoogleMapsReady } from './google-maps';
+import { addressComponent, hybridMapOptions, whenGoogleMapsReady } from './google-maps';
 
 const locale = document.documentElement.lang?.startsWith('en') ? 'en' : 'es';
 const t = {
@@ -87,7 +87,7 @@ const populateDepartments = (select, selected) => {
     departments.forEach((department) => {
         select.appendChild(buildOption(department, department));
     });
-    if (selected) {
+    if (selected && !selectByNormalizedMatch(select, selected)) {
         select.value = selected;
     }
 };
@@ -227,7 +227,7 @@ const initLocationSelects = () => {
         departmentSelect.innerHTML = '';
         departmentSelect.appendChild(buildOption('', t.select));
         populateDepartments(departmentSelect, currentDepartment);
-        populateMunicipalities(municipalitySelect, currentDepartment, currentMunicipality);
+        populateMunicipalities(municipalitySelect, departmentSelect.value || currentDepartment, currentMunicipality);
 
         departmentSelect.addEventListener('change', (event) => {
             populateMunicipalities(municipalitySelect, event.target.value, '');
@@ -254,6 +254,12 @@ const initMapPicker = () => {
     const searchShell = modal.querySelector('[data-map-search]');
     const searchInput = modal.querySelector('[data-map-search-input]');
     const searchResults = modal.querySelector('[data-map-search-results]');
+    const searchClear = modal.querySelector('[data-map-search-clear]');
+    const mapStage = modal.querySelector('.sj-map-stage');
+    const typeButtons = Array.from(modal.querySelectorAll('[data-map-type]'));
+    const zoomInButton = modal.querySelector('[data-map-zoom-in]');
+    const zoomOutButton = modal.querySelector('[data-map-zoom-out]');
+    const fullscreenButton = modal.querySelector('[data-map-fullscreen]');
     if (!searchShell || !searchInput || !searchResults) {
         return;
     }
@@ -417,19 +423,54 @@ const initMapPicker = () => {
         searchResults.innerHTML = '';
     };
 
+    const syncSearchClear = () => {
+        if (!searchClear) {
+            return;
+        }
+        searchClear.hidden = !(searchInput.value || '').trim();
+    };
+
+    const createLocationPin = (position) => {
+        const pin = new google.maps.OverlayView();
+        pin.position = position;
+        pin.onAdd = function onAdd() {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'sj-weapon-pin';
+            button.setAttribute('aria-label', t.select);
+            button.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+            });
+            this.button = button;
+            this.getPanes().overlayMouseTarget.appendChild(button);
+        };
+        pin.draw = function draw() {
+            const point = this.getProjection()?.fromLatLngToDivPixel(new google.maps.LatLng(this.position.lat, this.position.lng));
+            if (!point || !this.button) {
+                return;
+            }
+            this.button.style.left = `${point.x}px`;
+            this.button.style.top = `${point.y}px`;
+        };
+        pin.onRemove = function onRemove() {
+            this.button?.remove();
+            this.button = null;
+        };
+        pin.setMap(mapInstance);
+        return pin;
+    };
+
     const setSelectedLocation = (lat, lng, zoom = 14) => {
         if (!mapInstance) {
             return;
         }
         const position = { lat, lng };
         if (marker) {
-            marker.setPosition(position);
+            marker.position = position;
+            marker.draw();
         } else {
-            marker = new google.maps.Marker({
-                position,
-                map: mapInstance,
-                icon: locationMarkerIcon(),
-            });
+            marker = createLocationPin(position);
         }
         selectedLatLng = position;
         mapInstance.setCenter(position);
@@ -537,6 +578,7 @@ const initMapPicker = () => {
                 fillPlaceFields(activeForm, item, 'map');
                 setSelectedLocation(location.lat(), location.lng(), guessZoomLevel(item.types));
                 searchInput.value = item.formatted_address || '';
+                syncSearchClear();
                 hideSearchResults();
             });
         });
@@ -574,6 +616,34 @@ const initMapPicker = () => {
         mapInstance.addListener('click', (event) => {
             setSelectedLocation(event.latLng.lat(), event.latLng.lng(), 14);
         });
+        typeButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                const type = button.dataset.mapType || 'hybrid';
+                mapInstance.setMapTypeId(type);
+                typeButtons.forEach((item) => item.classList.toggle('is-active', item === button));
+            });
+        });
+        zoomInButton?.addEventListener('click', () => {
+            mapInstance.setZoom((mapInstance.getZoom() || 6) + 1);
+        });
+        zoomOutButton?.addEventListener('click', () => {
+            mapInstance.setZoom((mapInstance.getZoom() || 6) - 1);
+        });
+        fullscreenButton?.addEventListener('click', () => {
+            if (!mapStage) {
+                return;
+            }
+            if (document.fullscreenElement) {
+                document.exitFullscreen?.();
+                return;
+            }
+            mapStage.requestFullscreen?.();
+        });
+        document.addEventListener('fullscreenchange', () => {
+            if (mapInstance) {
+                google.maps.event.trigger(mapInstance, 'resize');
+            }
+        });
     };
 
     const openModal = async (form) => {
@@ -590,6 +660,8 @@ const initMapPicker = () => {
         }
         searchInput.value = '';
         hideSearchResults();
+        syncSearchClear();
+        typeButtons.forEach((button) => button.classList.toggle('is-active', (button.dataset.mapType || '') === 'hybrid'));
         setNotice(activeForm, '');
 
         try {
@@ -645,12 +717,20 @@ const initMapPicker = () => {
 
     searchInput.addEventListener('input', (event) => {
         const query = event.target.value || '';
+        syncSearchClear();
         if (searchDebounce) {
             clearTimeout(searchDebounce);
         }
         searchDebounce = setTimeout(() => {
             searchByText(query);
         }, 300);
+    });
+
+    searchClear?.addEventListener('click', () => {
+        searchInput.value = '';
+        hideSearchResults();
+        syncSearchClear();
+        searchInput.focus();
     });
 
     searchInput.addEventListener('keydown', (event) => {

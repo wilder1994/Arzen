@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\Access\ModuleAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -84,6 +85,7 @@ class User extends Authenticatable
         'field_shared' => 'boolean',
         'field_period_start' => 'date',
         'is_active' => 'boolean',
+        'is_support' => 'boolean',
     ];
 
     /**
@@ -119,7 +121,7 @@ class User extends Authenticatable
     public static function roleLabels(): array
     {
         return [
-            self::ROLE_ADMIN => __('Súper administrador'),
+            self::ROLE_ADMIN => __('Administrador'),
             self::ROLE_RESPONSABLE => __('Responsable'),
             self::ROLE_AUDITOR => __('Auditor'),
             self::ROLE_ALMACEN => __('Almacén (Chalecos)'),
@@ -128,7 +130,32 @@ class User extends Authenticatable
 
     public function roleLabel(): string
     {
+        if ($this->isSupport()) {
+            return __('Soporte');
+        }
+
         return self::roleLabels()[$this->role] ?? (string) $this->role;
+    }
+
+    /**
+     * Usuarios visibles en directorios, selects y reportes de personas.
+     */
+    public function scopeDirectoryVisible(Builder $query): Builder
+    {
+        return $query->where($query->getModel()->getTable().'.is_support', false);
+    }
+
+    /**
+     * Administradores operativos (no cuenta de soporte).
+     */
+    public function scopeOperationalAdmins(Builder $query): Builder
+    {
+        return $query->directoryVisible()->where('role', self::ROLE_ADMIN);
+    }
+
+    public function scopePlatformDirectory(Builder $query): Builder
+    {
+        return $query->directoryVisible()->where('account_kind', self::KIND_PLATFORM);
     }
 
     /**
@@ -138,7 +165,7 @@ class User extends Authenticatable
      */
     public function moduleLevels(): array
     {
-        if ($this->isAdmin()) {
+        if ($this->hasFullAccess()) {
             return ModuleAccess::defaultsForRole(self::ROLE_ADMIN);
         }
 
@@ -205,6 +232,56 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isSupport(): bool
+    {
+        return (bool) $this->is_support;
+    }
+
+    public function isDirectoryVisible(): bool
+    {
+        return ! $this->isSupport();
+    }
+
+    public function hasFullAccess(): bool
+    {
+        return $this->isAdmin() || $this->isSupport();
+    }
+
+    public function directoryDisplayName(): string
+    {
+        return $this->isSupport() ? __('Sistema') : (string) $this->name;
+    }
+
+    /**
+     * Nombre que puede verse en avisos y tiempo real. La cuenta de soporte no se identifica.
+     */
+    public static function actorLabelFor(mixed $actor): string
+    {
+        if (! $actor instanceof self) {
+            return 'System';
+        }
+
+        return $actor->isSupport() ? (string) __('Sistema') : (string) $actor->name;
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if (! $user->is_support) {
+                return;
+            }
+
+            $taken = static::query()->where('is_support', true);
+            if ($user->exists) {
+                $taken->whereKeyNot($user->id);
+            }
+
+            if ($taken->exists()) {
+                throw new \RuntimeException('Ya existe la cuenta de soporte.');
+            }
+        });
     }
 
     public function isField(): bool

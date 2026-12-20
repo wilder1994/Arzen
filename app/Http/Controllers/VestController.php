@@ -206,7 +206,8 @@ class VestController extends Controller
             ->whereIn('id', $clientIds)
             ->with([
                 'users' => function ($query) {
-                    $query->whereIn('role', ['RESPONSABLE', 'ADMIN'])
+                    $query->directoryVisible()
+                        ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
                         ->orderByRaw("CASE WHEN role = 'RESPONSABLE' THEN 0 WHEN role = 'ADMIN' THEN 1 ELSE 2 END")
                         ->orderBy('name');
                 },

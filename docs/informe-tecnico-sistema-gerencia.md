@@ -265,6 +265,16 @@ La pantalla **Detalle de arma** se organiza para lectura rápida y operación en
 > **Figura 27 — [Insertar imagen]**  
 > *Captura completa de la ficha mostrando las dos columnas y la franja de fotos (recomendada para el informe).*
 
+### 7.14 Interfaz compacta y ayudas (diciembre 2026)
+
+En diciembre de 2026 la operación diaria pasó al kit compacto: encabezado liviano, filas densas, buscadores de 26 px, botón **Ayuda** en el borde derecho y modales de confirmación con el mismo aspecto de los formularios.
+
+- **Clientes:** el alta guarda solo el cliente. Ya no se crea una instalación automática.
+- **Formatos y Revista de armas:** la relación para revista usa las mismas columnas FO-OP-03, con responsable del trabajador y nombre de puesto siempre informado.
+- **Ayudas nuevas o actualizadas:** Inicio, Mapa, Asignaciones, Reportes, Alertas, Chalecos, Puestos, Clientes, Instalaciones, Proveedores, Trabajadores, Cargas masivas y Formatos.
+- **Armerillo:** la caja sigue el tema claro u oscuro del sistema.
+- **Despliegue:** el código se publicó en los subdominios de Arzen y Nápoles sin modificar las bases de producción.
+
 ---
 
 ## 8. Implementación y costos (resumen)
@@ -321,6 +331,7 @@ La pantalla **Detalle de arma** se organiza para lectura rápida y operación en
 | 0.6 | mayo 2026 | Wilder Rivera | Ficha de detalle: layout en dos columnas, notas/documentos alineados, fotos en franja de 7 casillas; §7.13; README §5.9.0 |
 | 0.7 | mayo 2026 | Wilder Rivera | KPI y alertas documentales: conteo solo armas revalidables (excl. hurtada/pérdida/baja e incautación definitiva; incautada en trámite incluida) |
 | 0.8 | diciembre 2026 | Wilder Rivera | Ficha de arma: Datos/Operación unificados, notas con altura fija, destino horizontal, documentos sin clip, fotos/permiso con exists+fallback; README §5.9.0 |
+| 0.9 | 20 diciembre 2026 | Wilder Rivera | Interfaz compacta, alta de cliente sin instalación automática, relación para revista alineada, ayudas, modales compactos, armerillo según tema y despliegue de código sin tocar bases (§7.14) |
 
 ---
 

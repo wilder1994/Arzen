@@ -15,7 +15,7 @@
         }
     @endphp
     <tr
-        class="weapon-row {{ $rowClass }} cursor-pointer transition-colors hover:bg-blue-50/70"
+        class="weapon-row {{ $rowClass }} cursor-pointer"
         data-weapon-id="{{ $weapon->id }}"
         data-show-url="{{ route('weapons.show', $weapon) }}"
         data-edit-url="{{ route('weapons.edit', $weapon) }}"
@@ -44,51 +44,51 @@
         data-col-destino="{{ $destinationLabel }}"
         data-col-cedula="{{ $weapon->activeWorkerAssignment?->worker?->document ?? '-' }}"
     >
-        <td class="px-3 py-2 text-center whitespace-nowrap" data-searchable="false">
+        <td class="text-center whitespace-nowrap" data-searchable="false">
             <input
                 type="checkbox"
-                class="weapon-export-checkbox rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                class="weapon-export-checkbox"
                 value="{{ $weapon->id }}"
                 aria-label="{{ __('Seleccionar arma :serial', ['serial' => $weapon->serial_number]) }}"
             >
         </td>
-        <td class="px-3 py-2 min-w-[200px] whitespace-nowrap">{{ $weapon->operationalDisplayClient()?->name ?? __('Sin destino') }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->weapon_type }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->brand }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->serial_number }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->caliber }}</td>
-        <td class="px-3 py-2 whitespace-nowrap text-center">{{ $weapon->capacity ?? '-' }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->permit_type ? \Illuminate\Support\Str::ucfirst($weapon->permit_type) : '-' }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->permit_number ?? '-' }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">{{ $weapon->permit_expires_at?->format('Y-m-d') ?? '-' }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">
+        <td class="min-w-[200px] whitespace-nowrap">{{ $weapon->operationalDisplayClient()?->name ?? __('Sin destino') }}</td>
+        <td class="whitespace-nowrap">{{ $weapon->weapon_type }}</td>
+        <td class="whitespace-nowrap">{{ $weapon->brand }}</td>
+        <td class="whitespace-nowrap pf-num">{{ $weapon->serial_number }}</td>
+        <td class="whitespace-nowrap">{{ $weapon->caliber }}</td>
+        <td class="whitespace-nowrap text-center pf-num">{{ $weapon->capacity ?? '-' }}</td>
+        <td class="whitespace-nowrap">{{ $weapon->permit_type ? \Illuminate\Support\Str::ucfirst($weapon->permit_type) : '-' }}</td>
+        <td class="whitespace-nowrap">{{ $weapon->permit_number ?? '-' }}</td>
+        <td class="whitespace-nowrap pf-num">{{ $weapon->permit_expires_at?->format('Y-m-d') ?? '-' }}</td>
+        <td class="whitespace-nowrap">
             <span class="weapon-incident-status">
                 <span class="weapon-incident-status__dot weapon-incident-status__dot--{{ $incidentTone }}" title="{{ $statusText }}"></span>
                 <span class="{{ $statusClass }}">{{ $statusText }}</span>
             </span>
         </td>
-        <td class="px-3 py-2 whitespace-nowrap text-center">
+        <td class="whitespace-nowrap text-center pf-num">
             {{ $internalAssignment?->ammo_count ?? '-' }}
         </td>
-        <td class="px-3 py-2 whitespace-nowrap text-center">
+        <td class="whitespace-nowrap text-center pf-num">
             {{ $internalAssignment?->provider_count ?? '-' }}
         </td>
-        <td class="px-3 py-2 min-w-[200px] whitespace-nowrap">{{ $weapon->operationalDisplayResponsible()?->name ?? '-' }}</td>
-        <td class="px-3 py-2 min-w-[220px] whitespace-nowrap">{{ $destinationLabel }}</td>
-        <td class="px-3 py-2 whitespace-nowrap">
+        <td class="min-w-[200px] whitespace-nowrap">{{ $weapon->operationalDisplayResponsible()?->name ?? '-' }}</td>
+        <td class="min-w-[220px] whitespace-nowrap">{{ $destinationLabel }}</td>
+        <td class="whitespace-nowrap pf-num">
             {{ $weapon->activeWorkerAssignment?->worker?->document ?? '-' }}
         </td>
-        <td class="px-3 py-2 text-center whitespace-nowrap" data-searchable="false">
+        <td class="text-center whitespace-nowrap" data-searchable="false">
             @if ($imprintChecked)
-                <span class="inline-flex items-center justify-center text-emerald-600" title="{{ __('Foto de impronta aceptada desde Revista armas') }}" aria-label="{{ __('Impronta recibida') }}">&#10003;</span>
+                <span class="wp-list__imprint" title="{{ __('Foto de impronta aceptada desde Revista armas') }}" aria-label="{{ __('Impronta recibida') }}">&#10003;</span>
             @else
-                <span class="text-gray-400" aria-label="{{ __('Impronta pendiente') }}">&mdash;</span>
+                <span class="pf-cell-muted" aria-label="{{ __('Impronta pendiente') }}">&mdash;</span>
             @endif
         </td>
     </tr>
 @empty
     <tr>
-        <td colspan="16" class="px-3 py-6 text-center text-gray-500">
+        <td colspan="16" class="wp-list__empty">
             {{ __('No hay armas registradas.') }}
         </td>
     </tr>

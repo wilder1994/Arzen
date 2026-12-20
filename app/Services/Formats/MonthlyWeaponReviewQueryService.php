@@ -4,6 +4,7 @@ namespace App\Services\Formats;
 
 use App\Models\User;
 use App\Models\Weapon;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -15,12 +16,25 @@ class MonthlyWeaponReviewQueryService
 
     public const TABLE_PAGE_SIZE = 50;
 
+    public function __construct(
+        private readonly MonthlyWeaponReviewRowMapper $rowMapper,
+    ) {
+    }
+
     /**
      * @return list<string>
      */
     public function columnKeys(): array
     {
-        return ['cliente', 'puesto', 'responsable', 'serie'];
+        return MonthlyWeaponReviewRowMapper::filterableColumnKeys();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function tableColumnKeys(): array
+    {
+        return MonthlyWeaponReviewRowMapper::columnKeys();
     }
 
     /**
@@ -32,6 +46,19 @@ class MonthlyWeaponReviewQueryService
      *     destination: ?string,
      * }
      */
+    /**
+     * @return array{0: bool, 1: ?Carbon}
+     */
+    public function dateOptionsFromRequest(Request $request): array
+    {
+        $includeDate = $request->has('include_date') ? $request->boolean('include_date') : true;
+        $reviewDate = $includeDate
+            ? Carbon::parse((string) $request->input('review_date', now()->toDateString()))->startOfDay()
+            : null;
+
+        return [$includeDate, $reviewDate];
+    }
+
     public function globalFiltersFromRequest(Request $request): array
     {
         $inventoryScope = trim((string) $request->input('inventory_scope', 'operational')) ?: 'operational';
@@ -79,10 +106,10 @@ class MonthlyWeaponReviewQueryService
     /**
      * @param  array<string, list<string>>  $columnFilters
      */
-    public function paginatedTableRows(User $user, array $globalFilters, array $columnFilters, int $page = 1): LengthAwarePaginator
+    public function paginatedTableRows(User $user, array $globalFilters, array $columnFilters, int $page = 1, ?Carbon $reviewDate = null, bool $includeDate = true): LengthAwarePaginator
     {
         $query = $this->buildQuery($user, $globalFilters);
-        $this->applyColumnFilters($query, $columnFilters, $user, $globalFilters);
+        $this->applyColumnFilters($query, $columnFilters, $user, $globalFilters, $reviewDate, $includeDate);
 
         return $query->paginate(self::TABLE_PAGE_SIZE, ['*'], 'page', max(1, $page));
     }
@@ -91,7 +118,7 @@ class MonthlyWeaponReviewQueryService
      * @param  array<string, list<string>>  $columnFilters
      * @return list<string>
      */
-    public function columnFilterOptions(User $user, array $globalFilters, array $columnFilters, string $target): array
+    public function columnFilterOptions(User $user, array $globalFilters, array $columnFilters, string $target, ?Carbon $reviewDate = null, bool $includeDate = true): array
     {
         if (! in_array($target, $this->columnKeys(), true)) {
             return [];
@@ -101,12 +128,11 @@ class MonthlyWeaponReviewQueryService
         $scopedFilters[$target] = [];
 
         $query = $this->buildQuery($user, $globalFilters);
-        $this->applyColumnFilters($query, $scopedFilters, $user, $globalFilters);
+        $this->applyColumnFilters($query, $scopedFilters, $user, $globalFilters, $reviewDate, $includeDate);
 
         return $query
             ->get()
-            ->map(fn (Weapon $weapon) => $this->columnValues($weapon)[$target] ?? '')
-            ->filter(fn (string $value) => $value !== '')
+            ->map(fn (Weapon $weapon) => $this->columnValues($weapon, 1, $reviewDate, $includeDate)[$target] ?? '')
             ->unique()
             ->sort(fn (string $a, string $b) => strcasecmp($a, $b))
             ->values()
@@ -135,11 +161,11 @@ class MonthlyWeaponReviewQueryService
 
         $weapons = $query
             ->with([
-                'activeClientAssignment.client',
+                'activeClientAssignment.client.mainInstallation',
                 'activeClientAssignment.responsible',
-                'activePendingTransfer.fromClient',
+                'activePendingTransfer.fromClient.mainInstallation',
                 'activePendingTransfer.fromUser',
-                'activePostAssignment.post',
+                'activePostAssignment.post.installation',
                 'activeWorkerAssignment.worker',
             ])
             ->get()
@@ -187,24 +213,26 @@ class MonthlyWeaponReviewQueryService
     /**
      * @return array<string, string>
      */
-    public function columnValues(Weapon $weapon): array
+    public function columnValues(Weapon $weapon, int $rowNumber = 1, ?Carbon $reviewDate = null, bool $includeDate = true): array
     {
-        return [
-            'cliente' => (string) ($weapon->operationalDisplayClient()?->name ?? __('Sin destino')),
-            'puesto' => (string) ($weapon->activePostAssignment?->post?->name ?? '-'),
-            'responsable' => (string) ($weapon->operationalDisplayResponsible()?->name ?? '-'),
-            'serie' => (string) $weapon->serial_number,
-        ];
+        $mapped = $this->rowMapper->map($weapon, $rowNumber, $reviewDate, $includeDate);
+        $values = [];
+
+        foreach ($this->tableColumnKeys() as $index => $key) {
+            $values[$key] = (string) ($mapped[$index] ?? '');
+        }
+
+        return $values;
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, int|string>
      */
-    public function tableRow(Weapon $weapon): array
+    public function tableRow(Weapon $weapon, int $rowNumber = 1, ?Carbon $reviewDate = null, bool $includeDate = true): array
     {
         return array_merge(
             ['id' => $weapon->id],
-            $this->columnValues($weapon),
+            $this->columnValues($weapon, $rowNumber, $reviewDate, $includeDate),
         );
     }
 
@@ -219,11 +247,11 @@ class MonthlyWeaponReviewQueryService
 
         return $query
             ->with([
-                'activeClientAssignment.client',
+                'activeClientAssignment.client.mainInstallation',
                 'activeClientAssignment.responsible',
-                'activePendingTransfer.fromClient',
+                'activePendingTransfer.fromClient.mainInstallation',
                 'activePendingTransfer.fromUser',
-                'activePostAssignment.post',
+                'activePostAssignment.post.installation',
                 'activeWorkerAssignment.worker',
             ])
             ->orderBy('weapons.serial_number');
@@ -232,7 +260,7 @@ class MonthlyWeaponReviewQueryService
     /**
      * @param  array<string, list<string>>  $columnFilters
      */
-    private function applyColumnFilters(Builder $query, array $columnFilters, User $user, array $globalFilters): void
+    private function applyColumnFilters(Builder $query, array $columnFilters, User $user, array $globalFilters, ?Carbon $reviewDate = null, bool $includeDate = true): void
     {
         $activeFilters = array_filter($columnFilters, fn (array $values) => $values !== []);
         if ($activeFilters === []) {
@@ -241,8 +269,8 @@ class MonthlyWeaponReviewQueryService
 
         $matchingIds = $this->buildQuery($user, $globalFilters)
             ->get()
-            ->filter(function (Weapon $weapon) use ($activeFilters) {
-                $values = $this->columnValues($weapon);
+            ->filter(function (Weapon $weapon) use ($activeFilters, $reviewDate, $includeDate) {
+                $values = $this->columnValues($weapon, 1, $reviewDate, $includeDate);
                 foreach ($activeFilters as $key => $selected) {
                     if (! in_array((string) ($values[$key] ?? ''), $selected, true)) {
                         return false;

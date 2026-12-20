@@ -39,7 +39,9 @@ class UserController extends Controller
         $roleFilter = (string) $request->query('rol', '');
         $roles = $this->roleOptions();
 
-        $users = User::with(['position', 'clients'])
+        $users = User::query()
+            ->directoryVisible()
+            ->with(['position', 'clients'])
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('name', 'like', '%'.$search.'%')
                 ->orWhere('email', 'like', '%'.$search.'%')
@@ -51,9 +53,9 @@ class UserController extends Controller
             ->withQueryString();
 
         $stats = [
-            'total' => User::count(),
-            'active' => User::where('is_active', true)->count(),
-            'field' => User::where('account_kind', User::KIND_FIELD)->count(),
+            'total' => User::query()->directoryVisible()->count(),
+            'active' => User::query()->directoryVisible()->where('is_active', true)->count(),
+            'field' => User::query()->directoryVisible()->where('account_kind', User::KIND_FIELD)->count(),
         ];
 
         return view('users.index', compact('users', 'roles', 'search', 'roleFilter', 'stats'));
@@ -107,6 +109,7 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        $this->guardSupportTarget($user);
         $this->guardAdminTarget($user);
 
         return view('users.edit', $this->formData($user));
@@ -114,6 +117,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $this->guardSupportTarget($user);
         $this->guardAdminTarget($user);
 
         if ($user->isField()) {
@@ -168,6 +172,7 @@ class UserController extends Controller
 
     public function sendAccessCredentials(Request $request, User $user)
     {
+        $this->guardSupportTarget($user);
         $this->guardAdminTarget($user);
 
         if (! $user->is_active) {
@@ -285,6 +290,7 @@ class UserController extends Controller
 
     public function updateStatus(Request $request, User $user)
     {
+        $this->guardSupportTarget($user);
         $this->guardAdminTarget($user);
 
         $data = $request->validate([
@@ -312,6 +318,7 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
+        $this->guardSupportTarget($user);
         $this->guardAdminTarget($user);
 
         if ($user->photo_path) {
@@ -418,10 +425,10 @@ class UserController extends Controller
             'account_kind' => ['required', Rule::in([User::KIND_FIELD])],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user?->id)],
             'zone' => ['nullable', 'string', 'max:120'],
-            'field_owner_id' => ['required', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->whereIn('role', self::FIELD_OWNER_ROLES)->where('account_kind', User::KIND_PLATFORM)->where('is_active', true))],
+            'field_owner_id' => ['required', 'integer', Rule::exists('users', 'id')->where(fn ($query) => $query->directoryVisible()->whereIn('role', self::FIELD_OWNER_ROLES)->where('account_kind', User::KIND_PLATFORM)->where('is_active', true))],
             'field_shared' => ['nullable', 'boolean'],
             'field_responsible_ids' => ['nullable', 'array'],
-            'field_responsible_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($query) => $query->whereIn('role', self::FIELD_OWNER_ROLES)->where('account_kind', User::KIND_PLATFORM)->where('is_active', true))],
+            'field_responsible_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn ($query) => $query->directoryVisible()->whereIn('role', self::FIELD_OWNER_ROLES)->where('account_kind', User::KIND_PLATFORM)->where('is_active', true))],
             'field_day_start' => ['required', 'integer', 'min:1', 'max:31'],
             'field_day_end' => ['required', 'integer', 'min:1', 'max:31', 'gte:field_day_start'],
             'field_period_months' => ['nullable', 'integer', 'min:1', 'max:'.FieldAccessSchedule::MAX_PERIOD_MONTHS],
@@ -571,8 +578,9 @@ class UserController extends Controller
             'roleDefaults' => collect(array_keys($this->roleOptions()))
                 ->mapWithKeys(fn (string $role) => [$role => ModuleAccess::defaultsForRole($role)])
                 ->all(),
-            'canAssignAdmin' => request()->user()?->isAdmin() ?? false,
+            'canAssignAdmin' => request()->user()?->hasFullAccess() ?? false,
             'responsibles' => User::query()
+                ->directoryVisible()
                 ->where('account_kind', User::KIND_PLATFORM)
                 ->whereIn('role', self::FIELD_OWNER_ROLES)
                 ->where('is_active', true)
@@ -597,11 +605,23 @@ class UserController extends Controller
 
     private function guardAdminRole(string $role): void
     {
-        abort_if($role === User::ROLE_ADMIN && ! request()->user()?->isAdmin(), 403, __('Solo un súper administrador puede asignar ese rol.'));
+        abort_if($role === User::ROLE_ADMIN && ! request()->user()?->hasFullAccess(), 403, __('Solo un administrador puede asignar ese rol.'));
     }
 
     private function guardAdminTarget(User $user): void
     {
-        abort_if($user->isAdmin() && ! request()->user()?->isAdmin(), 403, __('Solo un súper administrador puede editar a otro súper administrador.'));
+        abort_if($user->isAdmin() && ! $user->isSupport() && ! request()->user()?->hasFullAccess(), 403, __('Solo un administrador puede editar a otro administrador.'));
+    }
+
+    /**
+     * La cuenta de soporte no existe para el directorio operativo (ni para ADMIN).
+     */
+    private function guardSupportTarget(User $user): void
+    {
+        if (! $user->isSupport()) {
+            return;
+        }
+
+        abort_unless(request()->user()?->isSupport(), 404);
     }
 }

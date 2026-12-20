@@ -92,6 +92,9 @@ class AlertsController extends Controller
         ];
 
         $previewAvailable = $documentService->hasPdfPreviewSupport();
+        $missingLetterFields = CompanySetting::current()->missingLetterFields();
+        $letterReady = $missingLetterFields === [];
+        $companyUrl = route('company.edit');
 
         return view('alerts.documents', compact(
             'expired',
@@ -102,6 +105,9 @@ class AlertsController extends Controller
             'summaryCards',
             'hasMonthFilter',
             'previewAvailable',
+            'missingLetterFields',
+            'letterReady',
+            'companyUrl',
         ));
     }
 
@@ -110,6 +116,10 @@ class AlertsController extends Controller
         $this->authorizeAdmin();
 
         if ($missing = CompanySetting::current()->missingLetterFields()) {
+            if ($request->ajax() || $request->expectsJson()) {
+                return $this->missingLetterJson($missing);
+            }
+
             return redirect()
                 ->route('alerts.documents')
                 ->with('error', __('Completa los datos de Mi empresa antes de generar la carta: :fields.', ['fields' => implode(', ', $missing)]));
@@ -128,6 +138,10 @@ class AlertsController extends Controller
         $this->authorizeAdmin();
 
         if ($missing = CompanySetting::current()->missingLetterFields()) {
+            if ($request->ajax() || $request->expectsJson()) {
+                return $this->missingLetterJson($missing);
+            }
+
             abort(422, __('Completa los datos de Mi empresa antes de generar la carta: :fields.', ['fields' => implode(', ', $missing)]));
         }
 
@@ -172,6 +186,19 @@ class AlertsController extends Controller
         $months = AlertDocumentPeriod::normalizeFromRequest($request);
 
         return AlertDocumentPeriod::downloadBaseName($months);
+    }
+
+    /**
+     * @param  list<string>  $missing
+     */
+    private function missingLetterJson(array $missing)
+    {
+        return response()->json([
+            'code' => 'letter_incomplete',
+            'message' => __('alerts.letter_incomplete'),
+            'missing' => $missing,
+            'company_url' => route('company.edit'),
+        ], 422);
     }
 
     private function authorizeAdmin(): void

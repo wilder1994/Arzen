@@ -1,81 +1,90 @@
-<x-app-layout>
+<x-app-layout header-compact>
     @php
         $pageTitle = Auth::user()->isResponsible() && !Auth::user()->isAdmin() ? __('Mis clientes') : __('Clientes');
         $clientCountLabel = number_format($clients->total()) . ' ' . ($clients->total() === 1 ? 'cliente' : 'clientes');
     @endphp
 
     <x-slot name="header">
-        <div class="sj-list-header">
-            <div class="sj-section-header__main">
-                <h2 class="sj-section-header__title">{{ $pageTitle }}</h2>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ $pageTitle }}</h2>
+                <span class="pf-head__sub">{{ __('Clientes, sedes e instalaciones.') }}</span>
             </div>
-
-            <form class="sj-list-header__search" role="search" onsubmit="return false;">
-                <input
-                    id="clients-search"
-                    type="search"
-                    name="q"
-                    value="{{ $search }}"
-                    class="sj-ui-field__control"
-                    placeholder="{{ __('Buscar cliente') }}"
-                >
-                <button type="button" id="clients-search-clear" class="sj-list-header__clear" aria-label="{{ __('Limpiar búsqueda') }}" @if ($search === '') hidden @endif>&times;</button>
-            </form>
-
-            <div class="sj-list-header__end">
-                <span id="clients-count" class="sj-list-header__count">{{ $clientCountLabel }}</span>
-                @can('create', App\Models\Client::class)
-                    <a href="{{ route('clients.create') }}" class="sj-ui-btn sj-ui-btn--primary">{{ __('Nuevo cliente') }}</a>
-                @endcan
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value" id="clients-count">{{ $clientCountLabel }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide space-y-4">
-            @if (session('status'))
-                <div class="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                    {{ session('status') }}
-                </div>
-            @endif
+    <div class="clients-page py-2">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
 
-            @if ($errors->any())
-                <div class="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                    <ul class="list-disc space-y-1 pl-4">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            <div id="clients-results">
-                @include('clients.partials.index_results', ['clients' => $clients, 'search' => $search])
-            </div>
-
-            <div id="client-ficha-modal" class="fixed inset-0 z-[1400] hidden items-center justify-center bg-black/50 p-4">
-                <div class="absolute inset-0" data-close-ficha></div>
-                <div class="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
-                    <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                        <h3 id="client-ficha-title" class="sj-type-section text-gray-900"></h3>
-                        <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" data-close-ficha>{{ __('Cerrar') }}</button>
+                @if ($errors->any())
+                    <div class="wd-flash wd-flash--danger" role="alert">
+                        <ul class="list-disc pl-4">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
                     </div>
-                    <div id="client-ficha-body" class="overflow-y-auto px-5 py-4"></div>
-                </div>
-            </div>
+                @endif
 
-            <div id="location-modal" class="fixed inset-0 z-[1400] hidden items-center justify-center bg-black/50 p-4">
-                <div class="absolute inset-0" data-close-map></div>
-                <div class="relative w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-xl">
-                    <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                        <h3 id="location-modal-title" class="sj-type-section text-gray-900"></h3>
-                        <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" data-close-map>{{ __('Cerrar') }}</button>
-                    </div>
-                    <iframe id="location-modal-frame" class="h-[28rem] w-full" title="{{ __('Ubicación') }}"></iframe>
+                <div class="pf-toolbar clients-toolbar">
+                    <label class="pf-search clients-toolbar__search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input
+                            id="clients-search"
+                            type="search"
+                            name="q"
+                            value="{{ $search }}"
+                            placeholder="{{ __('Buscar cliente') }}"
+                            aria-label="{{ __('Buscar cliente') }}"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="button" id="clients-search-clear" class="pf-link" @if ($search === '') hidden @endif>{{ __('Limpiar') }}</button>
+                    <span class="pf-toolbar__spacer"></span>
+                    @can('create', App\Models\Client::class)
+                        <a href="{{ route('clients.create') }}" class="pf-btn pf-btn--primary">{{ __('Nuevo cliente') }}</a>
+                    @endcan
                 </div>
+
+                <div id="clients-results">
+                    @include('clients.partials.index_results', ['clients' => $clients, 'search' => $search])
+                </div>
+            </section>
+        </div>
+
+        <div id="client-ficha-modal" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="client-ficha-title">
+            <div class="pf-modal__backdrop" data-close-ficha></div>
+            <div class="pf pf-modal__dialog pf-modal__dialog--lg">
+                <div class="pf-modal__header">
+                    <h3 id="client-ficha-title" class="pf-modal__title"></h3>
+                    <button type="button" class="pf-modal__close" data-close-ficha aria-label="{{ __('Cerrar') }}">&times;</button>
+                </div>
+                <div id="client-ficha-body" class="pf-modal__body clients-ficha-body"></div>
+            </div>
+        </div>
+
+        <div id="location-modal" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="location-modal-title">
+            <div class="pf-modal__backdrop" data-close-map></div>
+            <div class="pf pf-modal__dialog pf-modal__dialog--lg">
+                <div class="pf-modal__header">
+                    <h3 id="location-modal-title" class="pf-modal__title"></h3>
+                    <button type="button" class="pf-modal__close" data-close-map aria-label="{{ __('Cerrar') }}">&times;</button>
+                </div>
+                <iframe id="location-modal-frame" class="clients-location-frame" title="{{ __('Ubicación') }}"></iframe>
             </div>
         </div>
     </div>
+
+    @include('clients.partials.help')
 
     @push('scripts')
         <script>
@@ -103,18 +112,15 @@
                     modalTitle.textContent = title;
                     modalFrame.src = 'https://maps.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng) + '&z=16&output=embed';
                     modal.classList.remove('hidden');
-                    modal.classList.add('flex');
                 };
 
                 const closeMap = () => {
                     modal.classList.add('hidden');
-                    modal.classList.remove('flex');
                     modalFrame.src = '';
                 };
 
                 const closeFicha = () => {
                     fichaModal.classList.add('hidden');
-                    fichaModal.classList.remove('flex');
                     fichaBody.replaceChildren();
                 };
 
@@ -127,7 +133,6 @@
                     fichaTitle.textContent = title;
                     fichaBody.replaceChildren(template.content.cloneNode(true));
                     fichaModal.classList.remove('hidden');
-                    fichaModal.classList.add('flex');
                 };
 
                 const currentState = () => ({

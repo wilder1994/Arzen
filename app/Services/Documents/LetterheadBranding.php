@@ -177,11 +177,16 @@ final class LetterheadBranding
      */
     private function hasConfiguredLetterhead(): bool
     {
-        return $this->company()->letterhead_file_id !== null;
+        return $this->company()->usesCustomBranding()
+            && $this->company()->letterhead_file_id !== null;
     }
 
     public function documentPath(): ?string
     {
+        if (! $this->company()->usesCustomBranding()) {
+            return null;
+        }
+
         $file = $this->company()->letterheadFile;
         if (! $file) {
             return null;
@@ -201,6 +206,10 @@ final class LetterheadBranding
      */
     private function letterheadImages(): array
     {
+        if (! $this->company()->usesCustomBranding()) {
+            return ['header' => null, 'footer' => null];
+        }
+
         $images = $this->letterheadService->imagesFor($this->company());
 
         return [

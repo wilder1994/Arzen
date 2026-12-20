@@ -24,7 +24,7 @@ class InstallationBoardTest extends TestCase
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $client = Client::query()->create(['name' => 'Palmas', 'nit' => '900111222-3']);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         Post::query()->create([
             'client_id' => $client->id,
             'installation_id' => $installation->id,
@@ -41,7 +41,6 @@ class InstallationBoardTest extends TestCase
             ->get(route('installations.edit', $installation))
             ->assertOk()
             ->assertSee('Palmas')
-            ->assertSee('Principal')
             ->assertSee('Puesto: Portería')
             ->assertSee('Agregar puesto')
             ->assertSee('Personas')
@@ -56,7 +55,7 @@ class InstallationBoardTest extends TestCase
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $client = Client::query()->create(['name' => 'Palmas', 'nit' => '900111222-3']);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
 
         $this->actingAs($admin)
             ->post(route('installations.posts.store', $installation), ['post_name' => 'Garita'])
@@ -77,7 +76,7 @@ class InstallationBoardTest extends TestCase
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $client = Client::query()->create(['name' => 'Palmas', 'nit' => '900111222-3']);
         $other = Client::query()->create(['name' => 'Norte', 'nit' => '900111333-4']);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         $post = Post::query()->create([
             'client_id' => $client->id,
             'installation_id' => $installation->id,
@@ -85,7 +84,7 @@ class InstallationBoardTest extends TestCase
         ]);
         $otherPost = Post::query()->create([
             'client_id' => $other->id,
-            'installation_id' => $other->mainInstallation()->firstOrFail()->id,
+            'installation_id' => Installation::mainFor($other)->id,
             'name' => 'Caseta',
         ]);
         $free = Worker::query()->create(['name' => 'Luis Gómez', 'document' => '1098001']);
@@ -134,7 +133,7 @@ class InstallationBoardTest extends TestCase
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $client = Client::query()->create(['name' => 'Palmas', 'nit' => '900111222-3', 'latitude' => 3.45, 'longitude' => -76.53]);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         $installation->update(['latitude' => 3.45, 'longitude' => -76.53]);
         $post = Post::query()->create([
             'client_id' => $client->id,
@@ -203,7 +202,7 @@ class InstallationBoardTest extends TestCase
             ->assertJsonCount(0, 'weapons');
     }
 
-    public function test_the_principal_installation_is_edited_on_the_client_and_returns(): void
+    public function test_the_principal_installation_is_edited_on_its_own_form(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $client = Client::query()->create([
@@ -212,7 +211,7 @@ class InstallationBoardTest extends TestCase
             'city' => 'Cali',
             'department' => 'Valle del Cauca',
         ]);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         Installation::query()->create([
             'client_id' => $client->id,
             'name' => 'Bodega',
@@ -223,12 +222,27 @@ class InstallationBoardTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('installations.form', $installation))
-            ->assertRedirect(route('clients.edit', [$client, 'return_installation' => $installation->id]));
+            ->assertOk()
+            ->assertSee('Nota del cambio')
+            ->assertDontSee('Esta instalación solo se edita desde el cliente');
 
         $this->actingAs($admin)
-            ->get(route('clients.edit', [$client, 'return_installation' => $installation->id]))
+            ->get(route('installations.edit', $installation))
             ->assertOk()
-            ->assertSee('Nota del cambio');
+            ->assertSee(route('installations.form', $installation), false)
+            ->assertDontSee('Esta instalación solo se edita desde el cliente');
+
+        $this->actingAs($admin)
+            ->put(route('installations.update', $installation), [
+                'name' => 'Sede Palmas',
+                'city' => 'Cali',
+                'department' => 'Valle del Cauca',
+                'change_note' => 'Se corrigió el nombre de la sede.',
+            ])
+            ->assertRedirect(route('installations.edit', $installation));
+
+        $this->assertSame('Sede Palmas', $installation->fresh()->name);
+        $this->assertSame('Se corrigió el nombre de la sede.', AuditLog::query()->where('auditable_id', $installation->id)->where('action', 'installation_updated')->first()->after['note']);
 
         $bodega = Installation::query()->where('name', 'Bodega')->firstOrFail();
         $this->actingAs($admin)
@@ -256,13 +270,12 @@ class InstallationBoardTest extends TestCase
                 'nit' => '900111222-3',
                 'city' => 'Cali',
                 'department' => 'Valle del Cauca',
-                'return_installation' => $installation->id,
                 'change_note' => 'Nombre comercial ajustado.',
             ])
-            ->assertRedirect(route('installations.edit', $installation));
+            ->assertRedirect();
 
-        $this->assertSame('Palmas del Ingenio', $installation->fresh()->name);
-        $this->assertSame('Nombre comercial ajustado.', AuditLog::query()->where('auditable_id', $installation->id)->latest('id')->first()->after['note']);
+        $this->assertSame('Sede Palmas', $installation->fresh()->name);
+        $this->assertSame('Palmas del Ingenio', $client->fresh()->name);
     }
 
     public function test_post_movements_stay_on_the_installation_history_and_archive_releases_the_post(): void
@@ -274,7 +287,7 @@ class InstallationBoardTest extends TestCase
             'latitude' => 3.45,
             'longitude' => -76.53,
         ]);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         $installation->update(['latitude' => 3.45, 'longitude' => -76.53]);
         $worker = Worker::query()->create(['name' => 'Luis Gómez', 'document' => '1098001', 'client_id' => $client->id]);
         $weapon = Weapon::query()->create([
@@ -375,7 +388,7 @@ class InstallationBoardTest extends TestCase
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $client = Client::query()->create(['name' => 'Palmas', 'nit' => '900111222-3']);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
 
         $this->actingAs($admin)
             ->post(route('installations.armerillos.store', $installation), [

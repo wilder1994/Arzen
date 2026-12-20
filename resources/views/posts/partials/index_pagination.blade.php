@@ -1,3 +1,3 @@
-<div class="mt-4">
+<div class="posts-pagination">
     {{ $posts->links() }}
 </div>

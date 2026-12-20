@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CompanySetting;
 use App\Models\IncidentType;
+use App\Models\License;
 use App\Models\Position;
 use App\Models\User;
 use App\Models\Weapon;
@@ -48,6 +49,7 @@ class CompanySettingsTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        License::firstOrCreateSingleton()->update(['white_label_enabled' => true, 'status' => License::STATUS_ACTIVE]);
 
         $this->actingAs($admin)->get(route('company.edit'))->assertOk()->assertSee('Datos de la empresa');
 
@@ -92,12 +94,26 @@ class CompanySettingsTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        License::firstOrCreateSingleton()->update(['white_label_enabled' => true, 'status' => License::STATUS_ACTIVE]);
 
         $this->actingAs($admin)
             ->put(route('company.update'), [
                 'letterhead' => new UploadedFile($this->letterheadDocx(withImages: false), 'vacio.docx', null, null, true),
             ])
             ->assertSessionHasErrors('letterhead');
+    }
+
+    public function test_admin_cannot_upload_branding_without_white_label(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        License::firstOrCreateSingleton()->update(['white_label_enabled' => false, 'status' => License::STATUS_ACTIVE]);
+
+        $this->actingAs($admin)
+            ->put(route('company.update'), [
+                'logo' => UploadedFile::fake()->image('logo.png', 120, 60),
+            ])
+            ->assertSessionHasErrors('logo');
     }
 
     public function test_internal_codes_use_the_company_prefix(): void

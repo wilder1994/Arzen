@@ -54,11 +54,13 @@ class FormatControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('formatos.index'))
             ->assertOk()
-            ->assertSee(__('Revista mensual de armamento'))
+            ->assertSee(__('Relación para revista'))
+            ->assertDontSee(__('Revista mensual de armamento'))
             ->assertSee(__('Formato de armas'))
             ->assertSee(__('Formato de clientes'))
             ->assertSee(__('Formato de trabajadores'))
-            ->assertSee('Ayuda: Formatos')
+            ->assertSee(__('Cómo usar Formatos'))
+            ->assertSee(__('Cargas masivas'))
             ->assertDontSee(__('Descargar formato armas'));
     }
 
@@ -75,8 +77,10 @@ class FormatControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('rows.0.id', $weapon->id)
-            ->assertJsonPath('rows.0.serie', 'FMT-TABLE-001')
-            ->assertJsonPath('rows.0.cliente', 'Cliente Formato');
+            ->assertJsonPath('rows.0.serial', 'FMT-TABLE-001')
+            ->assertJsonPath('rows.0.nombre_puesto', 'Cliente Formato')
+            ->assertJsonPath('rows.0.nombre_responsable', '')
+            ->assertJsonPath('rows.0.clase_arma', 'Pistola');
     }
 
     public function test_preview_monthly_review_requires_selected_weapon_ids(): void
@@ -94,7 +98,10 @@ class FormatControllerTest extends TestCase
                 'count' => 1,
                 'pages' => 1,
                 'rows_per_page' => 20,
-            ]);
+            ])
+            ->assertJsonPath('headers.1', 'NOMBRE PUESTO')
+            ->assertJsonPath('headers.3', 'NOMBRE DEL RESPONSABLE')
+            ->assertJsonPath('rows.0.6', 'FMT-PREV-001');
     }
 
     public function test_download_monthly_review_exports_only_selected_weapons(): void
@@ -138,10 +145,24 @@ class FormatControllerTest extends TestCase
 
         $this->actingAs($admin)
             ->getJson(route('formatos.revista-mensual.column-options', [
-                'target' => 'cliente',
-                'col' => ['cliente' => ['Cliente Formato']],
+                'target' => 'nombre_puesto',
+                'col' => ['nombre_puesto' => ['Cliente Formato']],
             ]))
             ->assertOk()
             ->assertJsonPath('values.0', 'Cliente Formato');
+    }
+
+    public function test_download_monthly_review_can_omit_date(): void
+    {
+        $admin = User::factory()->create(['role' => 'ADMIN']);
+        $responsible = User::factory()->create(['role' => 'RESPONSABLE']);
+        $weapon = $this->createWeaponWithAssignment($responsible, 'FMT-DATE-001');
+
+        $this->actingAs($admin)
+            ->post(route('formatos.revista-mensual.descargar'), [
+                'weapon_ids' => [$weapon->id],
+                'include_date' => 0,
+            ])
+            ->assertOk();
     }
 }

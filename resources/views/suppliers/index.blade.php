@@ -1,67 +1,108 @@
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <h2 class="sj-section-header__title">{{ __('Proveedores') }}</h2>
-                <p class="sj-section-header__subtitle">{{ __('Armeros y demás proveedores. El armero se asigna a los responsables que pueden enviarle armas.') }}</p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Proveedores') }}</h2>
+                <span class="pf-head__sub">{{ __('Armeros y demás proveedores.') }}</span>
             </div>
-            <div class="sj-section-header__actions">
-                <span class="sj-list-header__count">{{ $suppliers->count() }} {{ $suppliers->count() === 1 ? __('proveedor') : __('proveedores') }}</span>
-                @if (auth()->user()->canManageModule('posts'))
-                    <a href="{{ route('suppliers.create') }}" class="sj-ui-btn sj-ui-btn--primary">{{ __('Nuevo proveedor') }}</a>
-                @endif
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value" id="suppliers-count">{{ $countLabel }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide space-y-4">
-            @if (session('status'))
-                <div class="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
-            @endif
+    <div class="suppliers-page py-2">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+                @if ($errors->any())
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first() }}</p></div>
+                @endif
 
-            <div class="sj-table-wrap">
-                <table class="sj-table sj-table--align-left sj-table--compact sj-user-list">
-                    <thead>
-                        <tr>
-                            <th class="sj-col-grow">{{ __('Proveedor') }}</th>
-                            <th>{{ __('Tipo') }}</th>
-                            <th>{{ __('NIT') }}</th>
-                            <th>{{ __('Contacto') }}</th>
-                            <th>{{ __('Estado') }}</th>
-                            <th class="sj-col-actions">{{ __('Acciones') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($suppliers as $supplier)
-                            <tr @class(['sj-archived-row' => $supplier->isArchived()])>
-                                <td class="sj-col-grow">
-                                    <div class="sj-client-row__lead">
-                                        <a class="sj-ui-link" href="{{ route('suppliers.show', $supplier) }}">{{ $supplier->name }}</a>
-                                        @if ($supplier->isArchived())
-                                            <span class="sj-chip">{{ __('Archivado') }}</span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td>{{ $supplier->typeLabel() }}</td>
-                                <td>{{ $supplier->nit ?: '—' }}</td>
-                                <td>{{ $supplier->contact_name ?: '—' }}</td>
-                                <td>{{ $supplier->isArchived() ? __('Archivado') : __('Activo') }}</td>
-                                <td class="sj-col-actions">
-                                    <a class="sj-ui-link" href="{{ route('suppliers.show', $supplier) }}">{{ __('Ver') }}</a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6">{{ __('Aún no hay proveedores.') }}</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                <div class="pf-toolbar suppliers-toolbar">
+                    <label class="pf-search suppliers-toolbar__search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input
+                            id="suppliers-search"
+                            type="search"
+                            name="q"
+                            value="{{ $search }}"
+                            placeholder="{{ __('Nombre, NIT o contacto') }}"
+                            aria-label="{{ __('Buscar proveedor') }}"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="button" id="suppliers-search-clear" class="pf-link" @if ($search === '') hidden @endif>{{ __('Limpiar') }}</button>
+                    <span class="pf-toolbar__spacer"></span>
+                    @if (auth()->user()->canManageModule('posts'))
+                        <a href="{{ route('suppliers.create') }}" class="pf-btn pf-btn--primary">{{ __('Nuevo proveedor') }}</a>
+                    @endif
+                </div>
+
+                <div id="suppliers-results">
+                    @include('suppliers.partials.index_results', ['suppliers' => $suppliers, 'search' => $search])
+                </div>
+            </section>
         </div>
     </div>
+
+    @include('suppliers.partials.help')
+
+    @push('scripts')
+        <script>
+            (() => {
+                const input = document.getElementById('suppliers-search');
+                const clearButton = document.getElementById('suppliers-search-clear');
+                const results = document.getElementById('suppliers-results');
+                const count = document.getElementById('suppliers-count');
+                if (!input || !clearButton || !results || !count) {
+                    return;
+                }
+
+                const syncClear = () => {
+                    clearButton.hidden = input.value.trim() === '';
+                };
+
+                const updateList = async (url) => {
+                    const response = await fetch(url, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                    });
+                    if (!response.ok) {
+                        return;
+                    }
+                    const data = await response.json();
+                    results.innerHTML = data.results;
+                    if (data.countLabel) {
+                        count.textContent = data.countLabel;
+                    }
+                };
+
+                let timer = null;
+                input.addEventListener('input', () => {
+                    syncClear();
+                    const url = new URL(window.location.href);
+                    const query = input.value.trim();
+                    url.search = '';
+                    if (query !== '') {
+                        url.searchParams.set('q', query);
+                    }
+                    window.history.replaceState({}, '', url.toString());
+                    if (timer) {
+                        clearTimeout(timer);
+                    }
+                    timer = setTimeout(() => updateList(url.toString()), 300);
+                });
+
+                clearButton.addEventListener('click', () => {
+                    input.value = '';
+                    input.dispatchEvent(new Event('input'));
+                    input.focus();
+                });
+            })();
+        </script>
+    @endpush
 </x-app-layout>

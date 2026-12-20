@@ -25,17 +25,17 @@
 <article id="armerillo-{{ $post->id }}" class="armerillo-safe" data-armerillo-safe data-safe-name="{{ $post->name }}">
     <div class="armerillo-safe__tools">
         @can('update', $post)
-            <button type="button" class="sj-ui-link" @click="openEdit(@js(route('installations.posts.update', [$installation, $post])), @js($post->id), @js($post->name))">{{ __('Editar') }}</button>
+            <button type="button" class="pf-link" @click="openEdit(@js(route('installations.posts.update', [$installation, $post])), @js($post->id), @js($post->name))">{{ __('Editar') }}</button>
         @endcan
         @can('delete', $post)
             @if ($needsRelocate)
-                <button type="button" class="sj-ui-link sj-ui-link--danger" data-archive-open="archive-{{ $post->id }}">{{ __('Archivar') }}</button>
+                <button type="button" class="pf-link" style="color: var(--pf-lock)" data-archive-open="archive-{{ $post->id }}">{{ __('Archivar') }}</button>
             @else
                 <form method="POST" action="{{ route('posts.destroy', $post) }}" data-confirm="{{ __('Si archiva este armerillo, las armas quedan sin puesto y siguen con el cliente.') }}" data-confirm-tone="danger">
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="return" value="installation">
-                    <button type="submit" class="sj-ui-link sj-ui-link--danger">{{ __('Archivar') }}</button>
+                    <button type="submit" class="pf-link" style="color: var(--pf-lock)">{{ __('Archivar') }}</button>
                 </form>
             @endif
         @endcan
@@ -106,8 +106,8 @@
         <div data-panel="municion" hidden>
             <h4>{{ __('Munición') }}</h4>
             <div class="armerillo-safe__ammo-actions">
-                <button type="button" class="sj-ui-link" data-ammo-open="alta-{{ $post->id }}">{{ __('Crear') }}</button>
-                <button type="button" class="sj-ui-link" data-ammo-open="baja-{{ $post->id }}">{{ __('Dar de baja') }}</button>
+                <button type="button" class="pf-link" data-ammo-open="alta-{{ $post->id }}">{{ __('Crear') }}</button>
+                <button type="button" class="pf-link" data-ammo-open="baja-{{ $post->id }}">{{ __('Dar de baja') }}</button>
             </div>
             <table>
                 <thead>
@@ -135,8 +135,8 @@
         <div data-panel="proveedores" hidden>
             <h4>{{ __('Proveedores') }}</h4>
             <div class="armerillo-safe__ammo-actions">
-                <button type="button" class="sj-ui-link" data-ammo-open="prov-alta-{{ $post->id }}">{{ __('Crear') }}</button>
-                <button type="button" class="sj-ui-link" data-ammo-open="prov-baja-{{ $post->id }}">{{ __('Dar de baja') }}</button>
+                <button type="button" class="pf-link" data-ammo-open="prov-alta-{{ $post->id }}">{{ __('Crear') }}</button>
+                <button type="button" class="pf-link" data-ammo-open="prov-baja-{{ $post->id }}">{{ __('Dar de baja') }}</button>
             </div>
             <table>
                 <thead>
@@ -190,8 +190,8 @@
         <input type="text" name="lot" class="sj-ui-field__control" maxlength="120" placeholder="{{ __('Lote, si tiene') }}">
         <input type="number" name="quantity" class="sj-ui-field__control" min="1" required placeholder="{{ __('Cantidad') }}">
         <div class="armerillo-safe__ammo-actions">
-            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">{{ __('Guardar') }}</button>
-            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+            <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar') }}</button>
+            <button type="button" class="pf-btn" data-ammo-close>{{ __('Cancelar') }}</button>
         </div>
     </form>
 </div>
@@ -208,8 +208,8 @@
         <input type="number" name="quantity" class="sj-ui-field__control" min="1" required placeholder="{{ __('Cantidad') }}">
         <textarea name="observation" class="sj-ui-field__control" required maxlength="1000" placeholder="{{ __('Observación') }}"></textarea>
         <div class="armerillo-safe__ammo-actions">
-            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" @disabled($stocks->isEmpty())>{{ __('Guardar') }}</button>
-            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+            <button type="submit" class="pf-btn pf-btn--primary" @disabled($stocks->isEmpty())>{{ __('Guardar') }}</button>
+            <button type="button" class="pf-btn" data-ammo-close>{{ __('Cancelar') }}</button>
         </div>
     </form>
 </div>
@@ -232,8 +232,8 @@
         </select>
         <input type="number" name="quantity" class="sj-ui-field__control" min="1" required placeholder="{{ __('Cantidad') }}">
         <div class="armerillo-safe__ammo-actions">
-            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">{{ __('Guardar') }}</button>
-            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+            <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar') }}</button>
+            <button type="button" class="pf-btn" data-ammo-close>{{ __('Cancelar') }}</button>
         </div>
     </form>
 </div>
@@ -250,8 +250,8 @@
         </select>
         <input type="number" name="quantity" class="sj-ui-field__control" min="1" required placeholder="{{ __('Cantidad') }}" @disabled($providerUnits < 1)>
         <div class="armerillo-safe__ammo-actions">
-            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" @disabled($providerUnits < 1)>{{ __('Guardar') }}</button>
-            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+            <button type="submit" class="pf-btn pf-btn--primary" @disabled($providerUnits < 1)>{{ __('Guardar') }}</button>
+            <button type="button" class="pf-btn" data-ammo-close>{{ __('Cancelar') }}</button>
         </div>
     </form>
 </div>
@@ -263,15 +263,15 @@
         @method('DELETE')
         <input type="hidden" name="return" value="installation">
         <strong>{{ __('Archivar armerillo con material') }}</strong>
-        <p class="text-sm text-slate-700">{{ __('Antes de archivar, el material se mueve al armerillo de destino.') }}</p>
-        <ul class="text-sm text-slate-800" style="margin: 0; padding-left: 1.1rem;">
+        <p class="armerillo-safe__note">{{ __('Antes de archivar, el material se mueve al armerillo de destino.') }}</p>
+        <ul class="armerillo-safe__note" style="margin: 0; padding-left: 1.1rem;">
             <li>{{ __('Armas listas: :count', ['count' => $archiveInventory['ready'] ?? 0]) }}</li>
             <li>{{ __('Armas en mantenimiento: :count', ['count' => $archiveInventory['maintenance'] ?? 0]) }}</li>
             <li>{{ __('Munición: :count cartuchos', ['count' => $archiveInventory['ammunition'] ?? 0]) }}</li>
             <li>{{ __('Proveedores: :count', ['count' => $archiveInventory['providers'] ?? 0]) }}</li>
         </ul>
         @if (! empty($archiveInventory['ammo_rows']))
-            <div class="text-xs text-slate-600">
+            <div class="armerillo-safe__note">
                 @foreach ($archiveInventory['ammo_rows'] as $row)
                     <div>{{ $row['quantity'] }} · {{ $row['brand'] }} {{ $row['caliber'] }} {{ $row['lot'] }}</div>
                 @endforeach
@@ -289,40 +289,17 @@
             @endforeach
         </select>
         @if (empty($archiveInventory['destinations']))
-            <p class="text-sm text-amber-800">{{ __('No hay otro armerillo activo disponible según su rol. Créelo o use el Armerillo general de Mi empresa.') }}</p>
+            <p class="armerillo-safe__warn">{{ __('No hay otro armerillo activo disponible según su rol. Créelo o use el Armerillo general de Mi empresa.') }}</p>
         @endif
         <div class="armerillo-safe__ammo-actions">
-            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" @disabled(empty($archiveInventory['destinations']))>{{ __('Transferir y archivar') }}</button>
-            <button type="button" class="sj-ui-link" data-ammo-close>{{ __('Cancelar') }}</button>
+            <button type="submit" class="pf-btn pf-btn--danger" @disabled(empty($archiveInventory['destinations']))>{{ __('Transferir y archivar') }}</button>
+            <button type="button" class="pf-btn" data-ammo-close>{{ __('Cancelar') }}</button>
         </div>
     </form>
 </div>
 @endif
 
 @once
-    @push('styles')
-        <style>
-            .armerillo-safe { margin: 0; padding: 0.35rem 0.5rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 0.9rem; }
-            .armerillo-safe__tools { display: flex; justify-content: flex-end; align-items: center; gap: 0.85rem; min-height: 1.4rem; }
-            .armerillo-safe__tools form { margin: 0; }
-            .armerillo-safe__ammo-actions { display: flex; gap: 0.85rem; margin: 0.2rem 0 0.45rem; }
-            .armerillo-ammo-modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(15, 23, 42, 0.45); }
-            .armerillo-ammo-modal[hidden] { display: none; }
-            .armerillo-ammo-modal form { width: min(32rem, calc(100% - 2rem)); background: #fff; border-radius: 0.9rem; padding: 1rem; display: grid; gap: 0.65rem; }
-            .armerillo-safe__row { display: flex; align-items: stretch; gap: 0.75rem; }
-            .armerillo-safe__stage { position: relative; width: min(100%, 403px); flex: 0 0 min(100%, 403px); }
-            .armerillo-safe__sheet { display: block; width: 100%; height: auto; }
-            .armerillo-safe__shelves { position: absolute; left: 41%; top: 14%; width: 52%; height: 68%; display: none; flex-direction: column; gap: 6px; }
-            .armerillo-safe.is-open .armerillo-safe__shelves { display: flex; }
-            .armerillo-safe__shelves button { flex: 1; text-align: left; padding: 8px 10px; border: 1px solid #9aa8b2; border-radius: 4px; background: #f4f7f8; cursor: pointer; font-weight: 600; font-size: 0.8rem; }
-            .armerillo-safe__shelves button.is-selected { border-color: #0b6f8a; }
-            .armerillo-safe__detail { flex: 1; min-width: 0; max-height: var(--safe-h, 320px); display: flex; flex-direction: column; }
-            .armerillo-safe__detail [data-safe-detail] { overflow: auto; min-height: 0; }
-            .armerillo-safe__detail table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-            .armerillo-safe__detail th, .armerillo-safe__detail td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #e2e8ee; }
-            .armerillo-safe__detail h4 { margin: 0 0 0.5rem; }
-        </style>
-    @endpush
     @push('scripts')
         <script>
             (() => {
@@ -346,10 +323,17 @@
                     return `${spot.x},${spot.y}`;
                 }).join(' ');
 
+                const palette = () => {
+                    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+                    return dark
+                        ? { steel: '#1a333a', line: '#8ea69f', recess: '#12262c', body: '#0e1c21', hinge: '#163038', ink: '#e7f1ef', mute: '#8ea69f', accent: '#4fb3c2' }
+                        : { steel: '#e7eef1', line: '#5d6b73', recess: '#d5e0e4', body: '#f7fbfc', hinge: '#f7fbfc', ink: '#1c2a30', mute: '#3a4a52', accent: '#0b6f8a' };
+                };
                 const paint = (svg, progress, open) => {
-                    const steel = '#e7eef1';
-                    const line = '#5d6b73';
-                    const recess = '#d5e0e4';
+                    const tone = palette();
+                    const steel = tone.steel;
+                    const line = tone.line;
+                    const recess = tone.recess;
                     const freeTop = point(1, 0, progress);
                     const freeBottom = point(1, 1, progress);
                     const edgeX = freeBottom.x - freeTop.x;
@@ -392,7 +376,7 @@
                         return `<line x1="${Math.sin(angle) * inner}" y1="${-Math.cos(angle) * inner}" x2="${Math.sin(angle) * 54}" y2="${-Math.cos(angle) * 54}" stroke="${line}" stroke-width="${index % 3 === 0 ? 2 : 1}"></line>`;
                     }).join('');
                     const hinges = [78, 196, 314].map((y) => `
-                        <rect x="2" y="${y}" width="36" height="58" rx="4" fill="#f7fbfc" stroke="${line}" stroke-width="1.5"></rect>
+                        <rect x="2" y="${y}" width="36" height="58" rx="4" fill="${tone.hinge}" stroke="${line}" stroke-width="1.5"></rect>
                         <rect x="14" y="${y + 6}" width="12" height="46" rx="6" fill="${recess}" stroke="${line}"></rect>
                         <line x1="20" y1="${y + 10}" x2="20" y2="${y + 48}" stroke="${line}"></line>
                     `).join('');
@@ -406,26 +390,26 @@
                             <line y1="-20" y2="20" stroke="${line}" stroke-width="3" stroke-linecap="round"></line>
                             <line x1="-17" y1="10" x2="17" y2="-10" stroke="${line}" stroke-width="3" stroke-linecap="round"></line>
                             <line x1="-17" y1="-10" x2="17" y2="10" stroke="${line}" stroke-width="3" stroke-linecap="round"></line>
-                            <circle r="5" fill="#0b6f8a"></circle>
+                            <circle r="5" fill="${tone.accent}"></circle>
                             <circle cy="-62" r="3" fill="${line}"></circle>
                         </g>
                     ` : '';
                     svg.innerHTML = `
-                        <rect x="16" y="16" width="388" height="452" rx="6" fill="#f7fbfc" stroke="${line}" stroke-width="3"></rect>
+                        <rect x="16" y="16" width="388" height="452" rx="6" fill="${tone.body}" stroke="${line}" stroke-width="3"></rect>
                         <rect x="${hingeX}" y="${doorTop}" width="${doorRight - hingeX}" height="${doorBottom - doorTop}" fill="${recess}"></rect>
-                        <rect x="58" y="468" width="46" height="14" rx="2" fill="#f7fbfc" stroke="${line}" stroke-width="1.5"></rect>
-                        <rect x="316" y="468" width="46" height="14" rx="2" fill="#f7fbfc" stroke="${line}" stroke-width="1.5"></rect>
-                        <polygon points="${freeTop.x},${freeTop.y} ${freeTop.x + normalX},${freeTop.y + normalY} ${freeBottom.x + normalX},${freeBottom.y + normalY} ${freeBottom.x},${freeBottom.y}" fill="#f7fbfc" stroke="${line}"></polygon>
+                        <rect x="58" y="468" width="46" height="14" rx="2" fill="${tone.body}" stroke="${line}" stroke-width="1.5"></rect>
+                        <rect x="316" y="468" width="46" height="14" rx="2" fill="${tone.body}" stroke="${line}" stroke-width="1.5"></rect>
+                        <polygon points="${freeTop.x},${freeTop.y} ${freeTop.x + normalX},${freeTop.y + normalY} ${freeBottom.x + normalX},${freeBottom.y + normalY} ${freeBottom.x},${freeBottom.y}" fill="${tone.body}" stroke="${line}"></polygon>
                         <polygon points="${poly([[0, 0, progress], [1, 0, progress], [1, 1, progress], [0, 1, progress]])}" fill="${steel}" stroke="${line}" stroke-width="1.5"></polygon>
                         <polygon points="${frame}" fill="none" stroke="${line}" stroke-width="1"></polygon>
                         <polygon points="${frameInner}" fill="none" stroke="${line}" stroke-width="1"></polygon>
                         ${bolts}
                         ${pins}
-                        ${closedLine(name, 0.15, 26, 650, '#1c2a30')}
-                        ${closedLine('Clic para abrir', 0.76, 17, 600, '#1c2a30')}
-                        ${closedLine('Chapa o manija', 0.825, 15, 600, '#3a4a52')}
+                        ${closedLine(name, 0.15, 26, 650, tone.ink)}
+                        ${closedLine('Clic para abrir', 0.76, 17, 600, tone.ink)}
+                        ${closedLine('Chapa o manija', 0.825, 15, 600, tone.mute)}
                         ${dialMarkup}
-                        ${progress > 0.55 ? `<text x="${(handle.x + 22 * scale).toFixed(2)}" y="${(handle.y + 58 * scale).toFixed(2)}" text-anchor="start" fill="#1c2a30" font-size="18" font-weight="650" data-safe-toggle="manija" style="cursor:pointer;text-rendering:optimizeLegibility" font-family="Figtree, ui-sans-serif, sans-serif">Cerrar</text>` : ''}
+                        ${progress > 0.55 ? `<text x="${(handle.x + 22 * scale).toFixed(2)}" y="${(handle.y + 58 * scale).toFixed(2)}" text-anchor="start" fill="${tone.ink}" font-size="18" font-weight="650" data-safe-toggle="manija" style="cursor:pointer;text-rendering:optimizeLegibility" font-family="Figtree, ui-sans-serif, sans-serif">Cerrar</text>` : ''}
                         <g transform="translate(${handle.x} ${handle.y}) scale(${scale})" data-safe-toggle="manija" style="cursor:pointer">
                             <rect x="-22" y="-16" width="44" height="16" rx="3" fill="${steel}" stroke="${line}" stroke-width="1.5"></rect>
                             <rect x="-16" y="0" width="32" height="92" rx="16" fill="${recess}" stroke="${line}" stroke-width="2"></rect>
@@ -492,6 +476,7 @@
                         });
                     });
                     render();
+                    new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
                 });
             })();
             document.addEventListener('click', (event) => {

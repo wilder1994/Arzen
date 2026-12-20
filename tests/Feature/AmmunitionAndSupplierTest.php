@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AmmunitionStock;
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\Post;
 use App\Models\Supplier;
 use App\Models\User;
@@ -118,6 +119,7 @@ class AmmunitionAndSupplierTest extends TestCase
             'longitude' => -74.08,
         ]);
         $user->clients()->attach($client->id);
+        Installation::mainFor($client);
         $safe = Post::query()->create([
             'client_id' => $client->id,
             'owner_responsible_user_id' => $user->id,

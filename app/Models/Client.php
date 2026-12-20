@@ -43,14 +43,20 @@ class Client extends Model
 
     protected static function booted(): void
     {
-        static::created(fn (Client $client) => Installation::mainFor($client));
-
         static::updated(function (Client $client) {
+            if (! $client->is_own_company) {
+                return;
+            }
+
             if (! $client->wasChanged(array_merge(['name'], Installation::LOCATION_FIELDS))) {
                 return;
             }
 
-            $main = Installation::mainFor($client);
+            $main = $client->mainInstallation;
+            if (! $main) {
+                return;
+            }
+
             $main->copyFromClient($client);
             $main->save();
         });
@@ -137,6 +143,10 @@ class Client extends Model
     {
         $active = (int) ($this->active_installations_count ?? $this->installations_count ?? 0);
         $extra = (int) ($this->extra_installations_count ?? 0);
+
+        if ($active === 0) {
+            return __('Sin instalaciones');
+        }
 
         if ($extra === 0) {
             return $active.' '.__('misma ubicación');

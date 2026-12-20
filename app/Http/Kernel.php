@@ -39,6 +39,7 @@ class Kernel extends HttpKernel
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\EnsurePasswordChangedIfRequired::class,
             \App\Http\Middleware\RestrictAlmacenToVestModule::class,
+            \App\Http\Middleware\EnsureLicenseIsActive::class,
         ],
 
         'api' => [

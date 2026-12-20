@@ -19,13 +19,33 @@ class SupplierController extends Controller
     {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|\Illuminate\Http\JsonResponse
     {
         $this->authorizeView($request);
 
-        return view('suppliers.index', [
-            'suppliers' => Supplier::query()->withCount('movements')->orderBy('name')->get(),
-        ]);
+        $search = trim((string) $request->input('q', ''));
+        $query = Supplier::query()->withCount('movements')->orderBy('name');
+
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search) {
+                $builder->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('nit', 'like', '%'.$search.'%')
+                    ->orWhere('contact_name', 'like', '%'.$search.'%')
+                    ->orWhere('email', 'like', '%'.$search.'%');
+            });
+        }
+
+        $suppliers = $query->get();
+        $countLabel = $suppliers->count().' '.($suppliers->count() === 1 ? __('proveedor') : __('proveedores'));
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'results' => view('suppliers.partials.index_results', compact('suppliers', 'search'))->render(),
+                'countLabel' => $countLabel,
+            ]);
+        }
+
+        return view('suppliers.index', compact('suppliers', 'search', 'countLabel'));
     }
 
     public function create(Request $request): View

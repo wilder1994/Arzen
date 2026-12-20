@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -29,6 +30,10 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'must_change_password' => false,
+            'role' => User::ROLE_RESPONSABLE,
+            'account_kind' => User::KIND_PLATFORM,
+            'is_active' => true,
+            'is_support' => false,
             'remember_token' => Str::random(10),
         ];
     }
@@ -40,6 +45,25 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_ADMIN,
+            'is_support' => false,
+        ]);
+    }
+
+    public function support(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_ADMIN,
+            'is_support' => true,
+            'account_kind' => User::KIND_PLATFORM,
+            'is_active' => true,
+            'must_change_password' => false,
         ]);
     }
 }

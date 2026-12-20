@@ -240,9 +240,8 @@ class ClientImportTest extends TestCase
         $this->assertSame('ana@cliente.test', $client->representative_email);
         $this->assertSame('Ph', $client->structureType->name);
         $this->assertNull($client->latitude);
-        $this->assertNull($client->mainInstallation->latitude);
-        $this->assertSame('Residencial Norte', $client->mainInstallation->name);
-        $this->assertSame('Calle 1 # 2-3', $client->mainInstallation->address);
+        $this->assertNull($client->mainInstallation);
+        $this->assertSame('Calle 1 # 2-3', $client->address);
     }
 
     public function test_client_import_pins_the_address_when_the_map_resolves_it(): void
@@ -275,7 +274,8 @@ class ClientImportTest extends TestCase
 
         $client = Client::query()->where('nit', '901000111-2')->firstOrFail();
         $this->assertEqualsWithDelta(3.4516, (float) $client->latitude, 0.0001);
-        $this->assertEqualsWithDelta(-76.532, (float) $client->mainInstallation->longitude, 0.0001);
+        $this->assertEqualsWithDelta(-76.532, (float) $client->longitude, 0.0001);
+        $this->assertNull($client->mainInstallation);
         $this->assertNull($client->structure_type_id);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'geocode'));
     }

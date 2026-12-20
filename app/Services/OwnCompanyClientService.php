@@ -63,7 +63,7 @@ class OwnCompanyClientService
             return $existing;
         }
 
-        $ownerId = User::query()->where('role', User::ROLE_ADMIN)->orderBy('id')->value('id');
+        $ownerId = User::query()->operationalAdmins()->orderBy('id')->value('id');
 
         return Post::query()->create([
             'client_id' => $client->id,
@@ -119,6 +119,6 @@ class OwnCompanyClientService
             }
         }
 
-        return User::query()->where('role', User::ROLE_ADMIN)->orderBy('id')->first();
+        return User::query()->operationalAdmins()->orderBy('id')->first();
     }
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AmmunitionStock;
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\CompanySetting;
 use App\Models\Post;
 use App\Models\ProviderStock;
@@ -50,6 +51,7 @@ class WeaponMaintenanceCustodyTest extends TestCase
             'latitude' => 4.7,
             'longitude' => -74.1,
         ]);
+        Installation::mainFor($foreign);
         $hidden = Post::query()->create([
             'client_id' => $foreign->id,
             'owner_responsible_user_id' => User::factory()->create(['role' => 'RESPONSABLE'])->id,
@@ -84,6 +86,7 @@ class WeaponMaintenanceCustodyTest extends TestCase
             'latitude' => 4.7,
             'longitude' => -74.1,
         ]);
+        Installation::mainFor($foreign);
         $other = Post::query()->create([
             'client_id' => $foreign->id,
             'owner_responsible_user_id' => $admin->id,
@@ -266,6 +269,7 @@ class WeaponMaintenanceCustodyTest extends TestCase
             'longitude' => -74.08,
         ]);
         $responsible->clients()->attach($client->id);
+        Installation::mainFor($client);
         $safe = Post::query()->create([
             'client_id' => $client->id,
             'owner_responsible_user_id' => $responsible->id,

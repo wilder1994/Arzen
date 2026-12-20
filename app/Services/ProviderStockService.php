@@ -190,6 +190,21 @@ class ProviderStockService
             return 0;
         }
 
+        $added = $this->addToWeapon($weapon, $lines, $actor);
+        $this->syncProviderCount($weapon, $this->activeQuantity($weapon) ?: null);
+
+        return $added;
+    }
+
+    /**
+     * @param  list<array{stock_id: int, quantity: int}>  $lines
+     */
+    public function addToWeapon(Weapon $weapon, array $lines, User $actor): int
+    {
+        if ($lines === []) {
+            return 0;
+        }
+
         $total = 0;
 
         DB::transaction(function () use ($weapon, $lines, $actor, &$total) {
@@ -216,14 +231,27 @@ class ProviderStockService
 
                 $this->recordMovement($post, 'out', 'asignacion', (int) $stock->brand_id, (string) $stock->weapon_type, $quantity, $actor, $weapon);
 
-                WeaponProviderLine::query()->create([
-                    'weapon_id' => $weapon->id,
-                    'brand_id' => $stock->brand_id,
-                    'weapon_type' => $stock->weapon_type,
-                    'origin_post_id' => $post->id,
-                    'quantity' => $quantity,
-                    'is_active' => true,
-                ]);
+                $existing = WeaponProviderLine::query()
+                    ->where('weapon_id', $weapon->id)
+                    ->where('is_active', true)
+                    ->where('brand_id', $stock->brand_id)
+                    ->where('weapon_type', $stock->weapon_type)
+                    ->where('origin_post_id', $post->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    $existing->increment('quantity', $quantity);
+                } else {
+                    WeaponProviderLine::query()->create([
+                        'weapon_id' => $weapon->id,
+                        'brand_id' => $stock->brand_id,
+                        'weapon_type' => $stock->weapon_type,
+                        'origin_post_id' => $post->id,
+                        'quantity' => $quantity,
+                        'is_active' => true,
+                    ]);
+                }
 
                 $this->auditMovement($post, 'out', $quantity, $actor);
             }
@@ -231,9 +259,128 @@ class ProviderStockService
 
         $weapon->unsetRelation('activePostAssignment');
         $weapon->unsetRelation('activeWorkerAssignment');
-        $this->syncProviderCount($weapon, $total);
+        $active = $this->activeQuantity($weapon);
+        $this->syncProviderCount($weapon, $active > 0 ? $active : null);
 
         return $total;
+    }
+
+    public function returnLineFromWeapon(WeaponProviderLine $line, int $quantity, User $actor, ?Post $destination = null): void
+    {
+        DB::transaction(function () use ($line, $quantity, $actor, $destination) {
+            $line = WeaponProviderLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+            if (! $line->is_active) {
+                throw ValidationException::withMessages([
+                    'providers' => __('Esos proveedores ya no están asignados al arma.'),
+                ]);
+            }
+            if ($quantity < 1 || $quantity > $line->quantity) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('La cantidad a devolver supera la asignada.'),
+                ]);
+            }
+
+            $line->loadMissing('originPost');
+            $target = $destination ?? $line->originPost;
+            if (! $target) {
+                throw ValidationException::withMessages([
+                    'destination_post_id' => __('Seleccione el armerillo de destino.'),
+                ]);
+            }
+
+            $this->receive($target, (int) $line->brand_id, (string) $line->weapon_type, $quantity, $actor, 'regreso', $line->weapon);
+
+            if ($quantity === (int) $line->quantity) {
+                $line->update(['is_active' => false, 'quantity' => 0]);
+            } else {
+                $line->decrement('quantity', $quantity);
+            }
+        });
+
+        $weapon = $line->weapon()->firstOrFail();
+        $weapon->unsetRelation('activePostAssignment');
+        $weapon->unsetRelation('activeWorkerAssignment');
+        $active = $this->activeQuantity($weapon);
+        $this->syncProviderCount($weapon, $active > 0 ? $active : null);
+    }
+
+    public function writeOffLineFromWeapon(WeaponProviderLine $line, int $quantity, string $observation, User $actor): void
+    {
+        $observation = trim($observation);
+        if ($observation === '') {
+            throw ValidationException::withMessages([
+                'observation' => __('Indique el motivo de la baja.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($line, $quantity, $observation, $actor) {
+            $line = WeaponProviderLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
+            if (! $line->is_active) {
+                throw ValidationException::withMessages([
+                    'providers' => __('Esos proveedores ya no están asignados al arma.'),
+                ]);
+            }
+            if ($quantity < 1 || $quantity > $line->quantity) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('No puede dar de baja más de la cantidad asignada.'),
+                ]);
+            }
+
+            $line->loadMissing(['originPost', 'weapon']);
+            if ($line->originPost) {
+                $this->recordMovement(
+                    $line->originPost,
+                    'out',
+                    'baja',
+                    (int) $line->brand_id,
+                    (string) $line->weapon_type,
+                    $quantity,
+                    $actor,
+                    $line->weapon,
+                );
+                $this->auditMovement($line->originPost, 'out', $quantity, $actor);
+            }
+
+            if ($quantity === (int) $line->quantity) {
+                $line->update(['is_active' => false, 'quantity' => 0]);
+            } else {
+                $line->decrement('quantity', $quantity);
+            }
+        });
+
+        $weapon = $line->weapon()->firstOrFail();
+        $weapon->unsetRelation('activePostAssignment');
+        $weapon->unsetRelation('activeWorkerAssignment');
+        $active = $this->activeQuantity($weapon);
+        $this->syncProviderCount($weapon, $active > 0 ? $active : null);
+    }
+
+    public function disposeAllFromWeapon(Weapon $weapon, string $disposition, ?string $observation, User $actor, ?Post $destination = null): void
+    {
+        if (! in_array($disposition, ['return', 'write_off'], true)) {
+            throw ValidationException::withMessages([
+                'material_disposition' => __('Elija si los proveedores vuelven al armerillo o se dan de baja.'),
+            ]);
+        }
+
+        if ($disposition === 'return') {
+            if ($destination) {
+                $this->transferTo($weapon, $destination, $actor);
+            } else {
+                $this->releaseToOrigin($weapon, $actor);
+            }
+
+            return;
+        }
+
+        $lines = WeaponProviderLine::query()
+            ->where('weapon_id', $weapon->id)
+            ->where('is_active', true)
+            ->get();
+
+        foreach ($lines as $line) {
+            $this->writeOffLineFromWeapon($line, (int) $line->quantity, (string) $observation, $actor);
+        }
     }
 
     public function transferTo(Weapon $weapon, Post $destination, ?User $actor = null): void

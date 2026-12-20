@@ -90,4 +90,6 @@
             </div>
         </div>
     </div>
+
+    @include('vests.partials.help')
 </x-app-layout>

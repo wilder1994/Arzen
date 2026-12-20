@@ -3,7 +3,7 @@
         <div class="pf pf-head">
             <div class="pf-head__title">
                 <h2>{{ __('Auditoría') }}</h2>
-                <span class="pf-head__sub">{{ __('Últimos cambios y actividad del sistema.') }}</span>
+                <span class="pf-head__sub">{{ __('Historial de cambios del sistema.') }}</span>
             </div>
 
             <div class="pf-keystats">
@@ -34,26 +34,30 @@
                 </form>
 
                 <div class="pf-table">
-                    <div class="pf-row pf-row--head aud-row">
+                    <div class="pf-row pf-row--head aud-row aud-row--history">
                         <span>{{ __('Fecha') }}</span>
-                        <span>{{ __('Usuario') }}</span>
-                        <span>{{ __('Acción') }}</span>
-                        <span>{{ __('Entidad') }}</span>
+                        <span>{{ __('Quién') }}</span>
+                        <span>{{ __('Qué ocurrió') }}</span>
+                        <span>{{ __('Sobre') }}</span>
+                        <span>{{ __('Detalle') }}</span>
                     </div>
 
                     @forelse ($logs as $log)
                         @php($entity = $audit->entity($log))
-                        <div class="pf-row aud-row">
+                        <div class="pf-row aud-row aud-row--history">
                             <span class="pf-num pf-cell-muted">{{ $log->created_at?->format('d/m/Y H:i') }}</span>
-                            <span>{{ $log->user?->name ?? '—' }}</span>
-                            <span>{{ $actionLabels[$log->action] ?? ucfirst(str_replace('_', ' ', $log->action)) }}</span>
+                            <span>{{ $log->user?->directoryDisplayName() ?? __('Sistema') }}</span>
+                            <span>{{ $audit->actionLabel($log) }}</span>
                             <span class="pf-cell-trunc">
                                 {{ $entity['label'] }}
-                                <span class="pf-cell-muted">{{ $entity['name'] ?? '#'.$log->auditable_id }}</span>
+                                @if ($entity['name'])
+                                    <span class="pf-cell-muted">{{ $entity['name'] }}</span>
+                                @endif
                             </span>
+                            <span class="pf-cell-trunc">{{ $audit->detail($log) }}</span>
                         </div>
                     @empty
-                        <div class="pf-row aud-row"><span class="pf-cell-muted">{{ __('Sin auditoría en el rango.') }}</span></div>
+                        <div class="pf-row aud-row"><span class="pf-cell-muted">{{ __('Sin movimientos en el rango.') }}</span></div>
                     @endforelse
                 </div>
 

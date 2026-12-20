@@ -33,4 +33,6 @@
             </section>
         </div>
     </div>
+
+    @include('reports.partials.help')
 </x-app-layout>

@@ -4,8 +4,8 @@
 <h3>{{ __('Rol') }}</h3>
 <dl>
     <div>
-        <dt>{{ __('Súper administrador') }}</dt>
-        <dd>{{ __('Acceso total a todos los módulos y clientes. Es el único que asigna armas a clientes y crea otros súper administradores.') }}</dd>
+        <dt>{{ __('Administrador') }}</dt>
+        <dd>{{ __('Acceso total a todos los módulos y clientes. Es el único que asigna armas a clientes y crea otros administradores.') }}</dd>
     </div>
     <div>
         <dt>{{ __('Responsable') }}</dt>
@@ -25,7 +25,7 @@
 <p>{{ __('Cargo del usuario dentro de su empresa. El catálogo se administra en Ajustes → Cargos.') }}</p>
 
 <h3>{{ __('Clientes (cartera)') }}</h3>
-<p>{{ __('Marque los clientes con los que trabaja el usuario. Un responsable solo ve y opera las armas, puestos y trabajadores de esos clientes. La asignación interna (a puesto o trabajador) solo la hacen usuarios con ese cliente en su cartera, además del súper administrador.') }}</p>
+<p>{{ __('Marque los clientes con los que trabaja el usuario. Un responsable solo ve y opera las armas, puestos y trabajadores de esos clientes. La asignación interna (a puesto o trabajador) solo la hacen usuarios con ese cliente en su cartera, además del administrador.') }}</p>
 
 <h3>{{ __('Permisos por módulo') }}</h3>
 <ul>

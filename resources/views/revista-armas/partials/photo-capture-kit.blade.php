@@ -70,12 +70,20 @@
     </div>
 </div>
 
-<div id="revista-photo-alert-modal" class="fixed inset-0 z-[1080] hidden items-center justify-center bg-black/40 p-4">
-    <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl" role="alertdialog" aria-modal="true">
-        <h3 class="sj-type-section text-slate-900">{{ __('Aviso') }}</h3>
-        <p id="revista-photo-alert-message" class="mt-3 text-sm text-slate-600"></p>
-        <div class="mt-5 flex justify-end">
-            <button type="button" id="revista-photo-alert-ok" class="sj-ui-btn sj-ui-btn--primary">{{ __('Entendido') }}</button>
+<div id="revista-photo-alert-modal" class="pf-modal wd hidden" role="alertdialog" aria-modal="true">
+    <div class="pf-modal__backdrop"></div>
+    <div class="pf pf-modal__dialog">
+        <div class="pf-modal__header">
+            <h3 class="pf-modal__title">{{ __('Aviso') }}</h3>
+        </div>
+        <div class="pf-modal__body">
+            <p id="revista-photo-alert-message" class="pf-modal__note" style="font-size: .75rem; color: var(--pf-text);"></p>
+        </div>
+        <div class="pf-modal__footer">
+            <span></span>
+            <span class="pf-modal__actions">
+                <button type="button" id="revista-photo-alert-ok" class="pf-btn pf-btn--primary">{{ __('Entendido') }}</button>
+            </span>
         </div>
     </div>
 </div>

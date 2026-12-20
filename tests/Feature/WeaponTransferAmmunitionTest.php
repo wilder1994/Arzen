@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AmmunitionStock;
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\Post;
 use App\Models\ProviderStock;
 use App\Models\User;
@@ -366,6 +367,7 @@ class WeaponTransferAmmunitionTest extends TestCase
         ]);
         $sender->clients()->attach($client->id);
         $recipient->clients()->attach($client->id);
+        Installation::mainFor($client);
 
         $origin = Post::query()->create([
             'client_id' => $client->id,

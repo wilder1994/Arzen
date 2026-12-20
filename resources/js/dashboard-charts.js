@@ -22,7 +22,28 @@ const baseAxis = (muted) => ({
     splitLine: { lineStyle: { color: 'rgba(127,127,127,0.14)' } },
 });
 
-const standingCylinders = (values, colors) => {
+const quantityLabel = (muted) => ({
+    show: true,
+    position: 'top',
+    distance: 12,
+    color: muted,
+    fontSize: 11,
+    fontWeight: 700,
+    formatter: (params) => String(Number(params.value ?? 0)),
+});
+
+const wrapCategoryLabel = (value) => {
+    const text = String(value ?? '');
+    if (text === 'Dar de Baja') {
+        return 'Dadas\nde baja';
+    }
+    if (text === 'Para mantenimiento') {
+        return 'Para\nmantenimiento';
+    }
+    return text;
+};
+
+const standingCylinders = (values, colors, muted) => {
     const width = 22;
     const cap = 9;
     const tone = (value, index, alpha) => ({
@@ -46,6 +67,7 @@ const standingCylinders = (values, colors) => {
             barWidth: width,
             barGap: '-100%',
             z: 2,
+            label: quantityLabel(muted),
             data: values.map((value, index) => ({
                 value,
                 itemStyle: { color: colors[index % colors.length], borderRadius: 0 },
@@ -102,10 +124,30 @@ const renderCylinders = (el, items, muted, yName = 'Casos') => {
     const chart = echarts.init(el, null, chartOpts());
     chart.setOption({
         tooltip: { trigger: 'axis' },
-        grid: { left: 8, right: 10, top: 28, bottom: 8, containLabel: true },
-        xAxis: { type: 'category', data: labels, ...baseAxis(muted), splitLine: { show: false } },
-        yAxis: { type: 'value', name: yName, nameGap: 8, nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
-        series: standingCylinders(values, colors),
+        grid: { left: 8, right: 10, top: 40, bottom: 8, containLabel: true },
+        xAxis: {
+            type: 'category',
+            data: labels,
+            ...baseAxis(muted),
+            splitLine: { show: false },
+            axisLabel: {
+                color: muted,
+                fontSize: 11,
+                interval: 0,
+                hideOverlap: false,
+                lineHeight: 14,
+                formatter: wrapCategoryLabel,
+            },
+        },
+        yAxis: {
+            type: 'value',
+            name: yName,
+            nameGap: 8,
+            nameTextStyle: { color: muted, fontSize: 10 },
+            boundaryGap: [0, '18%'],
+            ...baseAxis(muted),
+        },
+        series: standingCylinders(values, colors, muted),
     });
     return chart;
 };
@@ -208,17 +250,40 @@ const renderStackedRenewal = (el, renewal, muted, i18n) => {
             itemWidth: 10,
             itemHeight: 8,
             textStyle: { color: muted, fontSize: 10 },
+            data: seriesDefs.map((def) => def.name),
         },
-        grid: { left: 8, right: 10, top: 40, bottom: 8, containLabel: true },
+        grid: { left: 8, right: 10, top: 48, bottom: 8, containLabel: true },
         xAxis: { type: 'category', data: labels, ...baseAxis(muted), splitLine: { show: false } },
-        yAxis: { type: 'value', name: 'Docs', nameGap: 8, nameTextStyle: { color: muted, fontSize: 10 }, ...baseAxis(muted) },
-        series: seriesDefs.map((def) => ({
+        yAxis: {
+            type: 'value',
+            name: 'Docs',
+            nameGap: 8,
+            nameTextStyle: { color: muted, fontSize: 10 },
+            boundaryGap: [0, '18%'],
+            ...baseAxis(muted),
+        },
+        series: seriesDefs.map((def, seriesIndex) => ({
             name: def.name,
             type: 'bar',
             stack: 'renewal',
             barWidth: 16,
             data: renewal[def.key] || [],
             itemStyle: { color: def.color },
+            label: {
+                ...quantityLabel(muted),
+                formatter: (params) => {
+                    const index = params.dataIndex;
+                    const total = seriesDefs.reduce(
+                        (sum, item) => sum + Number((renewal[item.key] || [])[index] || 0),
+                        0
+                    );
+                    const topIndex = seriesDefs.reduce((found, item, itemIndex) => (
+                        Number((renewal[item.key] || [])[index] || 0) > 0 ? itemIndex : found
+                    ), 0);
+
+                    return seriesIndex === topIndex ? String(total) : '';
+                },
+            },
         })),
     });
 
@@ -289,8 +354,8 @@ export function initDashboardCharts(payload = {}, i18n = {}) {
                     timeline.reported || [],
                     timeline.closed || [],
                     muted,
-                    accent,
-                    ok,
+                    '#1d4ed8',
+                    '#c2410c',
                     i18n.reported || 'Reportadas',
                     i18n.closed || 'Cerradas',
                     'Casos'

@@ -257,4 +257,6 @@
             </div>
         </div>
     </div>
+
+    @include('partials.dashboard-help')
 </x-app-layout>

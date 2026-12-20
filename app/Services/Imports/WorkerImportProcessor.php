@@ -553,7 +553,17 @@ class WorkerImportProcessor implements ImportBatchProcessor
     private function resolveInstallation(Client $client, ?string $name): Installation
     {
         if (! $name) {
-            return Installation::mainFor($client);
+            $existing = $client->mainInstallation
+                ?? $client->installations()->active()->orderBy('id')->first();
+
+            if ($existing) {
+                return $existing;
+            }
+
+            return Installation::query()->create(array_merge(
+                $client->only(Installation::LOCATION_FIELDS),
+                ['client_id' => $client->id, 'name' => $client->name],
+            ));
         }
 
         return $this->findInstallation($client, $name) ?? Installation::query()->create(array_merge(

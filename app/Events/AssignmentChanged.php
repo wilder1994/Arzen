@@ -17,16 +17,4 @@ class AssignmentChanged extends DomainBroadcastEvent implements ShouldBroadcastN
         return [new PrivateChannel('assignments.updates')];
     }
 
-    public function broadcastWith(): array
-    {
-        return [
-            'event' => class_basename($this),
-            'action' => $this->action,
-            'entity_id' => $this->entityId,
-            'related_ids' => $this->relatedIds ?? [],
-            'module' => $this->module,
-            'performed_by' => auth()->user()->name ?? 'System',
-            'timestamp' => now()->toDateTimeString(),
-        ];
-    }
 }

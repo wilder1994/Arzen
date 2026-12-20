@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AmmunitionStock;
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\Post;
 use App\Models\ProviderStock;
 use App\Models\User;
@@ -131,6 +132,7 @@ class ReportsModuleTest extends TestCase
         $responsible = User::factory()->create(['role' => 'RESPONSABLE', 'name' => 'Responsable Uno']);
         $client = Client::query()->create(['name' => 'Cliente Inventario', 'nit' => '900111222-3', 'latitude' => 4.6, 'longitude' => -74.0]);
         $responsible->clients()->attach($client->id);
+        Installation::mainFor($client);
 
         $armerillo = Post::query()->create([
             'client_id' => $client->id,

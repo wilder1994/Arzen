@@ -1,28 +1,52 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="weapon-header">
-            <div class="weapon-toolbar">
-                <div class="weapon-toolbar__search">
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Armas') }}</h2>
+                <span class="pf-head__sub">{{ __('Inventario, permisos y destino operativo.') }}</span>
+            </div>
+            <div class="wp-list__head-meta">
+                <span id="weapons-results-count">
+                    {{ $weapons->count() }} de {{ $weapons->total() }} {{ __('resultados') }}
+                </span>
+                <span id="weapons-selected-count">
+                    {{ __('0 seleccionadas') }}
+                </span>
+            </div>
+        </div>
+    </x-slot>
+
+    <div class="py-2 wp-list-page">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd wp-list">
+            @if (session('status'))
+                <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+            @endif
+
+            @if ($errors->has('weapon'))
+                <div class="wd-flash wd-flash--warn" role="alert"><p>{{ $errors->first('weapon') }}</p></div>
+            @endif
+
+            <div class="pf-toolbar weapon-toolbar">
+                <label class="pf-search wp-list__search">
+                    <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                        <circle cx="4.7" cy="4.7" r="3.2" fill="none" stroke="currentColor"/>
+                        <path d="m7.2 7.2 2.6 2.6" stroke="currentColor"/>
+                    </svg>
                     <input
                         id="weapons-search"
                         type="search"
                         name="q"
                         value="{{ $search ?? '' }}"
-                        class="weapon-toolbar__search-input"
                         placeholder="{{ __('Buscar por cliente, responsable, serie, marca o permiso...') }}"
+                        autocomplete="off"
                     >
-                </div>
+                </label>
 
-                <span id="weapons-results-count" class="weapon-toolbar__chip">
-                    {{ $weapons->count() }} de {{ $weapons->total() }} {{ __('resultados') }}
-                </span>
-
-                <span id="weapons-selected-count" class="weapon-toolbar__chip">
-                    {{ __('0 seleccionadas') }}
-                </span>
+                <span class="pf-toolbar__spacer"></span>
 
                 <label class="sr-only" for="weapons-inventory-scope">{{ __('Inventario') }}</label>
-                <select id="weapons-inventory-scope" class="weapon-toolbar__scope">
+                <select id="weapons-inventory-scope" class="pf-select wp-list__scope">
                     <option value="operational" @selected(($filters['inventory_scope'] ?? 'operational') === 'operational')>{{ __('Operativas') }}</option>
                     <option value="all" @selected(($filters['inventory_scope'] ?? null) === 'all')>{{ __('Todas') }}</option>
                     <option value="non_operational" @selected(($filters['inventory_scope'] ?? null) === 'non_operational')>{{ __('No operativas') }}</option>
@@ -31,7 +55,7 @@
                 <a
                     id="weapon-view-action"
                     href="#"
-                    class="weapon-toolbar-action is-disabled"
+                    class="pf-btn weapon-toolbar-action is-disabled"
                     aria-disabled="true"
                 >
                     {{ __('Ver') }}
@@ -41,7 +65,7 @@
                     <a
                         id="weapon-edit-action"
                         href="#"
-                        class="weapon-toolbar-action is-disabled"
+                        class="pf-btn weapon-toolbar-action is-disabled"
                         aria-disabled="true"
                     >
                         {{ __('Editar') }}
@@ -49,11 +73,11 @@
                 @endif
 
                 <details id="weapons-export-menu" class="relative">
-                    <summary class="weapon-header__utility list-none">{{ __('Exportar') }}</summary>
-                    <div class="absolute right-0 z-[120] mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                    <summary class="pf-btn list-none">{{ __('Exportar') }}</summary>
+                    <div class="wp-list__export-menu">
                         <form id="weapons-export-filtered-form" method="GET" action="{{ route('weapons.export') }}">
                             <div id="weapons-export-filtered-inputs"></div>
-                            <button type="submit" class="block w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50">
+                            <button type="submit" class="wp-list__export-item">
                                 {{ __('Exportar filtrado') }}
                             </button>
                         </form>
@@ -64,7 +88,7 @@
                             <button
                                 type="submit"
                                 id="weapons-export-selected-button"
-                                class="mt-1 block w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="wp-list__export-item"
                                 disabled
                             >
                                 {{ __('Exportar selección') }}
@@ -74,30 +98,12 @@
                 </details>
 
                 @can('create', App\Models\Weapon::class)
-                    <a href="{{ route('weapons.create') }}" class="weapon-header__primary-action">
+                    <a href="{{ route('weapons.create') }}" class="pf-btn pf-btn--primary">
                         {{ __('Nueva arma') }}
                     </a>
                 @endcan
             </div>
-        </div>
-    </x-slot>
 
-    <div class="py-8">
-        <div class="sj-page-shell sj-page-shell--wide pb-20">
-            @if (session('status'))
-                <div class="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-700">
-                    {{ session('status') }}
-                </div>
-            @endif
-
-            @if ($errors->has('weapon'))
-                <div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                    {{ $errors->first('weapon') }}
-                </div>
-            @endif
-
-            <div class="sj-ui-card overflow-hidden w-full">
-                <div class="sj-ui-card__body p-6 text-gray-900">
                     @php
                         $weaponTableColumns = [
                             ['key' => 'cliente', 'label' => __('Cliente'), 'class' => 'min-w-[200px]'],
@@ -117,8 +123,9 @@
                             ['key' => 'cedula', 'label' => __('Cédula')],
                         ];
                     @endphp
-                    <div id="weapons-table-scroll" class="sj-table-wrap w-full overflow-auto weapons-table-scroll relative" style="max-height: calc(100vh - 340px);">
-                        <table class="sj-table sj-table--sticky-head min-w-full text-sm min-w-[2200px]">
+                    <div class="pf-table wp-list__table">
+                    <div id="weapons-table-scroll" class="wp-list__scroll weapons-table-scroll">
+                        <table class="wp-table">
                             <thead>
                                 <tr>
                                     <th class="whitespace-nowrap">
@@ -153,17 +160,16 @@
                             </tbody>
                         </table>
                     </div>
+                    </div>
 
                     <div class="weapon-table-footer">
-                        <button type="button" id="weapons-clear-column-filters" class="hidden weapon-header__utility">
+                        <button type="button" id="weapons-clear-column-filters" class="hidden pf-btn pf-btn--sm">
                             {{ __('Limpiar filtros de columna') }}
                         </button>
                         <div id="weapons-pagination">
                             @include('weapons.partials.index_pagination', ['weapons' => $weapons])
                         </div>
                     </div>
-                </div>
-            </div>
 
             <div
                 id="weapons-column-filter-popover"
@@ -182,8 +188,8 @@
                 </div>
             </div>
 
-            <div id="weapons-scrollbar-shell" class="fixed bottom-0 z-40 pb-2 pointer-events-none">
-                <div id="weapons-scrollbar" class="pointer-events-auto h-4 w-full overflow-x-scroll overflow-y-hidden">
+            <div id="weapons-scrollbar-shell" class="fixed z-40 pointer-events-none">
+                <div id="weapons-scrollbar" class="pointer-events-auto w-full overflow-x-scroll overflow-y-hidden">
                     <div id="weapons-scrollbar-spacer" class="h-px w-[2200px]"></div>
                 </div>
             </div>
@@ -219,8 +225,8 @@
                         </label>
                     </div>
 
-                    <div id="weapons-export-modal-table-shell" class="weapon-export-modal__table-shell sj-table-wrap hidden">
-                        <table class="sj-table sj-table--align-left sj-table--compact weapon-export-modal__table">
+                    <div id="weapons-export-modal-table-shell" class="weapon-export-modal__table-shell hidden">
+                        <table class="weapon-export-modal__table">
                             <thead>
                                 <tr>
                                     <th>{{ __('Cliente') }}</th>
@@ -250,6 +256,7 @@
                     </div>
                 </div>
             </div>
+            </section>
 
         </div>
     </div>
@@ -258,25 +265,155 @@
 </x-app-layout>
 
 <style>
+    .sj-shell:has(.wp-list) {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .sj-shell:has(.wp-list) .sj-content {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: hidden;
+        margin-bottom: 0.5rem;
+        padding-bottom: 0;
+    }
+
+    .sj-shell:has(.wp-list) .sj-developer-mark {
+        flex: none;
+        position: relative;
+        z-index: 50;
+    }
+
+    .sj-shell:has(.wp-list) .sj-content > .sj-page-shell {
+        padding-bottom: 0;
+    }
+
+    .wp-list-page,
+    .wp-list-page > .sj-page-shell {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        max-height: 100%;
+        height: 100%;
+        width: 100%;
+    }
+
+    .wp-list-page {
+        padding-bottom: 0;
+    }
+
+    .wp-list {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        max-height: 100%;
+    }
+
+    .wp-list > .wd-flash,
+    .wp-list > .weapon-toolbar,
+    .wp-list > .weapon-table-footer {
+        flex: none;
+    }
+
     #weapons-table-scroll {
         position: relative;
         z-index: 1;
-        scrollbar-width: none;
-        -ms-overflow-style: none;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(90, 111, 104, 0.45) transparent;
+        -ms-overflow-style: auto;
     }
 
     #weapons-table-scroll::-webkit-scrollbar {
+        width: 8px;
         height: 0;
+        background: transparent;
+    }
+
+    #weapons-table-scroll::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    #weapons-table-scroll::-webkit-scrollbar-thumb {
+        background: rgba(90, 111, 104, 0.45);
+        border-radius: 99px;
+    }
+
+    #weapons-table-scroll::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+
+    #weapons-scrollbar-shell {
+        bottom: var(--wp-footer-h, 2.5rem);
     }
 
     #weapons-scrollbar {
         background: transparent;
         border: 0;
         box-shadow: none;
-        height: 1rem;
+        height: 0.5rem;
         overflow-x: scroll;
-        scrollbar-width: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(90, 111, 104, 0.5) transparent;
         -ms-overflow-style: auto;
+    }
+
+    #weapons-scrollbar::-webkit-scrollbar {
+        height: 6px;
+        background: transparent;
+    }
+
+    #weapons-scrollbar::-webkit-scrollbar-track,
+    #weapons-scrollbar::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    #weapons-scrollbar::-webkit-scrollbar-thumb {
+        background: rgba(90, 111, 104, 0.5);
+        border-radius: 99px;
+    }
+
+    #weapons-scrollbar::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+
+    .sj-module-tabs {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(232, 238, 248, 0.45) transparent;
+    }
+
+    .sj-module-tabs::-webkit-scrollbar {
+        height: 4px;
+        background: transparent;
+    }
+
+    .sj-module-tabs::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .sj-module-tabs::-webkit-scrollbar-thumb {
+        background: rgba(232, 238, 248, 0.45);
+        border-radius: 99px;
+    }
+
+    .sj-module-tabs::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
     }
 
     #weapons-scrollbar-spacer {
@@ -295,179 +432,84 @@
 
     #weapons-export-menu[open] {
         z-index: 110;
-        padding-bottom: 5.5rem;
     }
 
     #weapons-export-menu > summary::-webkit-details-marker {
         display: none;
     }
 
-    .weapon-header {
-        position: relative;
-        z-index: 60;
-        isolation: isolate;
-        overflow: visible;
+    #weapons-export-menu > summary.pf-btn {
+        list-style: none;
     }
 
-    .weapon-toolbar {
+    .wp-list .hidden,
+    .wp-list .pf-btn.hidden {
+        display: none !important;
+    }
+
+    .wp-list__head-meta {
         align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        padding: 0.35rem 0;
-    }
-
-    .weapon-toolbar__search {
-        flex: 1 1 18rem;
-        min-width: 14rem;
-    }
-
-    .weapon-toolbar__search-input {
-        width: 100%;
-        height: var(--sj-ui-control-height);
-        background: var(--sj-field-bg);
-        border: 1px solid var(--sj-ui-surface-border);
-        border-radius: var(--sj-ui-control-radius);
-        box-shadow:
-            0 0 1px rgba(224, 247, 255, 0.75),
-            0 0 4px rgba(0, 123, 255, 0.08);
-        font-size: var(--sj-fs-md);
-        padding: 0 0.75rem;
-        color: var(--sj-field-text);
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .weapon-toolbar__search-input:hover {
-        border-color: rgba(147, 197, 253, 0.85);
-    }
-
-    .weapon-toolbar__search-input:focus {
-        border-color: rgba(11, 111, 182, 0.65);
-        box-shadow:
-            0 0 1px var(--sj-ui-neon-line),
-            0 0 0 1px rgba(11, 111, 182, 0.12),
-            0 0 10px var(--sj-ui-neon-glow-hover);
-        outline: none;
-    }
-
-    .weapon-toolbar__chip {
-        align-items: center;
-        border-radius: var(--sj-ui-control-radius);
-        border: 1px solid var(--sj-ui-surface-border);
-        background: var(--sj-field-bg);
-        box-shadow:
-            0 0 1px var(--sj-ui-neon-line),
-            0 0 4px var(--sj-ui-neon-glow);
-        color: var(--sj-muted);
+        color: var(--pf-text-3);
         display: inline-flex;
-        font-size: var(--sj-fs-sm);
-        font-weight: 600;
-        height: var(--sj-ui-control-height);
-        padding: 0 0.75rem;
+        flex: none;
+        font-size: 0.65625rem;
+        gap: 0.75rem;
+        margin-left: auto;
         white-space: nowrap;
     }
 
-    .weapon-toolbar__scope {
-        appearance: none;
-        height: var(--sj-ui-control-height);
-        background-color: var(--sj-field-bg);
-        border: 1px solid var(--sj-ui-surface-border);
-        border-radius: var(--sj-ui-control-radius);
-        box-shadow:
-            0 0 1px rgba(224, 247, 255, 0.75),
-            0 0 4px rgba(0, 123, 255, 0.08);
-        color: var(--sj-field-text);
-        font-size: var(--sj-fs-md);
-        font-weight: 600;
-        padding: 0 1.8rem 0 0.75rem;
-        background-image:
-            linear-gradient(45deg, transparent 50%, #64748b 50%),
-            linear-gradient(135deg, #64748b 50%, transparent 50%);
-        background-position:
-            calc(100% - 0.8rem) calc(50% - 0.1rem),
-            calc(100% - 0.55rem) calc(50% - 0.1rem);
-        background-repeat: no-repeat;
-        background-size: 0.3rem 0.3rem, 0.3rem 0.3rem;
+    .weapon-toolbar {
+        flex-wrap: nowrap;
     }
 
-    .weapon-header__primary-action,
-    .weapon-header__utility,
-    .weapon-header__counter {
-        align-items: center;
-        border-radius: var(--sj-ui-control-radius);
-        display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 600;
-        height: var(--sj-ui-control-height);
-        text-decoration: none;
-        transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    .wp-list__search {
+        flex: 0 1 22rem;
+        max-width: 28rem;
+        min-width: 10rem;
     }
 
-    .weapon-header__primary-action {
-        background: linear-gradient(180deg, #18a3db 0%, var(--sj-blue) 100%);
-        border: 1px solid rgba(11, 111, 182, 0.85);
-        box-shadow:
-            0 0 1px var(--sj-ui-neon-line),
-            0 0 8px var(--sj-ui-neon-glow-hover),
-            0 8px 18px rgba(11, 111, 182, 0.22);
-        color: #fff;
-        padding: 0 1rem;
+    .wp-list__search input {
+        width: 100%;
     }
 
-    .weapon-header__primary-action:hover {
-        background: linear-gradient(180deg, #1294c9 0%, var(--sj-blue-dark) 100%);
-        box-shadow:
-            0 0 1px var(--sj-ui-neon-line),
-            0 0 12px var(--sj-ui-neon-glow-active),
-            0 10px 20px rgba(11, 111, 182, 0.28);
+    .wp-list__scope {
+        width: auto;
+        min-width: 8.5rem;
     }
 
-    .weapon-header__utility,
-    .weapon-header__counter {
-        background: var(--sj-field-bg);
-        border: 1px solid var(--sj-ui-surface-border);
-        box-shadow:
-            0 0 1px rgba(224, 247, 255, 0.75),
-            0 0 4px rgba(0, 123, 255, 0.08);
-        color: var(--sj-ink);
-        padding: 0 1rem;
+    .wp-list__export-menu {
+        position: absolute;
+        right: 0;
+        z-index: 120;
+        margin-top: 0.25rem;
+        width: 12.5rem;
+        border: 1px solid var(--pf-line);
+        border-radius: 4px;
+        background: var(--pf-surface);
+        padding: 0.25rem;
     }
 
-    .weapon-header__utility:hover {
-        border-color: rgba(147, 197, 253, 0.9);
-        box-shadow:
-            0 0 1px var(--sj-ui-neon-line),
-            0 0 8px var(--sj-ui-neon-glow-hover);
+    .wp-list__export-item {
+        display: block;
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: var(--pf-text);
+        font-size: 0.71875rem;
+        font-weight: 500;
+        text-align: left;
+        padding: 0.35rem 0.5rem;
+        border-radius: 3px;
+        cursor: pointer;
     }
 
-    .weapon-toolbar-action {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: var(--sj-ui-control-radius);
-        border: 1px solid var(--sj-ui-surface-border);
-        background: var(--sj-field-bg);
-        box-shadow:
-            0 0 1px rgba(224, 247, 255, 0.75),
-            0 0 4px rgba(0, 123, 255, 0.08);
-        padding: 0 1rem;
-        font-size: var(--sj-fs-md);
-        font-weight: 600;
-        height: var(--sj-ui-control-height);
-        color: var(--sj-ink);
-        text-decoration: none;
-        transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    .wp-list__export-item:hover {
+        background: var(--pf-fill);
     }
 
-    .weapon-toolbar-action:hover {
-        border-color: rgba(147, 197, 253, 0.9);
-        box-shadow:
-            0 0 1px var(--sj-ui-neon-line),
-            0 0 8px var(--sj-ui-neon-glow-hover);
-    }
-
-    .weapon-toolbar-action-danger {
-        color: var(--sj-danger);
+    .wp-list__export-item:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
     }
 
     .weapon-toolbar-action.is-disabled {
@@ -475,25 +517,126 @@
         opacity: 0.45;
     }
 
-    .weapon-row.is-selected {
-        outline: 2px solid rgb(37 99 235);
-        outline-offset: -2px;
-        box-shadow: inset 0 0 0 9999px rgba(219, 234, 254, 0.62);
+    .wp-list__table {
+        background: var(--pf-surface);
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
     }
 
-    html[data-theme="dark"] .weapon-row.is-selected {
-        outline-color: #38bdf8;
-        box-shadow: inset 0 0 0 9999px rgba(14, 116, 144, 0.32);
+    .wp-list__scroll {
+        overflow-x: hidden;
+        overflow-y: auto;
+        width: 100%;
+    }
+
+    .wp-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        min-width: 2200px;
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--pf-text);
+    }
+
+    .wp-table th,
+    .wp-table td {
+        border-right: 1px solid var(--pf-line);
+        border-bottom: 1px solid var(--pf-line);
+        padding: 0.28rem 0.5rem;
+        height: 1.9375rem;
+        vertical-align: middle;
+        font-weight: 400;
+        white-space: nowrap;
+    }
+
+    .wp-table th:first-child,
+    .wp-table td:first-child {
+        border-left: 1px solid var(--pf-line);
+    }
+
+    .wp-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: #1a6572;
+        color: #f3faf9;
+        font-size: 0.625rem;
+        font-weight: 500;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        height: 1.625rem;
+        border-top: 1px solid #1a6572;
+        border-right-color: rgba(243, 250, 249, 0.28);
+        border-bottom-color: #145560;
+        border-left-color: #1a6572;
+    }
+
+    html[data-theme="dark"] .wp-table thead th {
+        background: #1a4d56;
+        color: #e7f1ef;
+        border-top-color: #1a4d56;
+        border-right-color: rgba(231, 241, 239, 0.22);
+        border-bottom-color: #123840;
+        border-left-color: #1a4d56;
+    }
+
+    .wp-table tbody tr.bg-red-100 td {
+        background: #fee2e2;
+    }
+
+    .wp-table tbody tr.bg-amber-50 td {
+        background: #fffbeb;
+    }
+
+    .wp-table tbody tr.bg-violet-50 td {
+        background: #f5f3ff;
+    }
+
+    .wp-table tbody tr:hover td {
+        background: var(--pf-fill);
+    }
+
+    .wp-table tbody tr.bg-red-100:hover td {
+        background: #fecaca;
+    }
+
+    .wp-table tbody tr.bg-amber-50:hover td {
+        background: #fef3c7;
+    }
+
+    .wp-table tbody tr.bg-violet-50:hover td {
+        background: #ede9fe;
+    }
+
+    html[data-theme="dark"] .wp-table tbody tr.bg-red-100 td {
+        background: rgba(220, 38, 38, 0.22);
+    }
+
+    html[data-theme="dark"] .wp-table tbody tr.bg-amber-50 td {
+        background: rgba(217, 119, 6, 0.18);
+    }
+
+    html[data-theme="dark"] .wp-table tbody tr.bg-violet-50 td {
+        background: rgba(124, 58, 237, 0.2);
+    }
+
+    .weapon-row.is-selected td {
+        box-shadow: inset 0 0 0 1px var(--pf-accent);
+        background: color-mix(in srgb, var(--pf-accent) 10%, transparent);
     }
 
     .weapon-col-filter {
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
+        gap: 0.3rem;
     }
 
     .weapon-col-filter__label {
-        font-weight: 600;
+        font-weight: 500;
         white-space: nowrap;
     }
 
@@ -501,93 +644,93 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 1.15rem;
-        height: 1.15rem;
-        border-radius: 0.35rem;
-        color: rgb(148 163 184);
-        transition: all 120ms ease;
+        width: 1rem;
+        height: 1rem;
+        border: 0;
+        border-radius: 3px;
+        background: transparent;
+        color: rgba(243, 250, 249, 0.82);
+        cursor: pointer;
     }
 
-    .weapon-col-filter__trigger:hover {
-        color: rgb(71 85 105);
-        background: rgb(226 232 240);
-    }
-
+    .weapon-col-filter__trigger:hover,
     .weapon-col-filter__trigger.is-active {
-        color: rgb(30 64 175);
-        background: rgb(219 234 254);
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.16);
     }
 
     .weapon-col-filter__icon {
-        width: 0.9rem;
-        height: 0.9rem;
+        width: 0.8rem;
+        height: 0.8rem;
     }
 
     .weapon-col-filter-popover {
         position: fixed;
         z-index: 250;
-        width: 300px;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 0.75rem;
+        width: 280px;
+        border: 1px solid var(--pf-line-strong, rgba(90, 111, 104, 0.45));
+        border-radius: 4px;
         background: #fff;
-        box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
-        padding: 0.65rem;
+        padding: 0.5rem;
+    }
+
+    html[data-theme="dark"] .weapon-col-filter-popover {
+        background: #122226;
+        color: #e7f1ef;
     }
 
     .weapon-col-filter-popover__search {
         width: 100%;
-        border: 1px solid rgb(203 213 225);
-        border-radius: 0.6rem;
-        padding: 0.4rem 0.55rem;
-        font-size: var(--sj-fs-md);
-        margin-bottom: 0.55rem;
+        border: 1px solid var(--pf-line-strong, rgba(90, 111, 104, 0.45));
+        border-radius: 4px;
+        padding: 0.3rem 0.45rem;
+        font-size: 0.71875rem;
+        margin-bottom: 0.45rem;
+        background: transparent;
+        color: inherit;
     }
 
     .weapon-col-filter-popover__list {
-        max-height: 260px;
+        max-height: 240px;
         overflow: auto;
         display: grid;
-        gap: 0.35rem;
-        padding-right: 0.1rem;
+        gap: 0.25rem;
     }
 
     .weapon-col-filter-option {
         display: flex;
         align-items: center;
-        gap: 0.45rem;
-        font-size: var(--sj-fs-md);
-        color: rgb(51 65 85);
+        gap: 0.4rem;
+        font-size: 0.71875rem;
+        font-weight: 400;
     }
 
     .weapon-col-filter-popover__empty {
-        color: rgb(100 116 139);
-        font-size: var(--sj-fs-sm);
-        margin: 0.25rem 0;
+        color: var(--sj-muted);
+        font-size: 0.6875rem;
+        margin: 0.2rem 0;
     }
 
     .weapon-col-filter-popover__actions {
-        margin-top: 0.6rem;
+        margin-top: 0.5rem;
         display: flex;
-        gap: 0.4rem;
+        gap: 0.35rem;
         justify-content: flex-end;
     }
 
     .weapon-col-filter-popover__btn {
-        border-radius: 0.55rem;
-        font-size: var(--sj-fs-sm);
-        font-weight: 600;
-        padding: 0.35rem 0.55rem;
-        border: 1px solid transparent;
-    }
-
-    .weapon-col-filter-popover__btn--ghost {
-        border-color: rgb(203 213 225);
-        color: rgb(51 65 85);
-        background: #fff;
+        border-radius: 4px;
+        font-size: 0.6875rem;
+        font-weight: 500;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid var(--pf-line-strong, rgba(90, 111, 104, 0.45));
+        background: transparent;
+        cursor: pointer;
     }
 
     .weapon-col-filter-popover__btn--primary {
-        background: rgb(15 23 42);
+        background: var(--sj-accent);
+        border-color: var(--sj-accent);
         color: #fff;
     }
 
@@ -595,17 +738,57 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
-        margin-top: 1rem;
-        min-height: 2.25rem;
+        gap: 0.5rem;
+        margin-top: 0;
+        min-height: 0;
+    }
+
+    .weapon-table-footer:has(nav),
+    .weapon-table-footer:has(#weapons-clear-column-filters:not(.hidden)) {
+        margin-top: 0.35rem;
+        min-height: 1.75rem;
     }
 
     .weapon-table-footer #weapons-pagination {
         margin-left: auto;
     }
 
-    .weapon-table-footer #weapons-pagination > div {
-        margin-top: 0;
+    .wp-list__pager {
+        margin: 0;
+    }
+
+    .wp-list__pager nav {
+        font-size: 0.6875rem;
+    }
+
+    .wp-list__pager span,
+    .wp-list__pager a {
+        min-height: 1.625rem;
+        padding: 0.2rem 0.45rem !important;
+        font-size: 0.6875rem !important;
+        font-weight: 500 !important;
+        line-height: 1.2 !important;
+        color: var(--pf-text-2) !important;
+        background: var(--pf-surface) !important;
+        border-color: var(--pf-line) !important;
+        box-shadow: none !important;
+    }
+
+    .wp-list__pager svg {
+        width: 0.85rem;
+        height: 0.85rem;
+    }
+
+    .wp-list__empty {
+        text-align: center;
+        color: var(--pf-text-3);
+        padding: 0.85rem 0.5rem !important;
+        height: auto !important;
+    }
+
+    .wp-list__imprint {
+        color: var(--pf-ok);
+        font-weight: 500;
     }
 
     .weapon-export-modal {
@@ -619,17 +802,16 @@
     }
 
     .weapon-export-modal__backdrop {
-        background: rgba(15, 23, 42, 0.48);
+        background: rgba(15, 23, 42, 0.42);
         inset: 0;
         position: absolute;
         z-index: 0;
     }
 
     .weapon-export-modal__dialog {
-        background: #fff;
-        border: 1px solid rgb(226 232 240);
-        border-radius: 1.25rem;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+        background: var(--pf-surface, #fff);
+        border: 1px solid var(--pf-line, rgba(90, 111, 104, 0.28));
+        border-radius: 5px;
         display: flex;
         flex-direction: column;
         inset: 50% auto auto 50%;
@@ -643,50 +825,49 @@
 
     .weapon-export-modal__header {
         align-items: flex-start;
-        border-bottom: 1px solid rgb(226 232 240);
+        border-bottom: 1px solid var(--pf-line, rgba(90, 111, 104, 0.28));
         display: flex;
         flex-shrink: 0;
-        gap: 1rem;
+        gap: 0.75rem;
         justify-content: space-between;
-        padding: 1.25rem 1.5rem 1rem;
+        padding: 0.7rem 0.85rem;
     }
 
     .weapon-export-modal__title {
-        color: rgb(15 23 42);
-        font-size: var(--sj-fs-lg);
-        font-weight: 700;
+        color: var(--pf-text, var(--sj-ink));
+        font-size: 0.8125rem;
+        font-weight: 600;
         margin: 0;
     }
 
     .weapon-export-modal__description {
-        color: rgb(71 85 105);
-        font-size: var(--sj-fs-lg);
-        margin: 0.35rem 0 0;
+        color: var(--pf-text-3, var(--sj-muted));
+        font-size: 0.71875rem;
+        margin: 0.2rem 0 0;
     }
 
     .weapon-export-modal__close {
         align-items: center;
         background: transparent;
         border: 0;
-        border-radius: 9999px;
-        color: rgb(100 116 139);
+        color: var(--pf-text-3, var(--sj-muted));
         cursor: pointer;
         display: inline-flex;
-        font-size: 1.75rem;
-        height: var(--sj-ui-control-height-sm);
+        font-size: 1.25rem;
+        height: 1.5rem;
         justify-content: center;
         line-height: 1;
-        width: 2.25rem;
+        width: 1.5rem;
     }
 
     .weapon-export-modal__warning {
-        background: rgb(255 247 237);
-        border-bottom: 1px solid rgb(254 215 170);
-        color: rgb(154 52 18);
+        background: color-mix(in srgb, var(--sj-warning) 12%, transparent);
+        border-bottom: 1px solid var(--pf-line, rgba(90, 111, 104, 0.28));
+        color: var(--sj-warning);
         flex-shrink: 0;
-        font-size: var(--sj-fs-lg);
+        font-size: 0.71875rem;
         margin: 0;
-        padding: 1rem 1.5rem;
+        padding: 0.55rem 0.85rem;
     }
 
     .weapon-export-modal__format {
@@ -694,108 +875,101 @@
         display: flex;
         flex-shrink: 0;
         flex-wrap: wrap;
-        gap: 0.85rem;
-        padding: 1rem 1.5rem 0.25rem;
+        gap: 0.55rem;
+        padding: 0.6rem 0.85rem 0.2rem;
     }
 
     .weapon-export-modal__format-label {
-        color: rgb(51 65 85);
-        font-size: var(--sj-fs-md);
-        font-weight: 700;
+        color: var(--pf-text-2, var(--sj-ink));
+        font-size: 0.71875rem;
+        font-weight: 500;
     }
 
     .weapon-export-modal__format-option {
         align-items: center;
-        background: rgb(248 250 252);
-        border: 1px solid rgb(203 213 225);
-        border-radius: 9999px;
-        color: rgb(30 41 59);
+        border: 1px solid var(--pf-line-strong, rgba(90, 111, 104, 0.45));
+        border-radius: 4px;
+        color: var(--pf-text, var(--sj-ink));
         cursor: pointer;
         display: inline-flex;
-        font-size: var(--sj-fs-md);
-        font-weight: 600;
-        gap: 0.5rem;
-        padding: 0.55rem 0.95rem;
-    }
-
-    .weapon-export-modal__format-option input {
-        accent-color: rgb(37 99 235);
-        margin: 0;
+        font-size: 0.71875rem;
+        font-weight: 500;
+        gap: 0.35rem;
+        padding: 0.25rem 0.5rem;
     }
 
     .weapon-export-modal__table-shell {
         flex: 1 1 auto;
         min-height: 0;
         overflow: auto;
+        margin: 0.5rem 0.85rem;
+        border: 1px solid var(--pf-line, rgba(90, 111, 104, 0.28));
+        border-radius: 4px;
+    }
+
+    .weapon-export-modal__table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.75rem;
+    }
+
+    .weapon-export-modal__table th,
+    .weapon-export-modal__table td {
+        border: 1px solid var(--pf-line, rgba(90, 111, 104, 0.28));
+        padding: 0.28rem 0.5rem;
+        font-weight: 400;
+        text-align: left;
     }
 
     .weapon-export-modal__table thead th {
         position: sticky;
         top: 0;
         z-index: 1;
-    }
-
-    .weapon-export-modal__table tbody tr:nth-child(even) td {
-        background: rgba(255, 255, 255, 0.28);
+        background: var(--pf-fill, rgba(20, 33, 30, 0.035));
+        color: var(--pf-text-3, var(--sj-muted));
+        font-size: 0.625rem;
+        font-weight: 500;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
     }
 
     .weapon-export-modal__footer {
         align-items: center;
-        background: #fff;
-        border-top: 1px solid rgb(226 232 240);
+        border-top: 1px solid var(--pf-line, rgba(90, 111, 104, 0.28));
         display: flex;
         flex-shrink: 0;
         flex-wrap: wrap;
-        gap: 0.75rem;
+        gap: 0.45rem;
         justify-content: flex-end;
-        padding: 1rem 1.5rem 1.25rem;
+        padding: 0.6rem 0.85rem;
     }
 
     .weapon-export-modal__button {
         align-items: center;
-        border-radius: 0.9rem;
+        border-radius: 4px;
         display: inline-flex;
-        font-size: var(--sj-fs-lg);
-        font-weight: 600;
-        height: var(--sj-ui-control-height);
+        font-size: 0.71875rem;
+        font-weight: 500;
+        height: 1.625rem;
         justify-content: center;
-        padding: 0 1.15rem;
-        transition: 160ms ease;
+        padding: 0 0.6rem;
+        cursor: pointer;
     }
 
     .weapon-export-modal__button--ghost,
     .weapon-export-modal__button--secondary {
-        background: #fff;
-        border: 1px solid rgb(203 213 225);
-        color: rgb(51 65 85);
-    }
-
-    .weapon-export-modal__button--ghost:hover,
-    .weapon-export-modal__button--secondary:hover {
-        background: rgb(248 250 252);
+        background: transparent;
+        border: 1px solid var(--pf-line-strong, rgba(90, 111, 104, 0.45));
+        color: var(--pf-text, var(--sj-ink));
     }
 
     .weapon-export-modal__button--primary {
-        background: rgb(15 23 42);
-        border: 1px solid rgb(15 23 42);
+        background: var(--sj-accent);
+        border: 1px solid var(--sj-accent);
         color: #fff;
     }
 
-    .weapon-export-modal__button--primary:hover {
-        background: rgb(30 41 59);
-    }
-
     @media (max-width: 1100px) {
-        .weapon-toolbar {
-            align-items: stretch;
-            gap: 0.5rem;
-        }
-
-        .weapon-toolbar__search {
-            flex-basis: 100%;
-            min-width: 100%;
-        }
-
         .weapon-table-footer {
             flex-direction: column;
             align-items: stretch;
@@ -823,6 +997,7 @@
             width: 100%;
         }
     }
+
 </style>
 
 <script>
@@ -841,6 +1016,9 @@
 
         const syncMetrics = () => {
             const rect = tableScroll.getBoundingClientRect();
+            const footer = document.querySelector('.sj-developer-mark');
+            const footerHeight = footer ? Math.ceil(footer.getBoundingClientRect().height) : 40;
+            document.documentElement.style.setProperty('--wp-footer-h', `${footerHeight}px`);
             scrollbarShell.style.left = `${Math.max(rect.left, 0)}px`;
             scrollbarShell.style.width = `${tableScroll.clientWidth}px`;
             spacer.style.width = `${tableScroll.scrollWidth}px`;
@@ -868,6 +1046,11 @@
             const table = tableScroll.querySelector('table');
             if (table) {
                 resizeObserver.observe(table);
+            }
+
+            const footer = document.querySelector('.sj-developer-mark');
+            if (footer) {
+                resizeObserver.observe(footer);
             }
         }
 
@@ -1478,6 +1661,9 @@
         window.addEventListener('scroll', () => {
             if (openFilterContext?.trigger) positionColumnFilterPopover(openFilterContext.trigger);
         }, { passive: true });
+        document.getElementById('weapons-table-scroll')?.addEventListener('scroll', () => {
+            if (openFilterContext?.trigger) positionColumnFilterPopover(openFilterContext.trigger);
+        }, { passive: true });
     })();
 </script>
 
@@ -1488,8 +1674,8 @@
         const scrollTop = sessionStorage.getItem('weaponsScrollTop');
         const tableLeft = sessionStorage.getItem('weaponsTableScrollLeft');
 
-        if (scrollTop !== null) {
-            window.scrollTo(0, Number(scrollTop));
+        if (scrollTop !== null && tableScroll) {
+            tableScroll.scrollTop = Number(scrollTop);
             sessionStorage.removeItem('weaponsScrollTop');
         }
         if (tableScroll && tableLeft !== null) {

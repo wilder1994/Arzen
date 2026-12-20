@@ -35,7 +35,12 @@ class Post extends Model
     {
         static::saving(function (Post $post) {
             if (! $post->installation_id && $post->client_id) {
-                $post->installation_id = Installation::mainFor(Client::query()->findOrFail($post->client_id))->id;
+                $client = Client::query()->find($post->client_id);
+                $existing = $client?->mainInstallation
+                    ?? $client?->installations()->active()->orderBy('id')->first();
+                if ($existing) {
+                    $post->installation_id = $existing->id;
+                }
             }
 
             if ($post->installation_id && ($post->isDirty('installation_id') || ! $post->exists)) {

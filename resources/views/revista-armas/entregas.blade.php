@@ -92,7 +92,7 @@
                                     {{ $delivery ? __('Reemplazar') : __('Subir PDF') }}
                                 </button>
                                 @if ($delivery)
-                                    <button type="submit" form="delivery-remove-{{ $delivery->id }}" class="pf-link" style="color: var(--pf-lock)" onclick="return confirm(@js(__('¿Retirar esta entrega?')))">{{ __('Retirar') }}</button>
+                                    <button type="submit" form="delivery-remove-{{ $delivery->id }}" class="pf-link" style="color: var(--pf-lock)">{{ __('Retirar') }}</button>
                                 @endif
                             </span>
                         </div>
@@ -103,7 +103,7 @@
 
                 @foreach ($rows as $row)
                     @if ($row['delivery'])
-                        <form id="delivery-remove-{{ $row['delivery']->id }}" method="POST" action="{{ route('revista-armas.entregas.destroy', $row['delivery']) }}" hidden>
+                        <form id="delivery-remove-{{ $row['delivery']->id }}" method="POST" action="{{ route('revista-armas.entregas.destroy', $row['delivery']) }}" data-confirm="{{ __('¿Retirar esta entrega?') }}" data-confirm-tone="danger" hidden>
                             @csrf
                             @method('DELETE')
                         </form>

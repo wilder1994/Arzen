@@ -49,6 +49,7 @@ class WeaponClientAssignmentController extends Controller
 
         if ($user->isAdmin()) {
             $responsibleUser = User::query()
+                ->directoryVisible()
                 ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
                 ->whereHas('clients', fn ($query) => $query->whereKey($clientId))
                 ->orderByRaw("CASE WHEN role = 'RESPONSABLE' THEN 0 WHEN role = 'ADMIN' THEN 1 ELSE 2 END")

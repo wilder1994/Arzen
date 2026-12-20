@@ -326,8 +326,8 @@ class DomainActivityNotificationService
         if ($event instanceof PortfolioAssignmentsChanged) {
             $actionUrl = route('portfolios.index');
             $related = $event->relatedIds;
-            $target = User::query()->whereKey($id)->value('name') ?? __('responsable');
-            $toName = isset($related['to_user_id']) ? (User::query()->whereKey((int) $related['to_user_id'])->value('name') ?? __('responsable')) : '';
+            $target = $this->visibleUserName($id, __('responsable'));
+            $toName = isset($related['to_user_id']) ? $this->visibleUserName((int) $related['to_user_id'], '') : '';
 
             return match ($action) {
                 'updated' => [
@@ -355,7 +355,23 @@ class DomainActivityNotificationService
 
     private function actorName(): string
     {
-        return auth()->user()?->name ?? __('Sistema');
+        $actor = auth()->user();
+
+        return $actor instanceof User ? User::actorLabelFor($actor) : (string) __('Sistema');
+    }
+
+    private function visibleUserName(int|string|null $id, string $fallback): string
+    {
+        if ($id === null || $id === '') {
+            return $fallback;
+        }
+
+        $user = User::query()->find($id);
+        if ($user === null || $user->isSupport()) {
+            return $fallback;
+        }
+
+        return (string) $user->name;
     }
 
     private function weaponDisplay(int|string $weaponId): string
@@ -472,13 +488,14 @@ class DomainActivityNotificationService
         $actorId = auth()->id();
 
         $adminIds = User::query()
-            ->where('role', 'ADMIN')
+            ->operationalAdmins()
             ->where('is_active', true)
             ->pluck('id');
 
         $responsibleIds = collect();
         if ($clientIds !== []) {
             $fromPortfolio = User::query()
+                ->directoryVisible()
                 ->where('role', 'RESPONSABLE')
                 ->where('is_active', true)
                 ->whereHas('clients', function ($q) use ($clientIds): void {
@@ -494,6 +511,7 @@ class DomainActivityNotificationService
                 ->pluck('responsible_user_id');
 
             $validResponsibleIds = User::query()
+                ->directoryVisible()
                 ->where('is_active', true)
                 ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
                 ->whereIn('id', $fromAssignments->all())

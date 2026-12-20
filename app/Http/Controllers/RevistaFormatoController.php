@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Weapon;
 use App\Services\Formats\MonthlyWeaponReviewQueryService;
 use App\Services\Formats\MonthlyWeaponReviewRowMapper;
 use App\Services\Formats\MonthlyWeaponReviewSpreadsheetExporter;
 use App\Services\Revista\RevistaWeaponListQuery;
 use App\Services\RevistaArmasScopeService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -19,6 +23,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class RevistaFormatoController extends Controller
 {
     private const MAX_WEAPONS = 1000;
+
+    private const PREVIEW_LIMIT = 50;
 
     public function __construct(
         private readonly MonthlyWeaponReviewQueryService $queryService,
@@ -35,11 +41,58 @@ class RevistaFormatoController extends Controller
         return $this->exporter->stream(MonthlyWeaponReviewSpreadsheetExporter::downloadFilename());
     }
 
+    public function preview(Request $request): JsonResponse
+    {
+        [$weapons, $includeDate, $reviewDate] = $this->resolveExport($request);
+
+        $preview = $weapons->take(self::PREVIEW_LIMIT)->values();
+
+        return response()->json([
+            'count' => $weapons->count(),
+            'truncated' => $weapons->count() > self::PREVIEW_LIMIT,
+            'include_date' => $includeDate,
+            'review_date' => $reviewDate?->toDateString(),
+            'headers' => MonthlyWeaponReviewRowMapper::headers(),
+            'rows' => $preview
+                ->values()
+                ->map(fn (Weapon $weapon, int $index) => $this->rowMapper->map(
+                    $weapon,
+                    $index + 1,
+                    $reviewDate,
+                    $includeDate,
+                ))
+                ->all(),
+        ]);
+    }
+
     public function data(Request $request): StreamedResponse|RedirectResponse
+    {
+        [$weapons, $includeDate, $reviewDate] = $this->resolveExport($request);
+
+        if ($weapons->isEmpty()) {
+            return redirect()
+                ->route('revista-armas.index')
+                ->with('status', __('No hay armas para generar el Excel con los filtros actuales.'));
+        }
+
+        return $this->exporter->stream(
+            MonthlyWeaponReviewSpreadsheetExporter::downloadFilename(),
+            $this->exporter->pagesFromWeapons($weapons, $this->rowMapper, $reviewDate, $includeDate),
+            $reviewDate,
+            $includeDate,
+        );
+    }
+
+    /**
+     * @return array{0: Collection<int, Weapon>, 1: bool, 2: ?Carbon}
+     */
+    private function resolveExport(Request $request): array
     {
         $request->validate([
             'weapon_ids' => ['nullable', 'array'],
             'weapon_ids.*' => ['integer', 'min:1'],
+            'include_date' => ['nullable', 'boolean'],
+            'review_date' => ['nullable', 'date'],
         ]);
 
         $staff = $request->user();
@@ -53,17 +106,15 @@ class RevistaFormatoController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $weapons = $this->queryService->weaponsByIds($staff, $allowed);
+        $includeDate = $request->has('include_date') ? $request->boolean('include_date') : true;
+        $reviewDate = $includeDate
+            ? Carbon::parse((string) $request->input('review_date', now()->toDateString()))->startOfDay()
+            : null;
 
-        if ($weapons->isEmpty()) {
-            return redirect()
-                ->route('revista-armas.index')
-                ->with('status', __('No hay armas para generar el Excel con los filtros actuales.'));
-        }
-
-        return $this->exporter->stream(
-            MonthlyWeaponReviewSpreadsheetExporter::downloadFilename(),
-            $this->exporter->pagesFromWeapons($weapons, $this->rowMapper),
-        );
+        return [
+            $this->queryService->weaponsByIds($staff, $allowed),
+            $includeDate,
+            $reviewDate,
+        ];
     }
 }

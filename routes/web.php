@@ -3,6 +3,7 @@
 use App\Http\Controllers\AlertsController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CompanySettingsController;
+use App\Http\Controllers\LicenseController;
 use App\Http\Controllers\RevistaArmasController;
 use App\Http\Controllers\RevistaGuestAuthController;
 use App\Http\Controllers\RevistaGuestWeaponController;
@@ -54,6 +55,10 @@ Route::get('/', function () {
 });
 
 Route::get('/empresa/logo', [CompanySettingsController::class, 'logo'])->name('company.logo');
+
+Route::get('/licencia/bloqueada', [LicenseController::class, 'blocked'])
+    ->middleware('auth')
+    ->name('license.blocked');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
@@ -245,6 +250,26 @@ Route::middleware('auth')->group(function () {
         ->name('weapons.internal_assignments.store');
     Route::patch('/weapons/{weapon}/internal-assignments/retire', [WeaponInternalAssignmentController::class, 'retire'])
         ->name('weapons.internal_assignments.retire');
+    Route::post('/weapons/{weapon}/internal-assignments/ammo', [WeaponInternalAssignmentController::class, 'addAmmo'])
+        ->name('weapons.internal_assignments.ammo.add');
+    Route::post('/weapons/{weapon}/internal-assignments/material/return', [WeaponInternalAssignmentController::class, 'returnMaterial'])
+        ->name('weapons.internal_assignments.material.return');
+    Route::post('/weapons/{weapon}/internal-assignments/material/write-off', [WeaponInternalAssignmentController::class, 'writeOffMaterial'])
+        ->name('weapons.internal_assignments.material.write_off');
+    Route::post('/weapons/{weapon}/internal-assignments/material/swap', [WeaponInternalAssignmentController::class, 'swapMaterial'])
+        ->name('weapons.internal_assignments.material.swap');
+    Route::post('/weapons/{weapon}/internal-assignments/ammo/{line}/return', [WeaponInternalAssignmentController::class, 'returnAmmo'])
+        ->name('weapons.internal_assignments.ammo.return');
+    Route::post('/weapons/{weapon}/internal-assignments/ammo/{line}/write-off', [WeaponInternalAssignmentController::class, 'writeOffAmmo'])
+        ->name('weapons.internal_assignments.ammo.write_off');
+    Route::post('/weapons/{weapon}/internal-assignments/ammo/{line}/swap', [WeaponInternalAssignmentController::class, 'swapAmmo'])
+        ->name('weapons.internal_assignments.ammo.swap');
+    Route::post('/weapons/{weapon}/internal-assignments/providers', [WeaponInternalAssignmentController::class, 'addProviders'])
+        ->name('weapons.internal_assignments.providers.add');
+    Route::post('/weapons/{weapon}/internal-assignments/providers/{line}/return', [WeaponInternalAssignmentController::class, 'returnProvider'])
+        ->name('weapons.internal_assignments.providers.return');
+    Route::post('/weapons/{weapon}/internal-assignments/providers/{line}/write-off', [WeaponInternalAssignmentController::class, 'writeOffProvider'])
+        ->name('weapons.internal_assignments.providers.write_off');
     Route::post('/weapons/{weapon}/custody/armerillo', [WeaponCustodyController::class, 'moveToArmerillo'])
         ->name('weapons.custody.armerillo');
     Route::post('/weapons/{weapon}/custody/para-mantenimiento', [WeaponCustodyController::class, 'moveToParaMantenimiento'])
@@ -328,6 +353,7 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/formato', [\App\Http\Controllers\RevistaFormatoController::class, 'empty'])->name('formato.vacio');
         Route::match(['get', 'post'], '/formato/datos', [\App\Http\Controllers\RevistaFormatoController::class, 'data'])->name('formato.datos');
+        Route::post('/formato/datos/preview', [\App\Http\Controllers\RevistaFormatoController::class, 'preview'])->name('formato.datos.preview');
 
         Route::get('/entrega', [\App\Http\Controllers\RevistaEntregaController::class, 'index'])->name('entregas.index');
         Route::post('/entrega', [\App\Http\Controllers\RevistaEntregaController::class, 'store'])->name('entregas.store');
@@ -351,6 +377,8 @@ Route::middleware('auth')->group(function () {
             ->whereIn('part', ['header', 'footer'])
             ->name('company.letterhead.image');
     });
+
+    Route::put('/soporte/licencia', [LicenseController::class, 'update'])->name('license.update');
 
     Route::middleware('module:settings')->prefix('ajustes')->name('catalogs.')->group(function () {
         Route::get('/', [CatalogController::class, 'index'])->name('index');

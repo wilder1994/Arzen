@@ -1,36 +1,29 @@
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <div class="sj-section-header__title-row">
-                    <h2 class="sj-section-header__title">{{ __('Nuevo cliente') }}</h2>
-                    <x-help-drawer :title="__('Clientes')">
-                        @include('clients.partials.help')
-                    </x-help-drawer>
-                </div>
-                <p class="sj-section-header__subtitle">{{ __('Al guardar se crea su instalación principal con la misma ubicación.') }}</p>
-            </div>
-            <div class="sj-section-header__actions">
-                <a href="{{ route('clients.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Volver al listado') }}</a>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <a href="{{ route('clients.index') }}" class="pf-head__back">&larr; {{ __('Clientes') }}</a>
+                <h2>{{ __('Nuevo cliente') }}</h2>
+                <span class="pf-head__sub">{{ __('Al guardar queda el cliente. Las instalaciones se agregan después, si hace falta.') }}</span>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-4">
+    <div class="clients-page py-2">
         <div class="sj-page-shell sj-page-shell--wide">
-            <form method="POST" action="{{ route('clients.store') }}">
-                @csrf
-                <section class="sj-ui-card">
-                    <div class="sj-ui-card__body p-6">
-                        @include('clients.partials.form')
+            <div class="pf wd uf">
+                <form method="POST" action="{{ route('clients.store') }}">
+                    @csrf
+                    @include('clients.partials.form')
 
-                        <div class="mt-6 flex justify-end gap-2">
-                            <a href="{{ route('clients.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Cancelar') }}</a>
-                            <button type="submit" class="sj-ui-btn sj-ui-btn--primary">{{ __('Guardar') }}</button>
-                        </div>
+                    <div class="uf-actions">
+                        <a href="{{ route('clients.index') }}" class="pf-btn">{{ __('Cancelar') }}</a>
+                        <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar') }}</button>
                     </div>
-                </section>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
+
+    @include('clients.partials.help')
 </x-app-layout>

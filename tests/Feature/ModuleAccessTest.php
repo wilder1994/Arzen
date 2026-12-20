@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\Position;
 use App\Models\User;
 use App\Support\Access\ModuleAccess;
@@ -32,7 +33,7 @@ class ModuleAccessTest extends TestCase
         $this->actingAs($responsible)->get(route('posts.index'))->assertOk();
         $this->actingAs($responsible)->get(route('posts.create'))->assertForbidden();
         $this->actingAs($responsible)->post(route('posts.store'), [
-            'installation_id' => $client->mainInstallation->id,
+            'installation_id' => Installation::mainFor($client)->id,
             'name' => 'Portería',
         ])->assertForbidden();
     }

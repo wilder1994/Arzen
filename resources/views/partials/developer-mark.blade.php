@@ -1,11 +1,12 @@
 @once
     <style>
         .sj-developer-mark {
+            flex: none;
             margin: 0;
-            padding: 0.7rem 1rem;
+            padding: 0.2rem 1rem;
             text-align: center;
             font-size: var(--sj-fs-xs, 0.75rem);
-            line-height: 1.4;
+            line-height: 1.25;
             letter-spacing: 0.01em;
             color: #64748b;
             background: rgba(255, 255, 255, 0.86);

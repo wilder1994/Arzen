@@ -67,7 +67,7 @@
                 </div>
                 <div>
                     <dt>{{ __('Instalación') }}</dt>
-                    <dd>{{ $installation->name }}@if ($installation->is_client_site) · {{ __('Principal') }}@endif</dd>
+                    <dd>{{ $installation->name }}</dd>
                 </div>
                 <div>
                     <dt>{{ __('Dirección') }}</dt>
@@ -95,16 +95,12 @@
                 </div>
             </dl>
             <div class="sj-site-facts__actions">
-                <a
-                    href="{{ $installation->is_client_site ? \App\Http\Controllers\InstallationController::clientEditorUrl($installation) : route('installations.form', $installation) }}"
-                    class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm"
-                    @if ($installation->is_client_site) data-confirm="{{ __('Esta instalación solo se edita desde el cliente. ¿Desea ir allá?') }}" @endif
-                >{{ __('Editar instalación') }}</a>
+                <a href="{{ route('installations.form', $installation) }}" class="pf-btn">{{ __('Editar instalación') }}</a>
                 @can('create', App\Models\Post::class)
-                    <button type="button" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" @click="openCreate()">{{ __('Agregar puesto') }}</button>
-                    <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" @click="openArmerillo()">{{ __('Agregar armerillo') }}</button>
+                    <button type="button" class="pf-btn pf-btn--primary" @click="openCreate()">{{ __('Agregar puesto') }}</button>
+                    <button type="button" class="pf-btn" @click="openArmerillo()">{{ __('Agregar armerillo') }}</button>
                 @endcan
-                <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" @click="historyOpen = true">{{ __('Historial') }}</button>
+                <button type="button" class="pf-btn" @click="historyOpen = true">{{ __('Historial') }}</button>
             </div>
         </div>
     </section>
@@ -135,19 +131,19 @@
                                     @csrf
                                     @method('PATCH')
                                     <input type="hidden" name="return" value="installation">
-                                    <button type="submit" class="sj-ui-link">{{ __('Reactivar') }}</button>
+                                    <button type="submit" class="pf-link">{{ __('Reactivar') }}</button>
                                 </form>
                             @endcan
                         @else
                             @can('update', $post)
-                                <button type="button" class="sj-ui-link" @click="openEdit(@js(route('installations.posts.update', [$installation, $post])), '{{ $post->id }}', @js($post->name))">{{ __('Editar') }}</button>
+                                <button type="button" class="pf-link" @click="openEdit(@js(route('installations.posts.update', [$installation, $post])), '{{ $post->id }}', @js($post->name))">{{ __('Editar') }}</button>
                             @endcan
                             @can('delete', $post)
                                 <form method="POST" action="{{ route('posts.destroy', $post) }}" data-confirm="{{ __('Si archiva este puesto, las armas y los trabajadores quedan sin asignación, pendientes de una nueva asignación.') }}" data-confirm-tone="danger">
                                     @csrf
                                     @method('DELETE')
                                     <input type="hidden" name="return" value="installation">
-                                    <button type="submit" class="sj-ui-link sj-ui-link--danger">{{ __('Archivar') }}</button>
+                                    <button type="submit" class="pf-link" style="color: var(--pf-lock)">{{ __('Archivar') }}</button>
                                 </form>
                             @endcan
                         @endif
@@ -162,10 +158,13 @@
                         <h4>{{ __('Personas') }}</h4>
                         <form method="POST" action="{{ route('installations.posts.workers.store', [$installation, $post]) }}" class="sj-site-finder" data-finder data-search-url="{{ route('installations.workers.search', $installation) }}" data-post="{{ $post->id }}" data-key="workers">
                             @csrf
-                            <input type="search" class="sj-ui-field__control" placeholder="{{ __('Nombre o cédula') }}" aria-label="{{ __('Buscar trabajador por nombre o documento') }}" autocomplete="off">
+                            <label class="pf-search sj-site-finder__search">
+                                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                                <input type="search" placeholder="{{ __('Nombre o cédula') }}" aria-label="{{ __('Buscar trabajador por nombre o documento') }}" autocomplete="off">
+                            </label>
                             <input type="hidden" name="worker_id" data-finder-id>
                             <input type="hidden" name="confirm" value="0" data-finder-confirm>
-                            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" data-finder-add disabled>{{ __('Agregar') }}</button>
+                            <button type="submit" class="pf-btn pf-btn--primary" data-finder-add disabled>{{ __('Agregar') }}</button>
                             <div class="sj-site-finder__results" data-finder-results hidden></div>
                         </form>
                         @forelse ($post->workers as $worker)
@@ -174,7 +173,7 @@
                                 <form method="POST" action="{{ route('installations.posts.workers.destroy', [$installation, $post, $worker]) }}">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="sj-ui-link">{{ __('Quitar') }}</button>
+                                    <button type="submit" class="pf-link">{{ __('Quitar') }}</button>
                                 </form>
                             </div>
                         @empty
@@ -186,10 +185,13 @@
                         <h4>{{ __('Armas') }}</h4>
                         <form method="POST" action="{{ route('installations.posts.weapons.store', [$installation, $post]) }}" class="sj-site-finder" data-finder data-search-url="{{ route('installations.weapons.search', $installation) }}" data-post="{{ $post->id }}" data-key="weapons" data-field="weapon_id">
                             @csrf
-                            <input type="search" class="sj-ui-field__control" placeholder="{{ __('Serie, permiso, tipo o calibre') }}" aria-label="{{ __('Buscar arma') }}" autocomplete="off">
+                            <label class="pf-search sj-site-finder__search">
+                                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                                <input type="search" placeholder="{{ __('Serie, permiso, tipo o calibre') }}" aria-label="{{ __('Buscar arma') }}" autocomplete="off">
+                            </label>
                             <input type="hidden" name="weapon_id" data-finder-id>
                             <input type="hidden" name="confirm" value="0" data-finder-confirm>
-                            <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" data-finder-add disabled>{{ __('Agregar') }}</button>
+                            <button type="submit" class="pf-btn pf-btn--primary" data-finder-add disabled>{{ __('Agregar') }}</button>
                             <div class="sj-site-finder__results" data-finder-results hidden></div>
                         </form>
                         @forelse ($post->assignments as $assignment)
@@ -205,7 +207,7 @@
                                     <form method="POST" action="{{ route('installations.posts.weapons.destroy', [$installation, $post, $weapon]) }}">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="sj-ui-link">{{ __('Quitar') }}</button>
+                                        <button type="submit" class="pf-link">{{ __('Quitar') }}</button>
                                     </form>
                                 </div>
                             @endif
@@ -258,14 +260,14 @@
             <div class="sj-ui-field">
                 <label class="sj-ui-field__label" x-text="mode === 'armerillo' ? @js(__('Nombre del armerillo')) : @js(__('Nombre del puesto'))">{{ __('Nombre del puesto') }}</label>
                 <input type="hidden" name="armerillo" value="1" :disabled="mode !== 'armerillo'">
-                <input name="post_name" type="text" maxlength="255" class="sj-ui-field__control" x-show="mode !== 'edit'" x-model="postName" :disabled="mode === 'edit'" :required="mode !== 'edit'">
-                <input name="name" type="text" maxlength="255" class="sj-ui-field__control" x-show="mode === 'edit'" x-model="postName" :disabled="mode !== 'edit'" :required="mode === 'edit'">
+                <input name="post_name" type="text" maxlength="255" class="pf-input" x-show="mode !== 'edit'" x-model="postName" :disabled="mode === 'edit'" :required="mode !== 'edit'">
+                <input name="name" type="text" maxlength="255" class="pf-input" x-show="mode === 'edit'" x-model="postName" :disabled="mode !== 'edit'" :required="mode === 'edit'">
                 <x-input-error :messages="$errors->get('post_name')" />
                 <x-input-error :messages="$errors->get('name')" />
             </div>
             <div class="sj-site-modal__actions">
-                <button type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm" @click="open = false">{{ __('Cancelar') }}</button>
-                <button type="submit" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm" x-text="mode === 'edit' ? @js(__('Guardar')) : @js(__('Crear'))">{{ __('Crear') }}</button>
+                <button type="button" class="pf-btn" @click="open = false">{{ __('Cancelar') }}</button>
+                <button type="submit" class="pf-btn pf-btn--primary" x-text="mode === 'edit' ? @js(__('Guardar')) : @js(__('Crear'))">{{ __('Crear') }}</button>
             </div>
         </form>
     </div>

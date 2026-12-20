@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AmmunitionStock;
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\CompanySetting;
 use App\Models\Post;
 use App\Models\ProviderStock;
@@ -134,7 +135,7 @@ class ArmerilloArchiveAndCentralTest extends TestCase
             'longitude' => -74.08,
         ]);
         $responsible->clients()->attach($client->id);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         $installation->update(['latitude' => 4.65, 'longitude' => -74.08]);
 
         $armerillo = Post::query()->create([
@@ -209,6 +210,8 @@ class ArmerilloArchiveAndCentralTest extends TestCase
             'longitude' => -74.1,
         ]);
         $admin->clients()->attach([$clientA->id, $clientB->id]);
+        Installation::mainFor($clientA);
+        Installation::mainFor($clientB);
 
         $source = Post::query()->create([
             'client_id' => $clientA->id,
@@ -275,7 +278,7 @@ class ArmerilloArchiveAndCentralTest extends TestCase
             'latitude' => 4.65,
             'longitude' => -74.08,
         ]);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         $installation->update(['latitude' => 4.65, 'longitude' => -74.08]);
         $admin->clients()->attach($client->id);
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\Installation;
 use App\Models\IncidentType;
 use App\Models\Post;
 use App\Models\User;
@@ -277,6 +278,7 @@ class WeaponCustodyTest extends TestCase
         if ($attachClientToPortfolio) {
             $responsible->clients()->attach($client->id);
         }
+        Installation::mainFor($client);
 
         $weapon = Weapon::query()->create([
             'internal_code' => 'IC-'.$serial,

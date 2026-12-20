@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\CompanySetting;
 use App\Models\File;
 use App\Models\Installation;
+use App\Models\License;
 use App\Support\Installations\InstallationAudit;
 use App\Services\CompanyLetterheadService;
 use App\Services\OwnCompanyClientService;
@@ -33,8 +34,12 @@ class CompanySettingsController extends Controller
             $returnInstallation = Installation::matchingPrincipal($returnId, $ownCompany->id);
         }
 
+        $license = License::current();
+
         return view('company.edit', [
             'company' => $company,
+            'license' => $license,
+            'whiteLabelEnabled' => $license->allowsWhiteLabel(),
             'hasLetterheadHeader' => $letterheadImages['header'] !== null,
             'hasLetterheadFooter' => $letterheadImages['footer'] !== null,
             'missingLetterFields' => $company->missingLetterFields(),
@@ -85,6 +90,18 @@ class CompanySettingsController extends Controller
             'internal_code_prefix.regex' => __('El prefijo solo admite letras, números, guion, guion bajo y punto.'),
         ]);
 
+        $whiteLabelEnabled = License::current()->allowsWhiteLabel();
+        if (! $whiteLabelEnabled && (
+            $request->hasFile('logo')
+            || $request->hasFile('letterhead')
+            || $request->boolean('remove_logo')
+            || $request->boolean('remove_letterhead')
+        )) {
+            throw ValidationException::withMessages([
+                'logo' => __('La marca blanca no está incluida en esta licencia. Contacte a soporte Arzen.'),
+            ]);
+        }
+
         if ($request->hasFile('letterhead') && ! $letterhead->hasHeaderImage($request->file('letterhead')->getRealPath())) {
             throw ValidationException::withMessages([
                 'letterhead' => __('El Word no tiene una imagen en el encabezado. Inserta el membrete como imagen en el encabezado (y el pie, si aplica).'),
@@ -96,7 +113,7 @@ class CompanySettingsController extends Controller
         $filesToDelete = [];
 
         try {
-            DB::transaction(function () use ($request, $data, $company, $ownClient, &$storedPaths, &$filesToDelete) {
+            DB::transaction(function () use ($request, $data, $company, $ownClient, $whiteLabelEnabled, &$storedPaths, &$filesToDelete) {
                 $attributes = MapCoordinates::apply(collect($data)
                     ->except(['logo', 'letterhead', 'remove_logo', 'remove_letterhead'])
                     ->map(fn ($value) => is_string($value) ? trim($value) : $value)
@@ -104,21 +121,23 @@ class CompanySettingsController extends Controller
                 $attributes['internal_code_prefix'] = strtoupper((string) ($attributes['internal_code_prefix'] ?? ''));
                 $attributes['updated_by'] = $request->user()->id;
 
-                foreach (['logo' => 'logo_file_id', 'letterhead' => 'letterhead_file_id'] as $input => $column) {
-                    $previous = $company->{$column} ? File::find($company->{$column}) : null;
+                if ($whiteLabelEnabled) {
+                    foreach (['logo' => 'logo_file_id', 'letterhead' => 'letterhead_file_id'] as $input => $column) {
+                        $previous = $company->{$column} ? File::find($company->{$column}) : null;
 
-                    if ($request->hasFile($input)) {
-                        $file = $this->storeUpload($request->file($input), $request);
-                        $storedPaths[] = $file->path;
-                        $attributes[$column] = $file->id;
-                    } elseif ($request->boolean('remove_'.$input)) {
-                        $attributes[$column] = null;
-                    } else {
-                        continue;
-                    }
+                        if ($request->hasFile($input)) {
+                            $file = $this->storeUpload($request->file($input), $request);
+                            $storedPaths[] = $file->path;
+                            $attributes[$column] = $file->id;
+                        } elseif ($request->boolean('remove_'.$input)) {
+                            $attributes[$column] = null;
+                        } else {
+                            continue;
+                        }
 
-                    if ($previous) {
-                        $filesToDelete[] = $previous;
+                        if ($previous) {
+                            $filesToDelete[] = $previous;
+                        }
                     }
                 }
 
@@ -155,7 +174,7 @@ class CompanySettingsController extends Controller
     public function logo()
     {
         $company = CompanySetting::current();
-        $file = $company->logoFile;
+        $file = $company->usesCustomBranding() ? $company->logoFile : null;
 
         if (! $file || ! Storage::disk($file->disk)->exists($file->path)) {
             return redirect(asset(CompanySetting::FALLBACK_LOGO));
@@ -171,6 +190,7 @@ class CompanySettingsController extends Controller
     {
         $this->authorizeAdmin($request);
         abort_unless(in_array($part, ['header', 'footer'], true), 404);
+        abort_unless(License::current()->allowsWhiteLabel(), 403);
 
         $path = $letterhead->imagesFor(CompanySetting::current())[$part] ?? null;
         abort_unless($path && is_file($path), 404);

@@ -88,6 +88,6 @@ class CloseStaleLegacyCustodyIncidents extends Command
             }
         }
 
-        return User::query()->where('role', 'ADMIN')->orderBy('id')->first();
+        return User::query()->operationalAdmins()->orderBy('id')->first();
     }
 }

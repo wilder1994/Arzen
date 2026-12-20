@@ -227,6 +227,11 @@ class RevistaWorkflowTest extends TestCase
         $this->actingAs($responsible)
             ->post(route('revista-armas.formato.datos'))
             ->assertOk();
+        $this->actingAs($responsible)
+            ->postJson(route('revista-armas.formato.datos.preview'), ['weapon_ids' => [$weapon->id]])
+            ->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('headers.1', 'NOMBRE PUESTO');
     }
 
     public function test_revalidation_document_survives_unsupported_images_and_missing_letterhead_file(): void

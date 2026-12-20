@@ -1,85 +1,78 @@
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <p class="sj-section-header__eyebrow">{{ __('Cargas masivas') }} — {{ $selectedBatch->typeLabel() }}</p>
-                <h2 class="sj-section-header__title">{{ __('Detalle del lote') }}</h2>
-                <p class="sj-section-header__subtitle">{{ __('Revisa el resultado del lote y ejecuta o descarta cambios según el estado actual.') }}</p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Detalle del lote') }}</h2>
+                <span class="pf-head__sub">{{ $selectedBatch->typeLabel() }} · {{ $selectedBatch->source_name }}</span>
             </div>
-            <div class="sj-section-header__actions">
-                <a href="{{ route('weapon-imports.index') }}" class="sj-ui-btn sj-ui-btn--ghost">{{ __('Volver a lotes') }}</a>
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value">{{ $selectedBatch->total_rows }} {{ __('filas') }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
     @php
         $selectedBatchBadge = $selectedBatch->isExecuted()
-            ? ['classes' => 'bg-green-100 text-green-700', 'label' => 'Lote ejecutado']
+            ? ['class' => 'im-badge im-badge--ok', 'label' => 'Lote ejecutado']
             : ($selectedBatch->isProcessing()
-                ? ['classes' => 'bg-blue-100 text-blue-700', 'label' => 'Lote en ejecucion']
+                ? ['class' => 'im-badge im-badge--run', 'label' => 'Lote en ejecucion']
                 : ($selectedBatch->isFailed()
-                    ? ['classes' => 'bg-rose-100 text-rose-700', 'label' => 'Lote con fallo']
-                    : ['classes' => 'bg-amber-100 text-amber-700', 'label' => 'Lote pendiente']));
+                    ? ['class' => 'im-badge im-badge--err', 'label' => 'Lote con fallo']
+                    : ['class' => 'im-badge im-badge--wait', 'label' => 'Lote pendiente']));
     @endphp
 
-    <div class="py-8" data-weapon-import-page data-selected-batch-status="{{ $selectedBatch->status }}" data-selected-batch-name="{{ $selectedBatch->source_name }}" data-selected-batch-process-url="{{ route('weapon-imports.process', $selectedBatch) }}" data-selected-batch-status-url="{{ route('weapon-imports.status', $selectedBatch) }}" data-selected-batch-redirect-url="{{ route('weapon-imports.show', $selectedBatch) }}">
-        <div class="sj-page-shell sj-page-shell--wide pb-20">
-            @if (session('status'))
-                <div class="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
-            @endif
+    <div class="imports-page py-2" data-weapon-import-page data-selected-batch-status="{{ $selectedBatch->status }}" data-selected-batch-name="{{ $selectedBatch->source_name }}" data-selected-batch-process-url="{{ route('weapon-imports.process', $selectedBatch) }}" data-selected-batch-status-url="{{ route('weapon-imports.status', $selectedBatch) }}" data-selected-batch-redirect-url="{{ route('weapon-imports.show', $selectedBatch) }}">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+                @if ($errors->has('batch'))
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first('batch') }}</p></div>
+                @endif
 
-            @if ($errors->has('batch'))
-                <div class="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $errors->first('batch') }}</div>
-            @endif
-
-            <div class="sj-ui-card p-6">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                        <div class="mb-2 flex flex-wrap gap-2">
-                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{{ $selectedBatch->typeLabel() }}</span>
-                            <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $selectedBatchBadge['classes'] }}">{{ $selectedBatchBadge['label'] }}</span>
-                        </div>
-                        <h3 class="sj-type-section text-gray-800">{{ $selectedBatch->source_name }}</h3>
-                        <div class="mt-1 text-sm text-gray-500">Subido por {{ $selectedBatch->uploadedBy?->name ?? 'Sistema' }} el {{ $selectedBatch->created_at?->format('d/m/Y H:i') }}</div>
-                        @if ($selectedBatch->isExecuted() && $selectedBatch->executed_at)
-                            <div class="mt-1 text-sm text-gray-500">Ejecutado por {{ $selectedBatch->executedBy?->name ?? 'Sistema' }} el {{ $selectedBatch->executed_at->format('d/m/Y H:i') }}</div>
-                        @elseif ($selectedBatch->isProcessing() && $selectedBatch->started_at)
-                            <div class="mt-1 text-sm text-gray-500">Iniciado por {{ $selectedBatch->executedBy?->name ?? 'Sistema' }} el {{ $selectedBatch->started_at->format('d/m/Y H:i') }}</div>
-                        @endif
-                    </div>
-
+                <div class="pf-toolbar imports-toolbar">
+                    <span class="{{ $selectedBatchBadge['class'] }}">{{ $selectedBatchBadge['label'] }}</span>
+                    <span class="pf-cell-muted">{{ __('Subido por') }} {{ $selectedBatch->uploadedBy?->name ?? 'Sistema' }} · {{ $selectedBatch->created_at?->format('d/m/Y H:i') }}</span>
+                    @if ($selectedBatch->isExecuted() && $selectedBatch->executed_at)
+                        <span class="pf-cell-muted">{{ __('Ejecutado por') }} {{ $selectedBatch->executedBy?->name ?? 'Sistema' }} · {{ $selectedBatch->executed_at->format('d/m/Y H:i') }}</span>
+                    @elseif ($selectedBatch->isProcessing() && $selectedBatch->started_at)
+                        <span class="pf-cell-muted">{{ __('Iniciado por') }} {{ $selectedBatch->executedBy?->name ?? 'Sistema' }} · {{ $selectedBatch->started_at->format('d/m/Y H:i') }}</span>
+                    @endif
+                    <span class="pf-toolbar__spacer"></span>
+                    <a href="{{ route('weapon-imports.index') }}" class="pf-btn">{{ __('Volver a lotes') }}</a>
                     @if ($selectedBatch->isDraft())
-                        <div class="flex flex-wrap gap-2">
-                            <a href="{{ route('weapon-imports.show', ['weaponImportBatch' => $selectedBatch->id, 'preview' => 1]) }}" class="inline-flex items-center rounded-md border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50">Revisar lote</a>
-                            <form method="POST" action="{{ route('weapon-imports.execute', $selectedBatch) }}" class="weapon-import-execute-form" data-batch-name="{{ $selectedBatch->source_name }}" data-start-url="{{ route('weapon-imports.start', $selectedBatch) }}" data-process-url="{{ route('weapon-imports.process', $selectedBatch) }}" data-status-url="{{ route('weapon-imports.status', $selectedBatch) }}" data-redirect-url="{{ route('weapon-imports.show', $selectedBatch) }}">
-                                @csrf
-                                <button type="submit" class="sj-ui-btn sj-ui-btn--primary disabled:cursor-not-allowed disabled:bg-gray-300" @disabled($selectedBatch->hasErrors())>Ejecutar</button>
-                            </form>
-                            <form method="POST" action="{{ route('weapon-imports.discard', $selectedBatch) }}" class="weapon-import-discard-form">
-                                @csrf
-                                <button type="submit" class="sj-ui-btn sj-ui-btn--ghost">Cancelar carga</button>
-                            </form>
-                        </div>
+                        <a href="{{ route('weapon-imports.show', ['weaponImportBatch' => $selectedBatch->id, 'preview' => 1]) }}" class="pf-btn">{{ __('Revisar lote') }}</a>
+                        <form method="POST" action="{{ route('weapon-imports.discard', $selectedBatch) }}" class="weapon-import-discard-form">
+                            @csrf
+                            <button type="submit" class="pf-btn">{{ __('Cancelar carga') }}</button>
+                        </form>
+                        <form method="POST" action="{{ route('weapon-imports.execute', $selectedBatch) }}" class="weapon-import-execute-form" data-batch-name="{{ $selectedBatch->source_name }}" data-start-url="{{ route('weapon-imports.start', $selectedBatch) }}" data-process-url="{{ route('weapon-imports.process', $selectedBatch) }}" data-status-url="{{ route('weapon-imports.status', $selectedBatch) }}" data-redirect-url="{{ route('weapon-imports.show', $selectedBatch) }}">
+                            @csrf
+                            <button type="submit" class="pf-btn pf-btn--primary" @disabled($selectedBatch->hasErrors()) @if ($selectedBatch->hasErrors()) data-force-disabled @endif>{{ __('Ejecutar') }}</button>
+                        </form>
                     @endif
                 </div>
 
-                <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <div class="rounded-lg bg-blue-50 px-4 py-3"><div class="text-xs font-semibold uppercase tracking-wide text-blue-700">Crear</div><div class="mt-1 sj-type-kpi text-blue-900">{{ $selectedBatch->create_count }}</div></div>
-                    <div class="rounded-lg bg-amber-50 px-4 py-3"><div class="text-xs font-semibold uppercase tracking-wide text-amber-700">Actualizar</div><div class="mt-1 sj-type-kpi text-amber-900">{{ $selectedBatch->update_count }}</div></div>
-                    <div class="rounded-lg bg-green-50 px-4 py-3"><div class="text-xs font-semibold uppercase tracking-wide text-green-700">Sin cambios</div><div class="mt-1 sj-type-kpi text-green-900">{{ $selectedBatch->no_change_count }}</div></div>
-                    <div class="rounded-lg bg-rose-50 px-4 py-3"><div class="text-xs font-semibold uppercase tracking-wide text-rose-700">Errores</div><div class="mt-1 sj-type-kpi text-rose-900">{{ $selectedBatch->error_count }}</div></div>
+                <div class="imports-kpis">
+                    <div class="imports-kpi imports-kpi--create"><span>{{ __('Crear') }}</span><strong>{{ $selectedBatch->create_count }}</strong></div>
+                    <div class="imports-kpi imports-kpi--update"><span>{{ __('Actualizar') }}</span><strong>{{ $selectedBatch->update_count }}</strong></div>
+                    <div class="imports-kpi imports-kpi--same"><span>{{ __('Sin cambios') }}</span><strong>{{ $selectedBatch->no_change_count }}</strong></div>
+                    <div class="imports-kpi imports-kpi--error"><span>{{ __('Errores') }}</span><strong>{{ $selectedBatch->error_count }}</strong></div>
                 </div>
 
                 @if ($selectedBatch->isProcessing())
-                    <div class="mt-5 rounded-lg border border-blue-100 bg-blue-50 px-4 py-5 text-sm text-blue-800">El lote se esta ejecutando. Puedes seguir el avance en el panel de progreso.</div>
+                    <div class="wd-flash" role="status"><p>{{ __('El lote se esta ejecutando. Puedes seguir el avance en el panel de progreso.') }}</p></div>
                 @elseif ($selectedBatch->isFailed())
-                    <div class="mt-5 rounded-lg border border-rose-100 bg-rose-50 px-4 py-5 text-sm text-rose-700">{{ $selectedBatch->last_error ?: 'La ejecucion del lote fallo.' }}</div>
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $selectedBatch->last_error ?: 'La ejecucion del lote fallo.' }}</p></div>
                 @endif
 
                 @if ($openPreview || $selectedBatch->isExecuted() || $selectedBatch->isFailed() || $selectedBatch->isDraft())
-                    <div class="sj-table-wrap mt-6 overflow-x-auto">
+                    <div class="imports-preview">
                         @if ($selectedBatch->isClientImport())
-                            <table class="sj-table sj-table--align-left min-w-full text-sm min-w-[980px]">
+                            <table class="imports-preview__table">
                                 <thead>
                                     <tr>
                                         <th>Fila</th>
@@ -98,18 +91,18 @@
                                             $raw = $row->raw_payload ?? [];
                                             $normalized = $row->normalized_payload ?? [];
                                         @endphp
-                                        <tr class="{{ $row->action === 'error' ? 'bg-rose-50' : ($row->action === 'create' ? 'bg-blue-50' : ($row->action === 'update' ? 'bg-amber-50' : 'bg-green-50')) }}">
-                                            <td class="px-3 py-2 font-medium text-gray-800">{{ $row->row_number }}</td>
-                                            <td class="px-3 py-2">{{ $row->actionLabel() }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['nit'] ?? $raw['nit'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['name'] ?? $raw['name'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['legal_representative'] ?? $raw['legal_representative'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['address'] ?? $raw['address'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['city'] ?? $raw['city'] ?? '-' }}</td>
-                                            <td class="px-3 py-2 text-gray-700">
+                                        <tr class="{{ $row->action === 'error' ? 'is-error' : ($row->action === 'create' ? 'is-create' : ($row->action === 'update' ? 'is-update' : 'is-same')) }}">
+                                            <td>{{ $row->row_number }}</td>
+                                            <td>{{ $row->actionLabel() }}</td>
+                                            <td>{{ $normalized['nit'] ?? $raw['nit'] ?? '-' }}</td>
+                                            <td>{{ $normalized['name'] ?? $raw['name'] ?? '-' }}</td>
+                                            <td>{{ $normalized['legal_representative'] ?? $raw['legal_representative'] ?? '-' }}</td>
+                                            <td>{{ $normalized['address'] ?? $raw['address'] ?? '-' }}</td>
+                                            <td>{{ $normalized['city'] ?? $raw['city'] ?? '-' }}</td>
+                                            <td>
                                                 <div>{{ $row->summary ?: '-' }}</div>
                                                 @if (!empty($row->errors))
-                                                    <div class="mt-1 text-xs text-rose-700">{{ implode(' ', $row->errors) }}</div>
+                                                    <div class="imports-preview__error">{{ implode(' ', $row->errors) }}</div>
                                                 @endif
                                             </td>
                                         </tr>
@@ -117,7 +110,7 @@
                                 </tbody>
                             </table>
                         @elseif ($selectedBatch->isWorkerImport())
-                            <table class="sj-table sj-table--align-left min-w-full text-sm min-w-[980px]">
+                            <table class="imports-preview__table">
                                 <thead>
                                     <tr>
                                         <th>Fila</th>
@@ -133,20 +126,22 @@
                                 </thead>
                                 <tbody>
                                     @foreach ($selectedBatch->rows as $row)
-                                        @php($normalized = $row->normalized_payload ?? [])
-                                        <tr class="{{ $row->action === 'error' ? 'bg-rose-50' : ($row->action === 'create' ? 'bg-blue-50' : ($row->action === 'update' ? 'bg-amber-50' : 'bg-green-50')) }}">
-                                            <td class="px-3 py-2 font-medium text-gray-800">{{ $row->row_number }}</td>
-                                            <td class="px-3 py-2">{{ $row->actionLabel() }}</td>
-                                            <td class="px-3 py-2">{{ trim(($normalized['document_type'] ?? '').' '.($normalized['document'] ?? '')) ?: '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['name'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['client_name'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['installation'] ?? __('Principal') }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['post'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['position'] ?? '-' }}</td>
-                                            <td class="px-3 py-2 text-gray-700">
+                                        @php
+                                            $normalized = $row->normalized_payload ?? [];
+                                        @endphp
+                                        <tr class="{{ $row->action === 'error' ? 'is-error' : ($row->action === 'create' ? 'is-create' : ($row->action === 'update' ? 'is-update' : 'is-same')) }}">
+                                            <td>{{ $row->row_number }}</td>
+                                            <td>{{ $row->actionLabel() }}</td>
+                                            <td>{{ trim(($normalized['document_type'] ?? '').' '.($normalized['document'] ?? '')) ?: '-' }}</td>
+                                            <td>{{ $normalized['name'] ?? '-' }}</td>
+                                            <td>{{ $normalized['client_name'] ?? '-' }}</td>
+                                            <td>{{ $normalized['installation'] ?? __('Principal') }}</td>
+                                            <td>{{ $normalized['post'] ?? '-' }}</td>
+                                            <td>{{ $normalized['position'] ?? '-' }}</td>
+                                            <td>
                                                 <div>{{ $row->summary ?: '-' }}</div>
                                                 @if (!empty($row->errors))
-                                                    <div class="mt-1 text-xs text-rose-700">{{ implode(' ', $row->errors) }}</div>
+                                                    <div class="imports-preview__error">{{ implode(' ', $row->errors) }}</div>
                                                 @endif
                                             </td>
                                         </tr>
@@ -154,7 +149,7 @@
                                 </tbody>
                             </table>
                         @else
-                            <table class="sj-table sj-table--align-left min-w-full text-sm min-w-[1200px]">
+                            <table class="imports-preview__table">
                                 <thead>
                                     <tr>
                                         <th>Fila</th>
@@ -178,21 +173,21 @@
                                             $dateValue = $normalized['permit_expires_at'] ?? null;
                                             $formattedDate = $dateValue ? \Illuminate\Support\Carbon::parse($dateValue)->format('d/m/Y') : ($raw['permit_expires_at'] ?? '');
                                         @endphp
-                                        <tr class="{{ $row->action === 'error' ? 'bg-rose-50' : ($row->action === 'create' ? 'bg-blue-50' : ($row->action === 'update' ? 'bg-amber-50' : 'bg-green-50')) }}">
-                                            <td class="px-3 py-2 font-medium text-gray-800">{{ $row->row_number }}</td>
-                                            <td class="px-3 py-2">{{ $row->actionLabel() }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['weapon_type'] ?? $raw['weapon_type'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['brand'] ?? $raw['brand'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['serial_number'] ?? $raw['serial_number'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['caliber'] ?? $raw['caliber'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['capacity'] ?? $raw['capacity'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['permit_type'] ?? $raw['permit_type'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $normalized['permit_number'] ?? $raw['permit_number'] ?? '-' }}</td>
-                                            <td class="px-3 py-2">{{ $formattedDate ?: '-' }}</td>
-                                            <td class="px-3 py-2 text-gray-700">
+                                        <tr class="{{ $row->action === 'error' ? 'is-error' : ($row->action === 'create' ? 'is-create' : ($row->action === 'update' ? 'is-update' : 'is-same')) }}">
+                                            <td>{{ $row->row_number }}</td>
+                                            <td>{{ $row->actionLabel() }}</td>
+                                            <td>{{ $normalized['weapon_type'] ?? $raw['weapon_type'] ?? '-' }}</td>
+                                            <td>{{ $normalized['brand'] ?? $raw['brand'] ?? '-' }}</td>
+                                            <td>{{ $normalized['serial_number'] ?? $raw['serial_number'] ?? '-' }}</td>
+                                            <td>{{ $normalized['caliber'] ?? $raw['caliber'] ?? '-' }}</td>
+                                            <td>{{ $normalized['capacity'] ?? $raw['capacity'] ?? '-' }}</td>
+                                            <td>{{ $normalized['permit_type'] ?? $raw['permit_type'] ?? '-' }}</td>
+                                            <td>{{ $normalized['permit_number'] ?? $raw['permit_number'] ?? '-' }}</td>
+                                            <td>{{ $formattedDate ?: '-' }}</td>
+                                            <td>
                                                 <div>{{ $row->summary ?: '-' }}</div>
                                                 @if (!empty($row->errors))
-                                                    <div class="mt-1 text-xs text-rose-700">{{ implode(' ', $row->errors) }}</div>
+                                                    <div class="imports-preview__error">{{ implode(' ', $row->errors) }}</div>
                                                 @endif
                                             </td>
                                         </tr>
@@ -202,22 +197,24 @@
                         @endif
                     </div>
                 @endif
-            </div>
+            </section>
 
-            <div id="weapon-import-execution-panel" class="{{ $selectedBatch->isProcessing() ? '' : 'hidden' }} fixed bottom-6 right-6 z-[5500] w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-                <div class="text-base font-semibold text-slate-900">Ejecutando lote</div>
-                <div id="weapon-import-execution-subtitle" class="mt-1 text-sm text-slate-500">{{ $selectedBatch->source_name }}</div>
-                <div class="mt-4 h-3 overflow-hidden rounded-full bg-slate-200"><div id="weapon-import-execution-fill" class="h-full w-0 rounded-full bg-indigo-600"></div></div>
-                <div class="mt-3 flex items-center justify-between text-sm text-slate-600"><span id="weapon-import-execution-left">0 / 0 filas</span><span id="weapon-import-execution-right">Calculando ETA...</span></div>
-                <div class="mt-4 grid grid-cols-3 gap-3 text-center text-sm">
-                    <div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">Procesadas</div><div id="weapon-import-execution-processed" class="mt-1 sj-type-kpi text-slate-900">0</div></div>
-                    <div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">Correctas</div><div id="weapon-import-execution-successful" class="mt-1 sj-type-kpi text-slate-900">0</div></div>
-                    <div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">Fallidas</div><div id="weapon-import-execution-failed" class="mt-1 sj-type-kpi text-slate-900">0</div></div>
+            <div id="weapon-import-execution-panel" class="{{ $selectedBatch->isProcessing() ? '' : 'hidden' }} imports-exec">
+                <div class="imports-exec__title">Ejecutando lote</div>
+                <div id="weapon-import-execution-subtitle" class="pf-cell-muted">{{ $selectedBatch->source_name }}</div>
+                <div class="imports-exec__bar"><div id="weapon-import-execution-fill"></div></div>
+                <div class="imports-exec__meta"><span id="weapon-import-execution-left">0 / 0 filas</span><span id="weapon-import-execution-right">Calculando ETA...</span></div>
+                <div class="imports-exec__kpis">
+                    <div><span>Procesadas</span><strong id="weapon-import-execution-processed">0</strong></div>
+                    <div><span>Correctas</span><strong id="weapon-import-execution-successful">0</strong></div>
+                    <div><span>Fallidas</span><strong id="weapon-import-execution-failed">0</strong></div>
                 </div>
-                <div id="weapon-import-execution-message" class="mt-4 text-sm text-slate-600">Esperando inicio...</div>
+                <div id="weapon-import-execution-message" class="pf-cell-muted">Esperando inicio...</div>
             </div>
         </div>
     </div>
+
+    @include('weapon-imports.partials.help')
 </x-app-layout>
 
 <script>

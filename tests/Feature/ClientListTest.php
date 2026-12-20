@@ -33,7 +33,7 @@ class ClientListTest extends TestCase
             ->get(route('clients.index'))
             ->assertOk()
             ->assertSee('Instalaciones')
-            ->assertSee('2 instalaciones')
+            ->assertSee('1 instalación')
             ->assertDontSee('Eliminar');
 
         $only = Client::query()->create([
@@ -46,7 +46,7 @@ class ClientListTest extends TestCase
         $this->actingAs($admin)
             ->get(route('clients.index'))
             ->assertOk()
-            ->assertSee('1 misma ubicación');
+            ->assertSee('Sin instalaciones');
 
         $this->actingAs($admin)
             ->delete(route('clients.destroy', $client))

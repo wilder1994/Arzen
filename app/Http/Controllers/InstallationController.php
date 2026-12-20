@@ -37,8 +37,7 @@ class InstallationController extends Controller
         $search = trim((string) $request->input('q', ''));
 
         $query = Installation::query()
-            ->with('client:id,name')
-            ->withCount(['posts as active_posts_count' => fn ($posts) => $posts->active()->whereNull('custody_role')]);
+            ->with('client:id,name,is_own_company');
 
         if ($user?->isResponsible() && ! $user->isAdmin()) {
             $query->whereIn('client_id', $user->clients()->select('clients.id'));
@@ -53,6 +52,7 @@ class InstallationController extends Controller
 
         $installations = $query
             ->select('installations.*')
+            ->withCount(['posts as active_posts_count' => fn ($posts) => $posts->active()->whereNull('custody_role')])
             ->join('clients', 'clients.id', '=', 'installations.client_id')
             ->orderBy('clients.name')
             ->orderByRaw('CASE WHEN installations.archived_at IS NULL THEN 0 ELSE 1 END')
@@ -64,6 +64,7 @@ class InstallationController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'results' => view('installations.partials.index_results', compact('installations', 'search'))->render(),
+                'countLabel' => number_format($installations->total()).' '.($installations->total() === 1 ? 'instalación' : 'instalaciones'),
             ]);
         }
 
@@ -171,13 +172,9 @@ class InstallationController extends Controller
         ]);
     }
 
-    public function editForm(Installation $installation): View|RedirectResponse
+    public function editForm(Installation $installation): View
     {
         $this->authorize('update', $installation->client);
-
-        if ($installation->is_client_site) {
-            return redirect()->to($this->clientEditorUrl($installation));
-        }
 
         return view('installations.form', [
             'client' => $installation->client,
@@ -580,8 +577,8 @@ class InstallationController extends Controller
         $client = $installation->client;
         $this->authorize('update', $client);
 
-        if ($installation->is_client_site) {
-            return back()->withErrors(['installation' => __('La instalación principal no se puede archivar.')]);
+        if ($installation->is_client_site && $client->is_own_company) {
+            return back()->withErrors(['installation' => __('La instalación de la empresa propia no se puede archivar.')]);
         }
 
         if ($installation->posts()->active()->exists()) {
@@ -621,16 +618,6 @@ class InstallationController extends Controller
 
     private function fillFromRequest(Installation $installation, Request $request, Client $client): void
     {
-        if ($installation->is_client_site) {
-            $data = $request->validate([
-                'code' => ['nullable', 'string', 'max:40'],
-                'notes' => ['nullable', 'string', 'max:2000'],
-            ]);
-            $installation->fill($data);
-
-            return;
-        }
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'code' => ['nullable', 'string', 'max:40'],

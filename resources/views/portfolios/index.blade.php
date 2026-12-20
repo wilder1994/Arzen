@@ -107,6 +107,8 @@
             </section>
         </div>
     </div>
+
+    @include('portfolios.partials.help-index')
 </x-app-layout>
 
 <script>

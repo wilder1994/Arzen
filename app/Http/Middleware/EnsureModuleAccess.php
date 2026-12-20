@@ -15,7 +15,7 @@ class EnsureModuleAccess
     {
         $user = $request->user();
 
-        if (! $user || $user->isAdmin()) {
+        if (! $user || $user->hasFullAccess()) {
             return $next($request);
         }
 

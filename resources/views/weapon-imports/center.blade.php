@@ -23,15 +23,15 @@
         }
         .sj-paste-proxy::selection { background: transparent; }
         .sj-pa-surface { transition: border-color 0.15s ease, background-color 0.15s ease; }
-        .mass-import-progress { display: none; gap: 0.75rem; border: 1px solid #dbeafe; border-radius: 0.9rem; background: #eff6ff; padding: 1rem; }
+        .mass-import-progress { display: none; gap: 0.35rem; border: 1px solid var(--pf-line); border-radius: 5px; background: var(--pf-fill); margin-top: 0.5rem; padding: 0.5rem 0.6rem; }
         .mass-import-progress.is-visible { display: grid; }
-        .mass-import-progress__top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-        .mass-import-progress__title { color: #1e3a8a; font-size: var(--sj-fs-lg); font-weight: 700; }
-        .mass-import-progress__meta { color: #475569; font-size: var(--sj-fs-md); font-weight: 600; white-space: nowrap; }
-        .mass-import-progress__bar { width: 100%; height: 0.75rem; overflow: hidden; border-radius: 999px; background: rgba(148, 163, 184, 0.28); }
-        .mass-import-progress__fill { height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%); transition: width 0.25s ease; }
+        .mass-import-progress__top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+        .mass-import-progress__title { color: var(--pf-text); font-size: 0.71875rem; font-weight: 500; }
+        .mass-import-progress__meta { color: var(--pf-text-3); font-size: 0.65625rem; font-weight: 500; white-space: nowrap; }
+        .mass-import-progress__bar { width: 100%; height: 0.4rem; overflow: hidden; border-radius: 999px; background: rgba(148, 163, 184, 0.28); }
+        .mass-import-progress__fill { height: 100%; width: 0%; border-radius: inherit; background: var(--pf-accent); transition: width 0.25s ease; }
         .mass-import-progress__fill.is-indeterminate { width: 35%; animation: mass-import-progress-slide 1.25s ease-in-out infinite; }
-        .mass-import-progress__details { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; color: #475569; font-size: var(--sj-fs-md); }
+        .mass-import-progress__details { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; color: var(--pf-text-3); font-size: 0.65625rem; }
 
         @keyframes mass-import-progress-slide {
             0% { transform: translateX(-120%); }
@@ -72,17 +72,17 @@
     const typeConfig = {
         weapon: {
             title: 'Subir documento de armas',
-            copy: 'Carga masiva con validacion previa antes de crear o actualizar armas.',
+            copy: 'Use el formato de armas de Formatos. Acepta xlsx, csv o txt. Primero valida; después se ejecuta el lote.',
             dropzone: 'Arrastra el documento aqui',
         },
         client: {
             title: 'Subir clientes',
-            copy: 'Acepta el Excel de clientes descargado de Zentra o la plantilla de Arzen. Crea o actualiza el cliente con su instalación principal.',
+            copy: 'Use el formato de clientes de Formatos o el Excel de clientes de Zentra. Crea o actualiza el cliente.',
             dropzone: 'Arrastra el documento aquí',
         },
         worker: {
             title: 'Subir trabajadores',
-            copy: 'Acepta la plantilla de empleados de Zentra. Crea instalaciones, puestos y cargos que falten y deja a cada trabajador en su puesto.',
+            copy: 'Use el formato de trabajadores de Formatos o la plantilla de empleados de Zentra. La plantilla no pide cliente ni puesto; si el archivo trae esas columnas, se aplican.',
             dropzone: 'Arrastra el documento aquí',
         },
     };
@@ -550,120 +550,102 @@
 </script>
 @endpush
 
-<x-app-layout>
+<x-app-layout header-compact>
     <x-slot name="header">
-        <div class="sj-section-header">
-            <div class="sj-section-header__main">
-                <h2 class="sj-section-header__title">{{ __('Centro de cargas masivas') }}</h2>
-                <p class="sj-section-header__subtitle">{{ __('Carga y procesa información en lote') }}</p>
+        <div class="pf pf-head">
+            <div class="pf-head__title">
+                <h2>{{ __('Cargas masivas') }}</h2>
+                <span class="pf-head__sub">{{ __('Suba el formato diligenciado de armas, clientes o trabajadores.') }}</span>
             </div>
-            <div class="sj-section-header__actions">
-                <button type="button" data-import-trigger data-import-type="weapon" x-data="" x-on:click.prevent="$dispatch('open-modal', 'mass-import-upload')" class="sj-ui-btn sj-ui-btn--primary">
-                    {{ __('Subir armas') }}
-                </button>
-                <button type="button" x-data="" x-on:click.prevent="$dispatch('open-modal', 'permit-authenticated-upload')" class="sj-ui-btn sj-ui-btn--ghost">
-                    {{ __('Cargar autenticación') }}
-                </button>
-                <button type="button" data-import-trigger data-import-type="client" x-data="" x-on:click.prevent="$dispatch('open-modal', 'mass-import-upload')" class="sj-ui-btn sj-ui-btn--ghost">
-                    {{ __('Subir clientes') }}
-                </button>
-                <button type="button" data-import-trigger data-import-type="worker" x-data="" x-on:click.prevent="$dispatch('open-modal', 'mass-import-upload')" class="sj-ui-btn sj-ui-btn--ghost">
-                    {{ __('Subir trabajadores') }}
-                </button>
+            <div class="pf-keystats">
+                <span class="pf-keystats__item">
+                    <span class="pf-keystats__value" id="imports-count">{{ $countLabel }}</span>
+                </span>
             </div>
         </div>
     </x-slot>
 
     @php
         $selectedType = old('type', \App\Models\WeaponImportBatch::TYPE_WEAPON);
+        $search = $search ?? '';
     @endphp
 
-    <div class="py-8">
-        <div class="w-full px-4 pb-20 sm:px-6 lg:px-8">
-            @if (session('status'))
-                <div class="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
-            @endif
+    <div class="imports-page py-2">
+        <div class="sj-page-shell sj-page-shell--wide">
+            <section class="pf wd">
+                @if (session('status'))
+                    <div class="wd-flash wd-flash--ok" role="status"><p>{{ session('status') }}</p></div>
+                @endif
+                @if ($errors->has('batch'))
+                    <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first('batch') }}</p></div>
+                @endif
 
-            @if ($errors->has('batch'))
-                <div class="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $errors->first('batch') }}</div>
-            @endif
+                @php($permitAuthTemplates = $permitAuthTemplates ?? collect())
 
-            @php($permitAuthTemplates = $permitAuthTemplates ?? collect())
-
-            <section>
-                <div class="mb-4 flex items-end justify-between gap-3">
-                    <div>
-                        <div class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Historial</div>
-                        <h3 class="sj-type-section text-gray-800">Lotes ejecutados</h3>
-                    </div>
-                    <div class="text-sm text-gray-500">{{ $batches->count() }} lote(s)</div>
+                <div class="pf-toolbar imports-toolbar">
+                    <label class="pf-search imports-toolbar__search">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3" stroke-linecap="round"/></svg>
+                        <input
+                            id="imports-search"
+                            type="search"
+                            name="q"
+                            value="{{ $search }}"
+                            placeholder="{{ __('Archivo o tipo') }}"
+                            aria-label="{{ __('Buscar lote') }}"
+                            autocomplete="off"
+                        >
+                    </label>
+                    <button type="button" id="imports-search-clear" class="pf-link" @if ($search === '') hidden @endif>{{ __('Limpiar') }}</button>
+                    <span class="pf-toolbar__spacer"></span>
+                    <a href="{{ route('formatos.index') }}" class="pf-btn">{{ __('Formatos') }}</a>
+                    <button type="button" x-data="" x-on:click.prevent="$dispatch('open-modal', 'permit-authenticated-upload')" class="pf-btn">{{ __('Cargar autenticación') }}</button>
+                    <button type="button" data-import-trigger data-import-type="client" x-data="" x-on:click.prevent="$dispatch('open-modal', 'mass-import-upload')" class="pf-btn">{{ __('Subir clientes') }}</button>
+                    <button type="button" data-import-trigger data-import-type="worker" x-data="" x-on:click.prevent="$dispatch('open-modal', 'mass-import-upload')" class="pf-btn">{{ __('Subir trabajadores') }}</button>
+                    <button type="button" data-import-trigger data-import-type="weapon" x-data="" x-on:click.prevent="$dispatch('open-modal', 'mass-import-upload')" class="pf-btn pf-btn--primary">{{ __('Subir armas') }}</button>
                 </div>
 
-                @if ($batches->isNotEmpty())
-                    <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                        @foreach ($batches as $batch)
-                            <a href="{{ route('weapon-imports.show', $batch) }}" class="block rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <div class="truncate text-base font-semibold text-gray-800">{{ $batch->source_name }}</div>
-                                        <div class="mt-1 text-sm text-gray-500">{{ $batch->created_at?->format('d/m/Y H:i') }}</div>
-                                    </div>
-                                    <div class="flex flex-col items-end gap-2">
-                                        <span class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">Ejecutado</span>
-                                        <span class="rounded-full {{ $batch->isClientImport() ? 'bg-slate-100 text-slate-700' : 'bg-indigo-100 text-indigo-700' }} px-2.5 py-1 text-xs font-semibold">{{ $batch->typeLabel() }}</span>
-                                    </div>
-                                </div>
-                                <div class="mt-4 grid grid-cols-2 gap-3 text-sm text-gray-600">
-                                    <div><div class="text-xs font-semibold uppercase tracking-wide text-gray-400">Total</div><div class="mt-1 font-semibold text-gray-800">{{ $batch->total_rows }}</div></div>
-                                    <div><div class="text-xs font-semibold uppercase tracking-wide text-gray-400">Errores</div><div class="mt-1 font-semibold text-gray-800">{{ $batch->error_count }}</div></div>
-                                    <div><div class="text-xs font-semibold uppercase tracking-wide text-gray-400">Crear</div><div class="mt-1 font-semibold text-blue-700">{{ $batch->create_count }}</div></div>
-                                    <div><div class="text-xs font-semibold uppercase tracking-wide text-gray-400">Actualizar</div><div class="mt-1 font-semibold text-amber-700">{{ $batch->update_count }}</div></div>
-                                </div>
-                            </a>
-                        @endforeach
-                    </div>
-                @else
-                    <div class="rounded-2xl border border-dashed border-gray-200 bg-white p-10 text-center text-gray-500 shadow-sm">Aun no hay lotes ejecutados. Sube tu primer archivo para revisar y ejecutar cambios masivos.</div>
-                @endif
+                <div id="imports-results">
+                    @include('weapon-imports.partials.index_results', ['batches' => $batches, 'search' => $search])
+                </div>
             </section>
         </div>
     </div>
 
-    <x-modal name="permit-authenticated-upload" :show="$errors->has('photo')" maxWidth="5xl" focusable>
-        <div id="permit-authenticated-upload-modal" class="p-6">
-            <div class="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
+    @include('weapon-imports.partials.help')
+
+    <x-modal name="permit-authenticated-upload" :show="$errors->has('photo')" maxWidth="5xl" variant="pf" focusable>
+        <div id="permit-authenticated-upload-modal" class="imports-modal">
+            <div class="pf-modal__header">
                 <div>
-                    <h3 class="sj-type-section text-gray-900">{{ __('Permiso autenticado global') }}</h3>
-                    <p class="mt-1 max-w-2xl text-sm text-gray-500">{{ __('Dos referencias para todo el sistema (porte y tenencia). Se muestran en las fichas según el tipo de permiso del arma. Arrastra, pega con el puntero sobre la tarjeta o haz clic para elegir archivo.') }}</p>
+                    <h3 class="pf-modal__title">{{ __('Permiso autenticado global') }}</h3>
+                    <p class="pf-cell-muted">{{ __('Porte y tenencia para todo el sistema. Se muestran en la ficha según el tipo de permiso del arma.') }}</p>
                 </div>
-                <button type="button" x-data="" x-on:click.prevent="$dispatch('close-modal', 'permit-authenticated-upload')" class="shrink-0 rounded-md px-2 py-1 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-700">
-                    {{ __('Cerrar') }}
-                </button>
+                <button type="button" class="pf-modal__close" x-data="" x-on:click.prevent="$dispatch('close-modal', 'permit-authenticated-upload')" aria-label="{{ __('Cerrar') }}">&times;</button>
             </div>
 
             @if ($errors->has('photo'))
-                <div class="mt-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ $errors->first('photo') }}</div>
+                <div class="wd-flash wd-flash--danger" role="alert"><p>{{ $errors->first('photo') }}</p></div>
             @endif
 
-            <div class="mt-6 grid gap-6 md:grid-cols-2">
+            <div class="imports-auth-grid">
                 @foreach (['porte' => __('Porte'), 'tenencia' => __('Tenencia')] as $kind => $label)
                     @php($tpl = $permitAuthTemplates->get($kind))
                     @php($hasFile = (bool) ($tpl?->file))
-                    <div class="rounded-xl border border-gray-200 bg-gradient-to-b from-slate-50/80 to-white p-4 shadow-sm sj-paste-hint-zone">
-                        <form id="pa-form-{{ $kind }}" method="POST" action="{{ route('weapon-imports.permit-authenticated.update', $kind) }}" enctype="multipart/form-data" class="space-y-3">
+                    <div class="imports-auth-card sj-paste-hint-zone">
+                        <form id="pa-form-{{ $kind }}" method="POST" action="{{ route('weapon-imports.permit-authenticated.update', $kind) }}" enctype="multipart/form-data">
                             @csrf
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-sm font-semibold text-gray-800">{{ $label }}</span>
+                            <div class="imports-auth-card__head">
+                                <span>{{ $label }}</span>
                                 @if ($hasFile && $tpl?->updated_at)
-                                    <span class="text-xs text-gray-500">{{ __('Actualizado :fecha', ['fecha' => $tpl->updated_at->format('d/m/Y H:i')]) }}</span>
+                                    <span class="pf-cell-muted">{{ __('Actualizado :fecha', ['fecha' => $tpl->updated_at->format('d/m/Y H:i')]) }}</span>
                                 @endif
                             </div>
 
-                            <div class="sj-paste-hint-zone rounded-lg border border-gray-200 bg-white p-2" data-pa-zone="{{ $kind }}" tabindex="0">
+                            <div class="sj-paste-hint-zone" data-pa-zone="{{ $kind }}" tabindex="0">
                                 <div id="pa-paste-proxy-{{ $kind }}" class="sj-paste-proxy" contenteditable="true" spellcheck="false"></div>
                                 <label for="pa-input-{{ $kind }}" class="block cursor-pointer">
                                     <input id="pa-input-{{ $kind }}" name="photo" type="file" accept="image/*" class="hidden">
-                                    <div data-pa-surface="{{ $kind }}" class="sj-pa-surface relative flex h-44 w-full items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                                    <div data-pa-surface="{{ $kind }}" class="sj-pa-surface imports-auth-surface">
                                         <img
                                             id="pa-img-{{ $kind }}"
                                             src="{{ $hasFile ? route('authenticated-permit-images.show', ['permit_kind' => $kind]) : '' }}"
@@ -674,17 +656,14 @@
                                             id="pa-placeholder-{{ $kind }}"
                                             class="{{ $hasFile ? 'hidden' : 'flex' }} pointer-events-none relative z-0 min-h-[7rem] w-full flex-col items-center justify-center px-3 text-center"
                                         >
-                                            <svg class="mb-2 h-10 w-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                            </svg>
-                                            <span class="text-sm font-medium text-gray-600">{{ __('Toca para elegir imagen') }}</span>
-                                            <span class="mt-1 text-xs text-gray-400">{{ __('Arrastra, suelta o pega (cursor sobre esta tarjeta)') }}</span>
+                                            <span>{{ __('Toca para elegir imagen') }}</span>
+                                            <span class="pf-cell-muted">{{ __('Arrastra, suelta o pega') }}</span>
                                         </div>
                                     </div>
                                 </label>
                             </div>
 
-                            <button type="submit" id="pa-btn-{{ $kind }}" disabled class="sj-ui-btn sj-ui-btn--primary w-full disabled:cursor-not-allowed disabled:bg-indigo-300">
+                            <button type="submit" id="pa-btn-{{ $kind }}" disabled class="pf-btn pf-btn--primary">
                                 {{ __('Guardar imagen') }}
                             </button>
                         </form>
@@ -692,82 +671,61 @@
                 @endforeach
             </div>
 
-            <div class="mt-6 flex justify-end border-t border-gray-100 pt-4">
-                <button type="button" x-data="" x-on:click.prevent="$dispatch('close-modal', 'permit-authenticated-upload')" class="rounded-md px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-900">
-                    {{ __('Listo') }}
-                </button>
+            <div class="pf-modal__footer">
+                <button type="button" class="pf-btn" x-data="" x-on:click.prevent="$dispatch('close-modal', 'permit-authenticated-upload')">{{ __('Listo') }}</button>
             </div>
         </div>
     </x-modal>
 
-    <x-modal name="permit-auth-editor" :show="false" maxWidth="4xl" focusable>
-        <div id="permit-auth-editor-modal" class="p-4">
-        <div class="w-full rounded bg-white shadow-2xl">
-            <div class="flex items-center justify-between border-b px-4 py-3">
-                <h3 class="sj-type-section text-gray-800">{{ __('Editar imagen') }}</h3>
-                <button id="permit-auth-editor-close" type="button" class="text-sm text-gray-500 hover:text-gray-700">{{ __('Cerrar') }}</button>
+    <x-modal name="permit-auth-editor" :show="false" maxWidth="4xl" variant="pf" focusable>
+        <div id="permit-auth-editor-modal" class="imports-modal">
+            <div class="pf-modal__header">
+                <h3 class="pf-modal__title">{{ __('Editar imagen') }}</h3>
+                <button id="permit-auth-editor-close" type="button" class="pf-modal__close" aria-label="{{ __('Cerrar') }}">&times;</button>
             </div>
-            <div class="p-4">
-                <div class="h-[70vh] max-h-[70vh] w-full overflow-auto rounded bg-slate-100">
-                    <img id="permit-auth-editor-image" alt="Editor" class="block max-h-none max-w-none" />
+            <div class="imports-editor-stage">
+                <img id="permit-auth-editor-image" alt="Editor" class="block max-h-none max-w-none" />
+            </div>
+            <div class="imports-editor-bar">
+                <div class="imports-editor-bar__tools">
+                    <button id="permit-auth-editor-rotate-left" type="button" class="pf-btn">{{ __('Girar izquierda') }}</button>
+                    <button id="permit-auth-editor-rotate-right" type="button" class="pf-btn">{{ __('Girar derecha') }}</button>
+                    <span class="pf-cell-muted">{{ __('Ajuste fino') }}</span>
+                    <input id="permit-auth-editor-rotate-fine" type="range" min="-10" max="10" step="0.1" value="0">
+                    <span id="permit-auth-editor-rotate-value" class="pf-cell-muted">0.0°</span>
+                    <button id="permit-auth-editor-rotate-reset" type="button" class="pf-btn">{{ __('Restablecer') }}</button>
+                </div>
+                <div class="imports-editor-bar__actions">
+                    <button id="permit-auth-editor-cancel" type="button" class="pf-btn">{{ __('Cancelar') }}</button>
+                    <button id="permit-auth-editor-apply" type="button" class="pf-btn pf-btn--primary">{{ __('Guardar') }}</button>
                 </div>
             </div>
-            <div class="flex items-center justify-between gap-2 border-t px-4 py-3">
-                <div class="flex flex-1 flex-wrap items-center gap-3">
-                    <div class="flex items-center gap-2">
-                        <button id="permit-auth-editor-rotate-left" type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">{{ __('Girar izquierda') }}</button>
-                        <button id="permit-auth-editor-rotate-right" type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">{{ __('Girar derecha') }}</button>
-                    </div>
-                    <div class="flex min-w-[18rem] flex-1 flex-wrap items-center gap-2">
-                        <span class="text-xs font-medium text-gray-600">{{ __('Ajuste fino') }}</span>
-                        <input id="permit-auth-editor-rotate-fine" type="range" min="-10" max="10" step="0.1" value="0" class="h-2 min-w-[10rem] flex-1 cursor-pointer accent-indigo-600">
-                        <span id="permit-auth-editor-rotate-value" class="w-14 text-right text-xs font-medium text-gray-600">0.0°</span>
-                        <button id="permit-auth-editor-rotate-reset" type="button" class="sj-ui-btn sj-ui-btn--ghost sj-ui-btn--sm">{{ __('Restablecer') }}</button>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button id="permit-auth-editor-cancel" type="button" class="text-sm text-gray-600 hover:text-gray-900">{{ __('Cancelar') }}</button>
-                    <button id="permit-auth-editor-apply" type="button" class="sj-ui-btn sj-ui-btn--primary sj-ui-btn--sm">{{ __('Guardar') }}</button>
-                </div>
-            </div>
-        </div>
         </div>
     </x-modal>
 
-    <x-modal name="mass-import-upload" :show="$errors->has('document')" maxWidth="2xl" focusable>
-        <div id="mass-import-upload-modal" class="p-6">
-            <div class="flex items-start justify-between gap-4">
+    <x-modal name="mass-import-upload" :show="$errors->has('document')" maxWidth="2xl" variant="pf" focusable>
+        <div id="mass-import-upload-modal" class="imports-modal">
+            <div class="pf-modal__header">
                 <div>
-                    <h3 id="mass-import-title" class="sj-type-section text-gray-800">Subir documento de armas</h3>
-                    <p id="mass-import-copy" class="mt-1 text-sm text-gray-500">Carga masiva con validacion previa antes de crear o actualizar armas.</p>
+                    <h3 id="mass-import-title" class="pf-modal__title">Subir documento de armas</h3>
+                    <p id="mass-import-copy" class="pf-cell-muted">Use el formato de armas de Formatos. Acepta xlsx, csv o txt. Primero valida; después se ejecuta el lote.</p>
                 </div>
-                <button type="button" x-data="" x-on:click.prevent="$dispatch('close-modal', 'mass-import-upload')" class="rounded-md px-2 py-1 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-700">
-                    Cerrar
-                </button>
+                <button type="button" class="pf-modal__close" x-data="" x-on:click.prevent="$dispatch('close-modal', 'mass-import-upload')" aria-label="{{ __('Cerrar') }}">&times;</button>
             </div>
 
-            <form id="mass-import-upload-form" method="POST" action="{{ route('weapon-imports.preview') }}" enctype="multipart/form-data" class="mt-6 space-y-4">
+            <form id="mass-import-upload-form" method="POST" action="{{ route('weapon-imports.preview') }}" enctype="multipart/form-data">
                 @csrf
                 <input id="mass-import-type" type="hidden" name="type" value="{{ $selectedType }}">
                 <input id="mass-import-document" type="file" name="document" accept=".xlsx,.csv,.txt" class="hidden" required>
 
-                <label for="mass-import-document" id="mass-import-dropzone" class="flex min-h-[15rem] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-6 py-10 text-center transition hover:border-indigo-300 hover:bg-indigo-50/40">
-                    <div class="rounded-full bg-white p-4 text-indigo-600 shadow-sm">
-                        <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                            <path d="M12 16V4" />
-                            <path d="M8 8l4-4 4 4" />
-                            <path d="M4 16.5v1.5A2 2 0 006 20h12a2 2 0 002-2v-1.5" />
-                        </svg>
-                    </div>
-                    <div id="mass-import-dropzone-title" class="mt-4 text-base font-semibold text-gray-800">Arrastra el documento aqui</div>
-                    <div class="mt-2 text-sm text-gray-500">Tambien puedes pegar el archivo con Ctrl + V o seleccionarlo manualmente.</div>
-                    <div class="mt-5 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm">
-                        Seleccionar de este equipo
-                    </div>
-                    <div id="mass-import-file-name" class="mt-4 text-sm font-medium text-indigo-700"></div>
+                <label for="mass-import-document" id="mass-import-dropzone" class="imports-dropzone">
+                    <div id="mass-import-dropzone-title">{{ __('Arrastra el documento aqui') }}</div>
+                    <p class="pf-cell-muted">{{ __('También puede pegar el archivo con Ctrl + V o seleccionarlo.') }}</p>
+                    <span class="pf-btn">{{ __('Seleccionar de este equipo') }}</span>
+                    <div id="mass-import-file-name" class="imports-dropzone__file"></div>
                 </label>
 
-                <div id="mass-import-upload-error" class="hidden rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700"></div>
+                <div id="mass-import-upload-error" class="hidden wd-flash wd-flash--danger"></div>
 
                 <div id="mass-import-upload-progress" class="mass-import-progress" aria-live="polite">
                     <div class="mass-import-progress__top">
@@ -785,24 +743,85 @@
 
                 <x-input-error :messages="$errors->get('document')" class="mt-2" />
 
-                <div id="mass-import-client-format" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                    <div class="font-semibold text-slate-800">Formato minimo para clientes</div>
-                    <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                        <span>NIT./CC</span>
-                        <span>RAZON SOCIAL</span>
-                        <span>NOMBRE REP. LEGAL</span>
-                        <span>DIRECCION PRINCIPAL</span>
-                        <span>CIUDAD</span>
+                <div id="mass-import-client-format" class="hidden imports-format-hint">
+                    <div>{{ __('Columnas del formato de clientes') }}</div>
+                    <p class="pf-cell-muted">{{ __('Obligatorios: Nombre comercial y Número documento. También acepta el Excel de clientes de Zentra.') }}</p>
+                    <div class="imports-format-hint__cols">
+                        <span>Tipo de cliente</span>
+                        <span>Nombre comercial</span>
+                        <span>Razón social</span>
+                        <span>Tipo documento</span>
+                        <span>Número documento</span>
+                        <span>Email</span>
+                        <span>Teléfono</span>
+                        <span>Representante</span>
+                        <span>Email representante</span>
+                        <span>Tipo de estructura</span>
+                        <span>Dirección</span>
+                        <span>Ciudad</span>
+                        <span>Departamento</span>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-3">
-                    <button type="button" x-data="" x-on:click.prevent="$dispatch('close-modal', 'mass-import-upload')" class="rounded-md px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-800">
-                        Cancelar
-                    </button>
-                    <x-primary-button id="mass-import-submit" disabled>Subir</x-primary-button>
+                <div class="pf-modal__footer">
+                    <button type="button" class="pf-btn" x-data="" x-on:click.prevent="$dispatch('close-modal', 'mass-import-upload')">{{ __('Cancelar') }}</button>
+                    <button type="submit" id="mass-import-submit" class="pf-btn pf-btn--primary" disabled>{{ __('Subir') }}</button>
                 </div>
             </form>
         </div>
     </x-modal>
+
+    @push('scripts')
+        <script>
+            (() => {
+                const input = document.getElementById('imports-search');
+                const clearButton = document.getElementById('imports-search-clear');
+                const results = document.getElementById('imports-results');
+                const count = document.getElementById('imports-count');
+                if (!input || !clearButton || !results || !count) {
+                    return;
+                }
+
+                const syncClear = () => {
+                    clearButton.hidden = input.value.trim() === '';
+                };
+
+                const updateList = async (url) => {
+                    const response = await fetch(url, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+                    });
+                    if (!response.ok) {
+                        return;
+                    }
+                    const data = await response.json();
+                    results.innerHTML = data.results;
+                    if (data.countLabel) {
+                        count.textContent = data.countLabel;
+                    }
+                };
+
+                let timer = null;
+                input.addEventListener('input', () => {
+                    syncClear();
+                    const url = new URL(window.location.href);
+                    const query = input.value.trim();
+                    url.search = '';
+                    if (query !== '') {
+                        url.searchParams.set('q', query);
+                    }
+                    window.history.replaceState({}, '', url.toString());
+                    if (timer) {
+                        clearTimeout(timer);
+                    }
+                    timer = setTimeout(() => updateList(url.toString()), 300);
+                });
+
+                clearButton.addEventListener('click', () => {
+                    input.value = '';
+                    input.dispatchEvent(new Event('input'));
+                    input.focus();
+                });
+            })();
+        </script>
+    @endpush
 </x-app-layout>

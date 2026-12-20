@@ -142,7 +142,7 @@ class ClientImportProcessor implements ImportBatchProcessor
                 $summary = implode(' ', array_unique($errors));
             } elseif (! $client) {
                 $action = WeaponImportRow::ACTION_CREATE;
-                $summary = 'Documento nuevo. Se creará el cliente con su instalación principal.';
+                $summary = 'Documento nuevo. Se creará el cliente.';
             } else {
                 $changedFields = $this->detectChangedFields($client, $normalizedPayload);
 

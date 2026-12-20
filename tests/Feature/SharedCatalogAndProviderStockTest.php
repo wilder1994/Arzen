@@ -198,7 +198,7 @@ class SharedCatalogAndProviderStockTest extends TestCase
             'longitude' => -74.08,
         ]);
         $user->clients()->attach($client->id);
-        $installation = $client->mainInstallation()->firstOrFail();
+        $installation = Installation::mainFor($client);
         $installation->update(['latitude' => 4.65, 'longitude' => -74.08]);
 
         $safe = Post::query()->create([

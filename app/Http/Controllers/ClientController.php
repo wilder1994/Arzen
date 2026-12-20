@@ -90,7 +90,7 @@ class ClientController extends Controller
         event(new ClientChanged('created', $client->id));
         event(new MapDataChanged('updated', $client->id));
 
-        return redirect()->route('clients.edit', $client)->with('status', __('Cliente creado con su instalación principal.'));
+        return redirect()->route('clients.edit', $client)->with('status', __('Cliente creado.'));
     }
 
     public function edit(Request $request, Client $client)
@@ -153,7 +153,7 @@ class ClientController extends Controller
             ]);
         }
 
-        if ($client->installations()->active()->where('is_client_site', false)->exists()) {
+        if ($client->installations()->active()->exists()) {
             return redirect()->route('clients.index')->withErrors([
                 'client' => __('Archive primero las instalaciones de este cliente.'),
             ]);

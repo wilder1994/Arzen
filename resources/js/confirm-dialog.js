@@ -29,8 +29,8 @@ export function initConfirmDialog() {
         title.textContent = options.title || root.dataset.title || '';
         message.textContent = text;
         accept.textContent = options.confirmLabel || root.dataset.confirmLabel || '';
-        accept.classList.toggle('sj-ui-btn--danger', options.tone === 'danger');
-        accept.classList.toggle('sj-ui-btn--primary', options.tone !== 'danger');
+        accept.classList.toggle('pf-btn--danger', options.tone === 'danger');
+        accept.classList.toggle('pf-btn--primary', options.tone !== 'danger');
         root.hidden = false;
         document.body.classList.add('overflow-hidden');
         accept.focus();

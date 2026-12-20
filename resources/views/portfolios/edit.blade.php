@@ -234,6 +234,8 @@
             </div>
         </div>
     </div>
+
+    @include('portfolios.partials.help-edit')
 </x-app-layout>
 
 <script>

@@ -59,7 +59,43 @@ const initMap = async () => {
         return;
     }
 
-    const map = new maps.Map(mapElement, hybridMapOptions({ lat: 4.5709, lng: -74.2973 }, 6));
+    const map = new maps.Map(mapElement, hybridMapOptions({ lat: 4.5709, lng: -74.2973 }, 6, {
+        mapTypeControl: false,
+        zoomControl: false,
+        fullscreenControl: false,
+    }));
+    const typeButtons = Array.from(document.querySelectorAll('#weapons-map-controls [data-map-type]'));
+    const zoomInButton = document.getElementById('weapons-map-zoom-in');
+    const zoomOutButton = document.getElementById('weapons-map-zoom-out');
+    const fullscreenButton = document.getElementById('weapons-map-fullscreen');
+    const mapStage = mapElement.closest('.sj-map-stage');
+
+    typeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const type = button.dataset.mapType || 'hybrid';
+            map.setMapTypeId(type);
+            typeButtons.forEach((item) => item.classList.toggle('is-active', item === button));
+        });
+    });
+    zoomInButton?.addEventListener('click', () => {
+        map.setZoom((map.getZoom() || 6) + 1);
+    });
+    zoomOutButton?.addEventListener('click', () => {
+        map.setZoom((map.getZoom() || 6) - 1);
+    });
+    fullscreenButton?.addEventListener('click', () => {
+        if (!mapStage) {
+            return;
+        }
+        if (document.fullscreenElement) {
+            document.exitFullscreen?.();
+            return;
+        }
+        mapStage.requestFullscreen?.();
+    });
+    document.addEventListener('fullscreenchange', () => {
+        maps.event.trigger(map, 'resize');
+    });
     let searchIndex = [];
     let searchDebounce = null;
     let places = [];
@@ -294,7 +330,7 @@ const initMap = async () => {
 
     const cardWouldClip = (point, width, height, stageWidth, stageHeight) => {
         const margin = 12;
-        const pinClearance = 52;
+        const pinClearance = 42;
 
         return point.y < height + pinClearance + margin
             || point.x < width / 2 + margin
@@ -313,7 +349,7 @@ const initMap = async () => {
         }
 
         card.hidden = false;
-        card.style.transform = 'translate(-50%, calc(-100% - 54px))';
+        card.style.transform = 'translate(-50%, calc(-100% - 44px))';
 
         const width = card.offsetWidth || 244;
         const height = card.offsetHeight || 160;
@@ -433,7 +469,9 @@ const initMap = async () => {
                 button.type = 'button';
                 button.className = 'sj-weapon-pin';
                 button.style.zIndex = String(count);
-                button.innerHTML = `<span class="sj-weapon-pin__count">${count > 99 ? '99+' : count}</span>`;
+                const countLabel = count > 99 ? '99+' : String(count);
+                const countClass = countLabel.length > 1 ? 'sj-weapon-pin__count sj-weapon-pin__count--wide' : 'sj-weapon-pin__count';
+                button.innerHTML = `<span class="${countClass}">${countLabel}</span>`;
                 button.addEventListener('click', (event) => {
                     event.preventDefault();
                     event.stopPropagation();

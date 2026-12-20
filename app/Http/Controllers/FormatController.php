@@ -30,6 +30,8 @@ class FormatController extends Controller
         return view('formats.index', [
             'formOptions' => $this->queryService->formOptions(),
             'columnKeys' => $this->queryService->columnKeys(),
+            'tableColumnKeys' => $this->queryService->tableColumnKeys(),
+            'tableHeaders' => MonthlyWeaponReviewRowMapper::headers(),
         ]);
     }
 
@@ -59,6 +61,7 @@ class FormatController extends Controller
     {
         $globalFilters = $this->queryService->globalFiltersFromRequest($request);
         $columnFilters = $this->queryService->columnFiltersFromRequest($request);
+        [$includeDate, $reviewDate] = $this->queryService->dateOptionsFromRequest($request);
         $page = max(1, $request->integer('page', 1));
 
         $paginator = $this->queryService->paginatedTableRows(
@@ -66,12 +69,21 @@ class FormatController extends Controller
             $globalFilters,
             $columnFilters,
             $page,
+            $reviewDate,
+            $includeDate,
         );
+
+        $rowOffset = ($paginator->currentPage() - 1) * $paginator->perPage();
 
         return response()->json([
             'rows' => collect($paginator->items())
-                ->map(fn (Weapon $weapon) => $this->queryService->tableRow($weapon))
                 ->values()
+                ->map(fn (Weapon $weapon, int $index) => $this->queryService->tableRow(
+                    $weapon,
+                    $rowOffset + $index + 1,
+                    $reviewDate,
+                    $includeDate,
+                ))
                 ->all(),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
@@ -87,11 +99,15 @@ class FormatController extends Controller
         $target = trim((string) $request->input('target', ''));
         abort_unless(in_array($target, $this->queryService->columnKeys(), true), 422);
 
+        [$includeDate, $reviewDate] = $this->queryService->dateOptionsFromRequest($request);
+
         $values = $this->queryService->columnFilterOptions(
             $request->user(),
             $this->queryService->globalFiltersFromRequest($request),
             $this->queryService->columnFiltersFromRequest($request),
             $target,
+            $reviewDate,
+            $includeDate,
         );
 
         return response()->json(['values' => $values]);
@@ -100,6 +116,7 @@ class FormatController extends Controller
     public function previewMonthlyReview(Request $request): JsonResponse
     {
         $weaponIds = $this->validatedWeaponIds($request);
+        [$includeDate, $reviewDate] = $this->queryService->dateOptionsFromRequest($request);
         $weapons = $this->queryService->weaponsByIds($request->user(), $weaponIds);
         $count = $weapons->count();
 
@@ -107,12 +124,25 @@ class FormatController extends Controller
             'count' => $count,
             'pages' => $this->queryService->pageCount($count),
             'rows_per_page' => MonthlyWeaponReviewQueryService::ROWS_PER_PAGE,
+            'include_date' => $includeDate,
+            'review_date' => $reviewDate?->toDateString(),
+            'headers' => MonthlyWeaponReviewRowMapper::headers(),
+            'rows' => $weapons
+                ->values()
+                ->map(fn (Weapon $weapon, int $index) => $this->rowMapper->map(
+                    $weapon,
+                    $index + 1,
+                    $reviewDate,
+                    $includeDate,
+                ))
+                ->all(),
         ]);
     }
 
     public function downloadMonthlyReview(Request $request): StreamedResponse|\Illuminate\Http\RedirectResponse
     {
         $weaponIds = $this->validatedWeaponIds($request);
+        [$includeDate, $reviewDate] = $this->queryService->dateOptionsFromRequest($request);
 
         if ($weaponIds === []) {
             return redirect()
@@ -134,11 +164,13 @@ class FormatController extends Controller
                 ->with('status', __('Parte de la selección ya no está disponible. Actualice la tabla e intente de nuevo.'));
         }
 
-        $pages = $this->spreadsheetExporter->pagesFromWeapons($weapons, $this->rowMapper);
+        $pages = $this->spreadsheetExporter->pagesFromWeapons($weapons, $this->rowMapper, $reviewDate, $includeDate);
 
         return $this->spreadsheetExporter->stream(
             MonthlyWeaponReviewSpreadsheetExporter::downloadFilename(),
             $pages,
+            $reviewDate,
+            $includeDate,
         );
     }
 
@@ -150,6 +182,8 @@ class FormatController extends Controller
         $request->validate([
             'weapon_ids' => ['required', 'array', 'min:1'],
             'weapon_ids.*' => ['integer', 'min:1'],
+            'include_date' => ['nullable', 'boolean'],
+            'review_date' => ['nullable', 'date'],
         ]);
 
         return collect($request->input('weapon_ids', []))

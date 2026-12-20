@@ -14,7 +14,8 @@ class UserPortraitController extends Controller
     public function show(Request $request, User $user): StreamedResponse
     {
         $viewer = $request->user();
-        abort_unless($viewer && ($viewer->isAdmin() || $viewer->is($user)), 403);
+        abort_if($user->isSupport() && ! $viewer?->isSupport(), 404);
+        abort_unless($viewer && ($viewer->hasFullAccess() || $viewer->is($user)), 403);
 
         $disk = Storage::disk('public');
         abort_unless($user->photo_path && $disk->exists($user->photo_path), 404);

@@ -369,6 +369,12 @@ class WeaponController extends Controller
             'activeClientAssignment.responsible',
             'activePostAssignment.post',
             'activeWorkerAssignment.worker',
+            'ammunitionLines' => function ($query) {
+                $query->where('is_active', true)->where('quantity', '>', 0)->with(['brand', 'caliber', 'post']);
+            },
+            'providerLines' => function ($query) {
+                $query->where('is_active', true)->where('quantity', '>', 0)->with(['brand', 'originPost']);
+            },
             'histories' => function ($query) {
                 $query->orderByDesc('created_at')->orderByDesc('id');
             },
@@ -381,7 +387,11 @@ class WeaponController extends Controller
         $clientResponsibleMap = [];
 
         if (request()->user()?->isAdmin()) {
-            $responsibles = \App\Models\User::whereIn('role', ['RESPONSABLE', 'ADMIN'])->orderBy('name')->get();
+            $responsibles = \App\Models\User::query()
+                ->directoryVisible()
+                ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
+                ->orderBy('name')
+                ->get();
             $clientOptions = Client::orderBy('name')->get();
         } elseif (request()->user()?->isResponsible()) {
             $responsibles = collect([request()->user()]);
@@ -393,7 +403,8 @@ class WeaponController extends Controller
                 ->whereIn('id', $clientOptions->pluck('id'))
                 ->with([
                     'users' => function ($query) {
-                        $query->whereIn('role', ['RESPONSABLE', 'ADMIN'])
+                        $query->directoryVisible()
+                            ->whereIn('role', ['RESPONSABLE', 'ADMIN'])
                             ->orderByRaw("CASE WHEN role = 'RESPONSABLE' THEN 0 WHEN role = 'ADMIN' THEN 1 ELSE 2 END")
                             ->orderBy('name');
                     },
@@ -1274,6 +1285,7 @@ class WeaponController extends Controller
         $responsibles = $user->isResponsible() && ! $user->isAdmin()
             ? collect([$user])
             : User::query()
+                ->directoryVisible()
                 ->whereIn('role', ['ADMIN', 'RESPONSABLE'])
                 ->orderBy('name')
                 ->get(['id', 'name']);

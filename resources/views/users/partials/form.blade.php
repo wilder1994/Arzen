@@ -318,9 +318,9 @@
                     <span class="uf-hint" x-text="picked.length + ' {{ __('seleccionados') }}'"></span>
                 </button>
                 <h3 class="uf-section__title" x-show="role === 'ADMIN'">{{ __('Clientes (cartera)') }}</h3>
-                <x-help-tip :text="__('Clientes cuyas armas, puestos y trabajadores puede ver y operar el usuario. El súper administrador ve todos.')" />
+                <x-help-tip :text="__('Clientes cuyas armas, puestos y trabajadores puede ver y operar el usuario. El administrador ve todos.')" />
             </div>
-            <div x-show="role === 'ADMIN'" class="uf-note">{{ __('El súper administrador tiene acceso a todos los clientes.') }}</div>
+            <div x-show="role === 'ADMIN'" class="uf-note">{{ __('El administrador tiene acceso a todos los clientes.') }}</div>
             <div x-show="role !== 'ADMIN' && clientsOpen" x-cloak class="uf-clients">
                 <input type="search" x-model="clientQuery" class="pf-input" placeholder="{{ __('Filtrar clientes…') }}" aria-label="{{ __('Filtrar clientes') }}">
                 <template x-for="id in picked" :key="'picked-' + id">
@@ -347,7 +347,7 @@
                     <button type="button" class="pf-link" x-show="role !== 'ADMIN'" @click="applyDefaults()">{{ __('Restablecer según el rol') }}</button>
                 </span>
             </div>
-            <div x-show="role === 'ADMIN'" class="uf-note">{{ __('El súper administrador tiene acceso total a todos los módulos.') }}</div>
+            <div x-show="role === 'ADMIN'" class="uf-note">{{ __('El administrador tiene acceso total a todos los módulos.') }}</div>
             <div x-show="role !== 'ADMIN'" class="uf-grants-wrap">
                 <table class="uf-grants">
                     <thead>

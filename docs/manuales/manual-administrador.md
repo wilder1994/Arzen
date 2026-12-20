@@ -3,7 +3,7 @@
 **Empresa:** WCodex  
 **Sistema:** Arzen  
 **Perfil:** rol **ADMIN**  
-**Versión del manual:** 3.6  
+**Versión del manual:** 3.7  
 **Fecha:** [Completar]
 
 ---
@@ -576,7 +576,7 @@ Tabla con Cliente, NIT, Contacto, Ubicación, Instalaciones y Acciones. Un clien
 | | |
 |---|---|
 | **Ruta** | `/clients/create` |
-| **Objetivo** | Alta de cliente con ubicación e instalación principal |
+| **Objetivo** | Alta de cliente con ubicación. La instalación se crea después, de forma opcional |
 
 #### Qué hacer
 
@@ -587,7 +587,7 @@ Tabla con Cliente, NIT, Contacto, Ubicación, Instalaciones y Acciones. Un clien
 
 #### Resultado esperado
 
-Cliente creado. El sistema genera su **instalación principal** con la misma ubicación.
+Cliente creado. El sistema **no** genera una instalación automática. Las instalaciones se agregan después en **Instalaciones**.
 
 #### Figura 5.2a — Formulario cliente
 
@@ -608,7 +608,7 @@ Cliente creado. El sistema genera su **instalación principal** con la misma ubi
 
 #### Qué hacer
 
-1. Abra **Editar** en la fila del cliente y guarde los cambios. La instalación principal toma el nombre y la ubicación del cliente.
+1. Abra **Editar** en la fila del cliente y guarde los cambios. La ubicación del cliente no crea ni renombra instalaciones; cada sede se edita en su propia ficha.
 2. Para archivar, use **Archivar** en la fila. Confirme.
 3. Si el cliente tiene otras instalaciones activas, archívelas primero en **Instalaciones**. Si tiene armas asignadas, el sistema no lo archiva.
 4. La empresa propia no tiene **Archivar**. Sus datos se editan en **Mi empresa**.
@@ -1738,6 +1738,7 @@ Las **marcas** creadas se usan en el alta del arma y en el stock de proveedores 
 | 3.4 | 2026-11-08 | [nombre] | [nombre] | Inventario de munición en el armerillo, envío a una caja existente y módulo Proveedores |
 | 3.5 | 2026-12-06 | [nombre] | [nombre] | Proveedores tipados en armerillo, historial de instalación, catálogos compartidos y custodia para mantenimiento |
 | 3.6 | 2026-12-06 | [nombre] | [nombre] | Ficha: Datos/Operación, notas con altura fija, destino horizontal y custodia condicionada a cartera |
+| 3.7 | 2026-12-20 | [nombre] | [nombre] | Módulos compactos, alta de cliente sin instalación automática, relación para revista alineada, ayudas, modales compactos y armerillo según tema |
 
 ---
 

@@ -63,9 +63,9 @@
             'title' => __('Asignación interna'),
             'where' => __('Columna derecha'),
             'steps' => [
-                __('Puede elegir puesto, trabajador o ambos, más fecha de entrega y observaciones.'),
-                __('Munición y Proveedores abren su selección; el resumen queda a la derecha del botón.'),
-                __('Asignar crea la asignación; Reemplazar la sustituye; Retirar asignación la quita.'),
+                __('La asignación actual muestra destino y material en dos filas compactas.'),
+                __('Devolver, dar de baja y cambiar lote abren un modal del sistema con filas, cantidades y confirmación.'),
+                __('Al devolver o retirar, elija el armerillo destino con el buscador según sus permisos.'),
             ],
         ],
         [
