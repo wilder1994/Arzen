@@ -23,7 +23,7 @@ class EnsureLicenseIsActive
             return $next($request);
         }
 
-        if ($request->routeIs(
+        if ($request->is('/') || $request->routeIs(
             'license.blocked',
             'logout',
             'login',
