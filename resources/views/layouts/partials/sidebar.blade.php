@@ -72,15 +72,17 @@
             </button>
         @endif
 
-        <a
-            href="{{ route('profile.edit') }}"
-            @class(['sj-sidebar__user-button', 'is-active' => request()->routeIs('profile.*')])
-            title="{{ __('Perfil') }}"
-            @click="mobileOpen = false"
-        >
-            <span class="sj-sidebar__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span>
-            <span class="sj-sidebar__user-name">{{ Auth::user()->name }}</span>
-        </a>
+        @unless (session('wcodex_support') || Auth::user()?->isSupport())
+            <a
+                href="{{ route('profile.edit') }}"
+                @class(['sj-sidebar__user-button', 'is-active' => request()->routeIs('profile.*')])
+                title="{{ __('Perfil') }}"
+                @click="mobileOpen = false"
+            >
+                <span class="sj-sidebar__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}</span>
+                <span class="sj-sidebar__user-name">{{ Auth::user()->name }}</span>
+            </a>
+        @endunless
 
         <form method="POST" action="{{ route('logout') }}">
             @csrf

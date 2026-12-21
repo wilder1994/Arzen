@@ -31,5 +31,7 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="GOOGLE_MAPS_API_KEY" value=""/>
+        <env name="WCODEX_SSO_SECRET" value="testing-wcodex-sso-secret"/>
+        <env name="WCODEX_PANEL_URL" value="http://wcodex.test"/>
     </php>
 </phpunit>

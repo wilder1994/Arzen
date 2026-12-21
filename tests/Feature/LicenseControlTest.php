@@ -11,33 +11,26 @@ class LicenseControlTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_support_can_update_license_and_enable_white_label(): void
+    public function test_license_admin_ui_and_route_are_removed_from_arzen(): void
     {
         $support = User::factory()->support()->create();
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         License::firstOrCreateSingleton();
 
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('license.update'));
+
         $this->actingAs($admin)
-            ->put(route('license.update'), [
+            ->put('/soporte/licencia', [
                 'status' => License::STATUS_ACTIVE,
                 'white_label_enabled' => '1',
             ])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->actingAs($support)
-            ->put(route('license.update'), [
-                'status' => License::STATUS_ACTIVE,
-                'white_label_enabled' => '1',
-                'company_label' => 'Cliente Demo',
-                'notes' => 'Trial convertido',
-            ])
-            ->assertRedirect(route('company.edit'));
-
-        $license = License::current();
-        $this->assertTrue($license->white_label_enabled);
-        $this->assertTrue($license->allowsWhiteLabel());
-        $this->assertSame('Cliente Demo', $license->company_label);
-        $this->assertSame($support->id, $license->updated_by);
+            ->get(route('company.edit'))
+            ->assertOk()
+            ->assertDontSee('Licencia (solo soporte)', false)
+            ->assertDontSee('Guardar licencia', false);
     }
 
     public function test_suspended_license_blocks_regular_users_but_not_support(): void

@@ -31,6 +31,7 @@ class EnsureLicenseIsActive
             'register',
             'verification.*',
             'company.logo',
+            'support.sso',
         )) {
             return $next($request);
         }

@@ -1642,6 +1642,7 @@ Logo en sidebar, login y revista; cartas con membrete y ciudad propia; la empres
 #### Notas
 
 - Cambiar el prefijo no modifica los códigos de armas ya registradas. Los cargos y los tipos de novedad están en **Ajustes** (§17), no en esta pantalla.
+- La licencia y la marca blanca no se editan en esta pantalla. Si la marca blanca no está incluida, el logo y el membrete propios no se habilitan; eso lo administra el soporte de plataforma en WCodex.
 
 #### Errores frecuentes
 

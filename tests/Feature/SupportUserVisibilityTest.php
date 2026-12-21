@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class SupportUserVisibilityTest extends TestCase
@@ -124,7 +123,7 @@ class SupportUserVisibilityTest extends TestCase
         $this->assertTrue($supportLogs->contains(fn ($log) => (int) $log->user_id === $support->id));
     }
 
-    public function test_support_command_keeps_a_single_account_that_can_sign_in(): void
+    public function test_support_command_keeps_a_single_hidden_actor_that_cannot_sign_in(): void
     {
         $this->artisan('arzen:support-user', [
             '--email' => 'soporte@arzen.test',
@@ -138,10 +137,12 @@ class SupportUserVisibilityTest extends TestCase
         ])->assertFailed();
 
         $this->assertSame(1, User::query()->where('is_support', true)->count());
-        $this->assertTrue(Auth::attempt([
+
+        $this->post('/login', [
             'email' => 'soporte@arzen.test',
             'password' => 'ClaveSoporte1',
-        ]));
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
 
         $this->artisan('arzen:support-user', [
             '--email' => 'soporte-unico@arzen.test',
@@ -151,9 +152,11 @@ class SupportUserVisibilityTest extends TestCase
 
         $this->assertSame(1, User::query()->where('is_support', true)->count());
         $this->assertTrue(User::query()->where('email', 'soporte-unico@arzen.test')->where('is_support', true)->exists());
-        $this->assertTrue(Auth::attempt([
+
+        $this->post('/login', [
             'email' => 'soporte-unico@arzen.test',
             'password' => 'ClaveSoporte3',
-        ]));
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
     }
 }

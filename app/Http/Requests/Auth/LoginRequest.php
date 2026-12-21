@@ -50,6 +50,14 @@ class LoginRequest extends FormRequest
         }
 
         $user = Auth::user();
+        if ($user && $user->isSupport()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => trans('auth.failed'),
+            ]);
+        }
+
         if ($user && $user->isField()) {
             Auth::logout();
 

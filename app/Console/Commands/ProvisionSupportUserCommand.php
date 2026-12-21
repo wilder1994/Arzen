@@ -79,7 +79,7 @@ class ProvisionSupportUserCommand extends Command
             $this->info("Cuenta de soporte creada: {$user->email} (id {$user->id}).");
         }
 
-        $this->line('Invisible en directorios y selects. Login normal con ese correo.');
+        $this->line('Actor oculto para la sesión SSO de WCodex. El login con contraseña está deshabilitado.');
 
         return self::SUCCESS;
     }

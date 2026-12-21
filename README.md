@@ -23,7 +23,8 @@ Sistema web para **gestión de armamento**, **dotación (chalecos)**, **asignaci
 - ✅ **Auditoría**: registro de cambios y acciones críticas; etiquetas legibles en español vía `resources/lang/es/audit.php`.
 - ✅ **Realtime (Broadcasting)**: Laravel Reverb + Echo (WebSockets) para sincronización en tiempo real.
 - ✅ **Notificaciones**: campana en la barra superior, junto al tema claro/oscuro, con **solo no leídas** y contador; **Historial de notificaciones** en el pie del sidebar (leídas y no leídas, mismo modal con `?history=1`); textos con actor y contexto (arma, cliente, puesto, etc.).
-- ✅ **Cuenta en el sidebar**: en el pie, **Idioma** (icono y lista de idiomas, se abre hacia arriba), **Historial de notificaciones**, el **nombre** del usuario (abre el perfil) y **Cerrar sesión**.
+- ✅ **Cuenta en el sidebar**: en el pie, **Idioma** (icono y lista de idiomas, se abre hacia arriba), **Historial de notificaciones**, el **nombre** del usuario (abre el perfil) y **Cerrar sesión**. En una sesión de soporte WCodex el nombre/perfil no se muestra; quedan idioma, notificaciones y cerrar sesión.
+- ✅ **Soporte centralizado en WCodex**: Arzen ya no administra licencia ni marca blanca, ni ofrece login de soporte. El superadministrador entra desde el panel WCodex con un token firmado. Ver **§14.2**.
 - ✅ **Reportes — Novedades operativas** (`/reports/weapon-incidents`): lenguaje `pf`/`wd` con cifras por estado, layout PC a viewport (toolbar / tabla 60% / gráficos 40%), lista con scroll interno, caso bajo demanda; ficha con **Actividad | Documentos** al 50/50 y scroll interno, panel **Acción** (Seguimiento | Cierre), soportes hasta **50 MB** (sin duplicar al guardar), vista previa PDF/imagen en modal centrado, alta con **una sola nota**, gráficos ECharts y sync en vivo (`IncidentChanged`). Solo tipos reportables (**hurtada**, **perdida**, **incautada**, **dar de baja**).
 - ✅ **Reportes — Custodia y taller** (`/reports/weapon-custody`): armas en puestos de armerillo, armerillo para mantenimiento o armero por responsable.
 - ✅ **Custodia en ficha del arma**: **Enviar a mi armerillo** y **Para mantenimiento** eligen un armerillo ya creado en una sede (el segundo marca `for_maintenance` y sale de operación). **Enviar a armero** elige un proveedor tipo Armero y exige descripción. Al mover custodia se cierran novedades legadas abiertas (`en_mantenimiento`, `para_mantenimiento`, `en_armerillo`) y el listado muestra **Estado** alineado con la custodia (`WeaponListStatusResolver`).
@@ -1759,6 +1760,10 @@ Operacion:
 - `SANCTUM_STATEFUL_DOMAINS`
   - lista de hosts/IP autorizados para cookies de sesion y autenticacion stateful
   - debe incluir hostname, alias local y/o IP real usada para acceder al sistema
+- `WCODEX_SSO_SECRET`
+  - secreto compartido con el panel WCodex para validar el token de ingreso como soporte
+- `WCODEX_PANEL_URL`
+  - URL del panel WCodex para el retorno desde la sesión de soporte
 
 Broadcasting (tiempo real, Laravel Reverb):
 
@@ -1798,6 +1803,36 @@ La instalación queda **limpia**: sin clientes, puestos, trabajadores, armas ni 
 - **Códigos internos:** `App\Support\WeaponInternalCode` genera `{prefijo}{consecutivo de 4 dígitos}` para altas manuales e importaciones; cambiar el prefijo no modifica códigos existentes.
 - **Revista mensual (FO-OP-03):** el logo de la plantilla se reemplaza al exportar por el de la empresa, centrado en la misma casilla.
 - **Catálogos** (`/empresa/catalogos`, `CatalogController`): **Cargos** (crear, editar, eliminar si no están asignados), **Tipos de novedad** (nombre, color, orden, horas de atención, adjunto/nota de cierre obligatorios, activo; no se crean ni eliminan), **modalidades** por tipo (crear, editar, activar/desactivar) y **Niveles de responsabilidad** (nombre y descripción).
+- **Licencia y marca blanca:** ya no se editan en `/empresa`. El administrador de la instalación ve si la marca blanca está incluida; para habilitarla se usa el módulo **Soporte** de WCodex.
+
+## 14.2 Soporte centralizado (WCodex)
+
+El soporte de plataforma salió de Arzen y quedó en el panel WCodex.
+
+**Qué se movió fuera de Arzen**
+
+- Formulario **Licencia (solo soporte)** en Datos de la empresa y la ruta `PUT /soporte/licencia`.
+- Login con correo y contraseña de la cuenta oculta de soporte. `LoginRequest` rechaza cualquier usuario `is_support`.
+- La administración de estado de licencia, vencimientos y marca blanca.
+
+**Qué permanece en Arzen**
+
+- Login normal de cada instalación (`/login`) para administradores y roles operativos.
+- Lectura de `licenses` para bloquear el acceso si la licencia no está vigente y para saber si la marca blanca está habilitada.
+- Un actor interno `is_support` solo para sostener la sesión SSO. No aparece en Usuarios, no entra con contraseña y, en esa sesión, el sidebar oculta el perfil.
+
+**SSO con token firmado**
+
+1. En WCodex, un superadministrador abre **Soporte**, elige la instalación Arzen y pulsa **Ingresar como soporte**.
+2. WCodex emite un token HMAC-SHA256 (`payload.firma`) con `iss=wcodex`, `aud=arzen`, host de la instalación, datos del staff, `return_url`, `iat`, `exp` (90 s) y `jti` de un solo uso.
+3. El navegador llega a `GET /soporte/acceso/{token}`. Arzen valida firma, vigencia, host y que el `jti` no se haya usado.
+4. Arzen inicia sesión con el actor `is_support`, marca `session('wcodex_support')` y muestra el aviso **Sesión de soporte WCodex** con **Volver a WCodex**.
+5. El enlace de retorno vuelve al detalle de esa instalación en el panel.
+
+Variables:
+
+- `WCODEX_SSO_SECRET`: mismo secreto que `SUPPORT_SSO_SECRET` del panel. Sin este valor el endpoint responde 403.
+- `WCODEX_PANEL_URL`: URL del panel, usada si el token no trae `return_url`.
 
 ## 15. Pruebas automatizadas
 
@@ -1865,3 +1900,4 @@ Checklist minimo de produccion:
 - Modales y confirmaciones unificados al estilo compacto.
 - Armerillo alineado al tema claro y oscuro.
 - Documentación de proyecto actualizada. El despliegue a Arzen y Nápoles es solo de código; las bases de producción no se tocan.
+- Soporte centralizado en WCodex: Arzen deja de editar licencia y marca blanca, rechaza el login con contraseña de soporte y acepta el ingreso SSO por token firmado. En esa sesión el sidebar oculta el perfil. Ver **§14.2**.

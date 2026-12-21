@@ -4,6 +4,7 @@ use App\Http\Controllers\AlertsController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CompanySettingsController;
 use App\Http\Controllers\LicenseController;
+use App\Http\Controllers\SupportSsoController;
 use App\Http\Controllers\RevistaArmasController;
 use App\Http\Controllers\RevistaGuestAuthController;
 use App\Http\Controllers\RevistaGuestWeaponController;
@@ -59,6 +60,10 @@ Route::get('/empresa/logo', [CompanySettingsController::class, 'logo'])->name('c
 Route::get('/licencia/bloqueada', [LicenseController::class, 'blocked'])
     ->middleware('auth')
     ->name('license.blocked');
+
+Route::get('/soporte/acceso/{token}', SupportSsoController::class)
+    ->where('token', '[A-Za-z0-9._\\-]+')
+    ->name('support.sso');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
@@ -377,8 +382,6 @@ Route::middleware('auth')->group(function () {
             ->whereIn('part', ['header', 'footer'])
             ->name('company.letterhead.image');
     });
-
-    Route::put('/soporte/licencia', [LicenseController::class, 'update'])->name('license.update');
 
     Route::middleware('module:settings')->prefix('ajustes')->name('catalogs.')->group(function () {
         Route::get('/', [CatalogController::class, 'index'])->name('index');

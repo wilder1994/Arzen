@@ -80,53 +80,6 @@
                     </div>
                 @endif
 
-                @if (auth()->user()?->isSupport())
-                    <section class="uf-section">
-                        <div class="uf-section__head">
-                            <h3 class="uf-section__title">{{ __('Licencia (solo soporte)') }}</h3>
-                        </div>
-                        <form method="POST" action="{{ route('license.update') }}">
-                            @csrf
-                            @method('PUT')
-                            <div class="uf-section__body">
-                                <div class="uf-field">
-                                    <label for="license-status" class="uf-label">{{ __('Estado') }}</label>
-                                    <select id="license-status" name="status" class="pf-select" required>
-                                        @foreach (\App\Models\License::statuses() as $status)
-                                            <option value="{{ $status }}" @selected(old('status', $license->status) === $status)>
-                                                {{ (new \App\Models\License(['status' => $status]))->statusLabel() }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="uf-field">
-                                    <label for="license-trial-ends" class="uf-label">{{ __('Fin de prueba') }}</label>
-                                    <input id="license-trial-ends" type="datetime-local" name="trial_ends_at" class="pf-input" value="{{ old('trial_ends_at', optional($license->trial_ends_at)->format('Y-m-d\TH:i')) }}">
-                                </div>
-                                <div class="uf-field">
-                                    <label for="license-expires" class="uf-label">{{ __('Vence') }}</label>
-                                    <input id="license-expires" type="datetime-local" name="expires_at" class="pf-input" value="{{ old('expires_at', optional($license->expires_at)->format('Y-m-d\TH:i')) }}">
-                                </div>
-                                <div class="uf-field">
-                                    <label for="license-company-label" class="uf-label">{{ __('Etiqueta del cliente') }}</label>
-                                    <input id="license-company-label" type="text" name="company_label" class="pf-input" value="{{ old('company_label', $license->company_label) }}" maxlength="120">
-                                </div>
-                                <label class="uf-check uf-field--wide">
-                                    <input type="checkbox" name="white_label_enabled" value="1" class="sj-ui-check rounded" @checked(old('white_label_enabled', $license->white_label_enabled))>
-                                    <span>{{ __('Marca blanca habilitada (logo y membrete del cliente)') }}</span>
-                                </label>
-                                <div class="uf-field uf-field--wide">
-                                    <label for="license-notes" class="uf-label">{{ __('Notas internas') }}</label>
-                                    <textarea id="license-notes" name="notes" rows="2" class="pf-input">{{ old('notes', $license->notes) }}</textarea>
-                                </div>
-                            </div>
-                            <div class="uf-actions">
-                                <button type="submit" class="pf-btn pf-btn--primary">{{ __('Guardar licencia') }}</button>
-                            </div>
-                        </form>
-                    </section>
-                @endif
-
                 <form method="POST" action="{{ route('company.update') }}" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')

@@ -25,6 +25,12 @@
     <body class="sj-app sj-has-nav sj-has-sidebar sj-form-compact font-sans antialiased">
         <div class="sj-shell">
             <div class="sj-fixed-header">
+                @if (session('wcodex_support') && session('wcodex_return_url'))
+                    <div class="sj-page-shell sj-page-shell--wide" style="padding:8px 16px;background:#241c14;color:#f6f3ee;display:flex;justify-content:space-between;gap:12px;align-items:center;">
+                        <span>{{ __('Sesión de soporte WCodex') }}</span>
+                        <a href="{{ session('wcodex_return_url') }}" style="color:#f0e2cc;">{{ __('Volver a WCodex') }}</a>
+                    </div>
+                @endif
                 @include('layouts.navigation')
 
                 <!-- Page Heading -->

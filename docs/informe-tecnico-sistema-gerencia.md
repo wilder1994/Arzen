@@ -29,6 +29,7 @@ La empresa contaba con el registro del armamento en **hojas de cálculo (Excel)*
 - Facilitar el **seguimiento documental** (vencimientos, alertas, exportaciones).
 - Apoyar la **operación diaria** (dashboard, mapa, notificaciones en tiempo real cuando está habilitado el servicio de *websockets*).
 - Registrar acciones relevantes en **auditoría** para consulta posterior.
+- Dejar la licencia, la marca blanca y el ingreso de soporte de plataforma en el panel WCodex, fuera de la operación diaria de Arzen.
 
 > **Figura 2 — [Insertar imagen]**  
 > *Diagrama simple “antes / después” (Excel vs sistema web). Puede ser un esquema en PowerPoint exportado a PNG.*
