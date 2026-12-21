@@ -166,6 +166,8 @@ class CompanySettingsController extends Controller
                 ->with('status', __('Instalación actualizada.'));
         }
 
+        app(\App\Services\WcodexBridge::class)->syncCompany($company->fresh());
+
         return redirect()
             ->route('company.edit')
             ->with('status', __('Datos de la empresa actualizados.'));
